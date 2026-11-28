@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BmMC3KOl/W8pWAGANOpr0N7011lZqJv7LOvweV61uvo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-maYsz4FfmsMS/FJdGljqg9YyR6EdVkJtp3q2Xa/WwvA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="application-name" content="食记">
@@ -15,7 +15,7 @@
   font-family:var(--sans);font-size:16px;color:var(--ink);background:var(--paper);font-synthesis:weight;
 }
 *{box-sizing:border-box}body{margin:0;min-height:100vh;line-height:1.5}button,input,select,textarea{font:inherit}button{color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.55;cursor:wait}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,label:has(input:focus-visible){outline:2px solid var(--green);outline-offset:-2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 [hidden]{display:none!important}h1,h2,h3,p,figure{margin:0}svg{display:inline-block;vertical-align:middle;flex-shrink:0}.ic{pointer-events:none}
 .skip{position:absolute;z-index:100;top:-60px;left:16px;background:white;padding:8px;border-radius:8px}.skip:focus{top:8px}.wrap{overflow-wrap:anywhere}
 .topbar{background:#fffeff;border-bottom:1px solid var(--line)}.top-inner{max-width:1100px;margin:auto;min-height:74px;display:flex;align-items:center;padding:0 32px;gap:28px}
@@ -104,10 +104,6 @@ h2{font-size:1.12rem;font-weight:750;letter-spacing:-.015em;color:var(--ink)}h3{
 .import-group-choice{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:8px 0;cursor:pointer}
 .import-group-choice input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--green)}
 .import-group-choice small{display:block}
-.file-drop-hint{position:fixed;inset:8px;z-index:25;display:grid;place-items:center;pointer-events:none;
-  border:3px dashed var(--green);border-radius:18px;background:rgb(235 246 238 / .78)}
-.file-drop-hint strong{display:flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;
-  background:var(--deep);color:var(--white);font-size:1.05rem;box-shadow:0 4px 18px #153f3626}
 .period-error{color:#8a402c;background:#fff1e8;padding:11px 12px;border-radius:11px;font-size:.91rem}
 @media(max-width:700px){
   .hero-meta{gap:8px}.hero-average-link{font-size:.82rem;padding:4px 8px}
@@ -197,7 +193,7 @@ h2{font-size:1.12rem;font-weight:750;letter-spacing:-.015em;color:var(--ink)}h3{
 .food-drag-active .food-drop-inside{border:2px dashed #648f78;background:#e3f1e6}
 .food-drag-active .food-drop-root-tail{border:2px dashed #789d88}
 .food-drag-active .food-drop-slot>span{visibility:visible}
-.food-drag-active .food-drop-slot.food-drop-target{background:#cce9d2;border-color:var(--green);border-style:solid;outline:2px solid var(--green);outline-offset:1px;color:#164b37}
+.food-drag-active .food-drop-slot.food-drop-target{background:#cce9d2;border-color:var(--green);border-style:solid;outline:2px solid var(--green);outline-offset:-2px;color:#164b37}
 .food-drag-group .food-drop-slot[data-drop-parent]:not([data-drop-parent=""]){pointer-events:none;visibility:hidden}
 .food-drag-active .food-dragging{opacity:.75}
 @media(max-width:700px){.food-grouped-grid{grid-template-columns:minmax(0,1fr)}.food-group-members{margin-left:8px;padding-left:6px;grid-template-columns:minmax(0,1fr)}.food-card .food-tile{padding:9px 7px;gap:6px}.food-card .food-stamp{width:33px;height:33px}.food-card .food-add{width:25px;height:25px}.food-group-edit{padding-inline:4px}.food-group-head{gap:2px}.food-edit{min-width:36px}.food-card .food-delete{min-width:36px;margin-right:1px}}
@@ -207,7 +203,7 @@ h2{font-size:1.12rem;font-weight:750;letter-spacing:-.015em;color:var(--ink)}h3{
 .ef-form .ef-field{min-width:0;display:grid;gap:6px;font-size:14px;font-weight:600}
 .ef-field small,.ef-section-title small{font-weight:400;color:#6d8079;font-size:12px}
 .ef-form input,.ef-form textarea,.ef-form select{width:100%;min-width:0;min-height:46px;border:1px solid #dbe3dd;border-radius:13px;background:#fff;color:#163f36;font:inherit;font-size:16px;font-weight:400;padding:10px 12px;box-sizing:border-box}
-.ef-form input:focus,.ef-form textarea:focus,.ef-form select:focus{outline:2px solid #146951;outline-offset:1px}
+.ef-form input:focus,.ef-form textarea:focus,.ef-form select:focus{outline:2px solid #146951;outline-offset:-2px}
 .ef-form textarea{resize:vertical;min-height:70px}
 .ef-form input::placeholder,.ef-form textarea::placeholder{color:#87958f}
 .ef-grid2,.ef-nutrients-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -355,6 +351,8 @@ h2{font-size:1.12rem;font-weight:750;letter-spacing:-.015em;color:var(--ink)}h3{
 .ai-last-used{padding:0 2px}
 .ai-diary-day,.ai-review-day{display:flex;align-items:center;min-height:44px;padding:8px 10px;border-radius:11px;background:#f2f6f3;color:var(--ink);font-variant-numeric:tabular-nums}
 .ai-panel input:read-only,.ai-panel input:disabled{color:var(--muted);background:#f3f6f4;opacity:1}
+.ai-day-pinned{border-left:3px solid var(--accent,#39764d);padding-left:10px}
+.ai-footer>.btn.secondary{width:100%;margin-top:8px}
 
 .sp-dialog{width:min(380px,calc(100% - 24px));max-height:min(94vh,94dvh);margin:auto;padding:18px;border:1px solid var(--line);border-radius:20px;background:white;color:var(--ink);overflow:auto;overscroll-behavior:contain}
 .sp-dialog::backdrop{background:#112c2479}
@@ -419,7 +417,7 @@ h2{font-size:1.12rem;font-weight:750;letter-spacing:-.015em;color:var(--ink)}h3{
 .food-selecting .food-card{cursor:pointer}
 .food-selecting .food-group-toggle{cursor:pointer}
 .food-selecting .btn:disabled{opacity:.48;cursor:default}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,label:has(input:focus-visible),
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,
 .ef-form input:focus,.ef-form textarea:focus,.ef-form select:focus,.sp-dialog :focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 input[aria-invalid="true"]:focus,textarea[aria-invalid="true"]:focus,select[aria-invalid="true"]:focus{outline-color:#a33a2e}
 .meal-row>summary{display:grid;grid-template-columns:38px minmax(0,1fr) 5.8em max-content 15px;gap:8px;align-items:center}
@@ -435,6 +433,78 @@ input[aria-invalid="true"]:focus,textarea[aria-invalid="true"]:focus,select[aria
 }
 /* Composite search input intentionally has no own border; focus its visible frame. */
 .search-field:focus-within,.ef-search:focus-within{outline:2px solid var(--green);outline-offset:-2px}
+
+.v13-clock-wheels{display:grid;grid-template-columns:minmax(75px,1fr) auto minmax(75px,1fr);align-items:start;gap:10px;margin:8px auto;max-width:310px}
+.v13-wheel-root{position:relative;min-width:0;text-align:center;--v13-row-height:44px}
+.v13-wheel{height:220px;box-sizing:border-box;padding:88px 0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:16px;background:linear-gradient(#f8faf7,white 40%,white 60%,#f8faf7);touch-action:pan-y;user-select:none;font-variant-numeric:tabular-nums;-webkit-overflow-scrolling:touch}
+.v13-wheel::-webkit-scrollbar{display:none}
+.v13-wheel.dragging{scroll-snap-type:none;cursor:grabbing}
+.v13-wheel-item{height:var(--v13-row-height);display:grid;place-items:center;scroll-snap-align:center;font-size:1.25rem;color:#637871;cursor:pointer;position:relative;z-index:1}
+.v13-wheel-item.selected{font-size:1.55rem;color:var(--green);font-weight:750}
+.v13-wheel-band{position:absolute;top:88px;left:4px;right:4px;height:44px;border-block:1px solid #b9d2c4;background:#e8f4eb9e;border-radius:10px;pointer-events:none}
+.v13-wheel-label{display:block;font-size:.85rem;color:var(--muted);margin-top:5px}
+.v13-wheel-colon{font-size:1.6rem;line-height:44px;margin-top:88px;font-weight:700;color:var(--green)}
+.v13-wheel:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.v13-body-period{margin-top:12px;margin-bottom:12px}
+.v13-body-period .period-fields{margin-top:8px}
+.v13-measure-result{display:contents}
+
+/* v1.3 focus, diary chronology, data sections and mobile navigation */
+label:has(input:focus-visible):not(.date-label):not(.ef-search){outline:none}
+.ef-search:focus-within{outline:none;border-color:#dbe3dd}
+.ef-search input:focus{outline:2px solid var(--green);outline-offset:-2px}
+.date-label:focus-within{outline:2px solid var(--green);outline-offset:-2px;border-radius:9px}
+.day-line{display:flex;align-items:center;gap:8px;font-size:.79rem;white-space:nowrap}
+.day-line .v12-cutoff{margin-left:0;margin-right:auto;padding-inline:3px;flex:none}
+.day-line .v13-year,.day-line .v13-relative{flex:none;color:var(--ink);font-weight:700}
+.day-line .v13-today{margin-left:0;padding-inline:2px;white-space:nowrap}
+.data-layout{grid-template-columns:minmax(0,1fr)}
+.v13-data-section{padding-block:0;grid-column:1/-1}
+.v13-data-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:60px}
+.v13-data-section>summary::-webkit-details-marker{display:none}
+.v13-data-section>summary .ic{color:var(--green)}
+.v13-data-section[open]>summary .ic{transform:rotate(180deg)}
+.v13-section-content{padding:0 0 16px}
+.v13-section-description{font-size:.9rem;margin-bottom:14px;line-height:1.6}
+.v13-import-row,.v13-update-row{display:flex;align-items:center;gap:10px}
+.v13-import-row span,.v13-update-row small{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.v13-update-row{margin-top:14px;flex-wrap:wrap}
+.meal-row>summary,.meal-detail .detail-food{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+.v13-cart-highlight{box-shadow:inset 0 0 0 2px var(--green);border-radius:10px}
+@media(max-width:700px){
+  #main{padding-bottom:calc(61px + env(safe-area-inset-bottom))}
+  .mobile-nav{padding-top:2px;padding-bottom:calc(2px + env(safe-area-inset-bottom))}
+  .mobile-nav .nav-item{min-height:45px;padding:2px 4px;gap:1px}
+  #food-selection-area{bottom:calc(52px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(58px + env(safe-area-inset-bottom))}
+}
+@media(max-width:359px){
+  .day-line{font-size:.72rem;gap:4px}
+  .day-line .text-btn{font-size:.72rem}
+}
+
+
+/* An independent fixed action: the current page or modal may scroll freely. */
+.shiji-undo-action {
+  position:fixed; z-index:40; right:max(16px,env(safe-area-inset-right)); bottom:22px;
+  display:flex; align-items:center; gap:7px; max-width:calc(100vw - 32px);
+  padding:9px 10px 9px 12px; border:1px solid #236452; border-radius:16px;
+  background:#163f36; color:#fff; box-shadow:0 4px 18px #173c3050;
+  font:600 .88rem/1.15 system-ui,sans-serif; white-space:nowrap;
+}
+.shiji-undo-action[hidden]{display:none}
+.shiji-undo-action .shiji-undo-label {overflow:hidden;text-overflow:ellipsis;max-width:min(30vw,130px);color:#fff}
+.shiji-undo-action button {
+  display:flex;align-items:center;gap:5px;background:#e9f5ed;color:#124b37;border:0;
+  border-radius:10px;min-height:32px;padding:5px 10px;font:inherit;cursor:pointer
+}
+.shiji-undo-action button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:700px){
+  .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+  /* The AI/entry dialogs occupy the browser top layer, not the app nav. */
+  dialog .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+}
+body.shiji-undo-visible #toast {bottom:calc(var(--shiji-undo-nav-height,0px) + 75px)}
 
 </style>
 </head>
@@ -1640,6 +1710,7 @@ const Model=(()=>{
     const state=doc.state??(doc.state={}), re=prefix==='meal-'?/^meal-\d{8}-(\d+)$/:new RegExp('^'+prefix+'(\\d+)$');let n=1;
     for(const x of doc[list]){const m=(x.food_id||x.record_id||'').match(re), count=m?Number(m[1]):0;if(Number.isSafeInteger(count))n=Math.max(n,count+1);}
     const hint=state[field],hinted=typeof hint==='number'?hint:Number(String(hint||'').replace(/^[^\d]+/,''));if(Number.isSafeInteger(hinted))n=Math.max(n,hinted);
+    n=Math.max(n,globalThis.ShijiUndo?.reserve(field)||0);
     need(Number.isSafeInteger(n)&&Number.isSafeInteger(n+1),'记录编号超出支持范围');return n;
   }
   function nextFoodNumber(s){
@@ -2214,7 +2285,260 @@ const Model=(()=>{
     ls.updated_at=stamp();
     return plan.counts;
   }
-  return {empty,importFiles,retrofitLegacyFoodGrouping,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
+
+  // The inverse transaction is computed from the actual readwrite snapshot,
+  // not from a stale UI preview. Keep only this short-lived command in memory.
+  function undoIndexed(rows,kind){
+    const groups=new Map();
+    for(const row of rows){
+      const id=key(row,kind);
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(row);
+    }
+    return groups;
+  }
+  function undoInsert(target,order,value,identity=x=>x){
+    const wanted=identity(value);
+    if(target.some(x=>identity(x)===wanted))return;
+    const i=order.findIndex(x=>identity(x)===wanted);
+    // Anchor a deleted entry to its nearest surviving neighbour. This
+    // preserves the current order and position of later unrelated additions.
+    for(let j=i+1;i>=0&&j<order.length;j++){
+      const right=target.findIndex(x=>identity(x)===identity(order[j]));
+      if(right>=0){target.splice(right,0,value);return;}
+    }
+    for(let j=i-1;j>=0;j--){
+      const left=target.findIndex(x=>identity(x)===identity(order[j]));
+      if(left>=0){target.splice(left+1,0,value);return;}
+    }
+    target.unshift(value);
+  }
+  function undoRowTokens(rows,kind){
+    const counts=new Map();
+    return rows.map(row=>{
+      const base=JSON.stringify([key(row,kind),rev(row,row.type)]);
+      const n=(counts.get(base)||0)+1;counts.set(base,n);
+      return base+':'+n;
+    });
+  }
+  function undoRows(before,after,kind,source){
+    const prev=undoIndexed(before,kind),next=undoIndexed(after,kind),changes=[];
+    const facts=kind==='records'?mealFactIndex(source):null;
+    const orders=undoRowTokens(before,kind), tokenByRow=new Map(before.map((row,i)=>[row,orders[i]]));
+    for(const id of new Set([...prev.keys(),...next.keys()])){
+      const old=prev.get(id)||[],now=next.get(id)||[];
+      if(same(old,now))continue;
+      const latest=project(old,kind)[0], latestNow=project(now,kind)[0];
+      const cache=kind==='records'&&(latest||latestNow)?.type==='day_summary'&&
+        !old.some(r=>isStandaloneSummary(r,facts));
+      changes.push({id,old:clone(old),now:clone(now),tokens:old.map(r=>tokenByRow.get(r)),cache});
+    }
+    // Entire unchanged documents are not retained by the inverse command.
+    // Only compact order anchors are held for positioning restored rows.
+    return {kind,changes,order:changes.length?orders:[]};
+  }
+  const undoConflict=()=>Error('相关记录已发生新的变化，无法安全撤销。');
+  function restoreUndoRows(s,delta,days){
+    const {kind,changes,order}=delta,doc=kind==='foods'?s.foodsDoc:s.logDoc;
+    if(!changes.length)return;
+    const rows=doc[kind],actual=undoIndexed(rows,kind),removed=new Set(),inserted=new Map();
+    for(const change of changes){
+      const {id,old,now,cache,tokens}=change,live=actual.get(id)||[];
+      if(!same(live,now)){
+        // Meal-derived summaries may legitimately change after an unrelated
+        // meal was added on that day. Rebuild them from the resulting meals.
+        if(cache){for(const r of [...old,...now])if(validDay(r.diet_date))days.add(r.diet_date);continue;}
+        throw undoConflict();
+      }
+      if(cache)for(const r of [...old,...now])if(validDay(r.diet_date))days.add(r.diet_date);
+      const replacements=old.map(clone);
+      if(now.length&&old.length){
+        // Reinstating a void row is a new revision; importing an earlier
+        // backup must not accidentally make the restored record void again.
+        const p=project(old,kind)[0],q=project(now,kind)[0];
+        if(!same(p,q)&&q){
+          const revision=rev(q,q.type)+1;need(Number.isSafeInteger(revision),'记录版本号超出支持范围');
+          const i=old.indexOf(p);
+          if(p.type==='day_summary')replacements[i]={...clone(p),day_revision:revision,updated_at:stamp()};
+          else replacements[i]={...clone(p),revision,updated_at:stamp()};
+        }
+      }
+      for(const row of live)removed.add(row);
+      replacements.forEach((row,i)=>inserted.set(tokens[i],row));
+      for(const r of [...old,...now])if(r.type==='meal'){
+        const day=DietClock.effectiveDay(s,r);if(validDay(day))days.add(day);
+      }
+    }
+    const tokens=undoRowTokens(rows,kind);
+    const surviving=new Set(tokens.filter((_,i)=>!removed.has(rows[i])));
+    const rightAnchor=new Map(),leftBuckets=new Map(),rightBuckets=new Map(),unanchored=[];
+    let right=null,left=null;
+    for(let i=order.length-1;i>=0;i--){
+      const token=order[i];if(surviving.has(token))right=token;else if(right!==null)rightAnchor.set(token,right);
+    }
+    const add=(buckets,anchor,row)=>{if(!buckets.has(anchor))buckets.set(anchor,[]);buckets.get(anchor).push(row);};
+    for(const token of order){
+      if(surviving.has(token))left=token;
+      if(!inserted.has(token))continue;
+      if(rightAnchor.has(token))add(rightBuckets,rightAnchor.get(token),inserted.get(token));
+      else if(left!==null)add(leftBuckets,left,inserted.get(token));
+      else unanchored.push(inserted.get(token));
+    }
+    doc[kind]=unanchored.concat(rows.flatMap((row,i)=>{
+      if(removed.has(row))return [];
+      const token=tokens[i];
+      return [...(rightBuckets.get(token)||[]),row,...(leftBuckets.get(token)||[])];
+    }));
+  }
+  const undoGenerated=new Set(['entry_count','next_food_id','meal_count','next_meal_id','next_weight_id','next_waist_id','updated_at','food_library_entries','latest_diet_date','recent_diet_dates','latest_reported_weight_kg','latest_reported_waist_cm','latest_weight_measured_at','latest_waist_measured_at','active_bmr_kcal','active_tdee_kcal','active_energy_setting_id']);
+  function undoMetadata(s){
+    const value={};
+    for(const [k,v] of Object.entries(s)){
+      if(!['foodsDoc','logDoc'].includes(k)){value[k]=clone(v);continue;}
+      const doc=value[k]={};
+      for(const [dk,dv] of Object.entries(v)){
+        if(['foods','records','grouping'].includes(dk))continue;
+        if(dk==='state'){
+          doc.state={};
+          for(const [sk,sv] of Object.entries(dv||{}))
+            if(!undoGenerated.has(sk)&&!['grouping_merge','manual_order'].includes(sk))doc.state[sk]=clone(sv);
+        }else doc[dk]=clone(dv);
+      }
+    }
+    return value;
+  }
+  function undoMetadataDiff(before,after,path=[],out=[]){
+    if(same(before,after))return out;
+    if(object(before)&&object(after)){
+      for(const k of new Set([...Object.keys(before),...Object.keys(after)]))
+        undoMetadataDiff(before[k],after[k],[...path,k],out);
+    }else if(object(before)&&Object.keys(before).length&&after===undefined){
+      for(const k of Object.keys(before))undoMetadataDiff(before[k],undefined,[...path,k],out);
+    }else out.push({path,before,after});
+    return out;
+  }
+  function restoreUndoMetadata(s,patches){
+    for(const patch of patches){
+      const leaf=patch.path.at(-1);let parent=s;
+      for(const k of patch.path.slice(0,-1)){
+        if(['__proto__','prototype','constructor'].includes(k)){parent=null;break;}
+        if(parent[k]===undefined&&patch.after===undefined)parent[k]={};
+        parent=parent[k];if(!object(parent)){parent=null;break;}
+      }
+      if(!parent||['__proto__','prototype','constructor'].includes(leaf)||!same(parent[leaf],patch.after))continue;
+      // A newer value is intentionally kept instead of restoring an older
+      // preference. Deletion of data never overwrites unrelated settings.
+      if(patch.before===undefined)delete parent[leaf];else parent[leaf]=clone(patch.before);
+    }
+  }
+  function undoGroupDelta(before,after){
+    const old=groupingData(before),now=groupingData(after);
+    const oh=groupHistory(before),nh=groupHistory(after);
+    if(same(old,now)&&same([...oh.known],[...nh.known])&&same([...oh.deleted],[...nh.deleted])&&
+      groupingVersion(before.foodsDoc.grouping)===groupingVersion(after.foodsDoc.grouping)&&
+      same(before.foodsDoc.state?.manual_order,after.foodsDoc.state?.manual_order))return null;
+    return {old,now,oldKnown:[...oh.known],nowKnown:[...nh.known],oldDeleted:[...oh.deleted],nowDeleted:[...nh.deleted],
+      oldGrouped:groupingVersion(before.foodsDoc.grouping),oldManual:Array.isArray(before.foodsDoc.state?.manual_order)};
+  }
+  function restoreUndoGrouping(s,delta,current,history){
+    if(!delta)return;
+    const {old,now,oldKnown,nowKnown,oldDeleted,nowDeleted,oldGrouped,oldManual}=delta;
+    const live=new Set(activeFoods(s).map(f=>f.food_id)),where=(g,id)=>g.groups.find(x=>x.food_ids.includes(id))?.id??null;
+    const oldIds=new Set(flattenGrouping(old)),nowIds=new Set(flattenGrouping(now));
+    // Recreate only the removed groups, and then reinsert their members.
+    for(const group of old.groups){
+      if(now.groups.some(x=>x.id===group.id))continue;
+      if(current.groups.some(x=>x.id===group.id||groupNameKey(x.name)===groupNameKey(group.name)))throw undoConflict();
+      current.groups.push({...clone(group),food_ids:[]});
+      undoInsert(current.root_order,old.root_order,groupKey(group.id));
+    }
+    for(const id of oldIds){
+      if(!live.has(id))continue;
+      const oldParent=where(old,id),newParent=where(now,id),currentParent=where(current,id);
+      if(nowIds.has(id)&&oldParent===newParent)continue;
+      // If a dissolved member has since been moved into another group,
+      // do not steal it back from that new group.
+      if(nowIds.has(id)&&currentParent!==newParent)continue;
+      for(const group of current.groups)group.food_ids=group.food_ids.filter(x=>x!==id);
+      current.root_order=current.root_order.filter(t=>t!==foodKey(id));
+      if(oldParent!==null){
+        const target=current.groups.find(g=>g.id===oldParent);
+        if(!target)throw undoConflict();
+        undoInsert(target.food_ids,old.groups.find(g=>g.id===oldParent).food_ids,id);
+      }else undoInsert(current.root_order,old.root_order,foodKey(id));
+    }
+    for(const id of oldKnown)if(!nowKnown.includes(id))history.known.add(id);
+    for(const id of nowKnown)if(!oldKnown.includes(id)&&where(current,id)===where(old,id))history.known.delete(id);
+    for(const id of oldDeleted)if(!nowDeleted.includes(id))history.deleted.add(id);
+    for(const id of nowDeleted)if(!oldDeleted.includes(id))history.deleted.delete(id);
+    for(const id of live)if(!flattenGrouping(current).includes(id))current.root_order.push(foodKey(id));
+    if(oldGrouped||groupingVersion(s.foodsDoc.grouping)||current.groups.length||history.known.size||history.deleted.size)writeGrouping(s,current,history);
+    else if(oldManual||Array.isArray(s.foodsDoc.state?.manual_order)||!same(flattenGrouping(current),activeFoods(s).map(f=>f.food_id)))
+      (s.foodsDoc.state??={}).manual_order=flattenGrouping(current);
+  }
+  function deletionUndo(before,after){
+    const food=undoRows(before.foodsDoc.foods,after.foodsDoc.foods,'foods',before);
+    const records=undoRows(before.logDoc.records,after.logDoc.records,'records',before);
+    const group=undoGroupDelta(before,after),metadata=undoMetadataDiff(undoMetadata(before),undoMetadata(after));
+    const reserve={next_food_id:nextFoodNumber(before)};
+    for(const t of ['meal','weight','waist']){
+      const field='next_'+t+'_id';reserve[field]=nextNumber(before.logDoc,'records',field,t+'-');
+    }
+    // A restored meal snapshot may refer to a library entry missing from
+    // both snapshots. Never let a concurrently reused ID relink it.
+    const absentFoodIds=new Set(),oldFoodIds=new Set(before.foodsDoc.foods.map(f=>f.food_id));
+    for(const diff of records.changes)for(const row of diff.old)if(row.type==='meal')
+      for(const item of row.foods||[])for(const id of [item?.food_library_id,item?.source?.food_library_id])
+        if(id&&!oldFoodIds.has(id))absentFoodIds.add(id);
+    const cacheFields={};
+    for(const [field,value] of Object.entries(before.logDoc.state||{}))
+      if(undoGenerated.has(field)&&(field.startsWith('latest_')||field.startsWith('active_')||field==='recent_diet_dates')&&!same(value,after.logDoc.state?.[field]))
+        cacheFields[field]=clone(value);
+    if(same(before,after))return null;
+    return {reserve,restore(s){
+      if(s.foodsDoc.foods.some(f=>absentFoodIds.has(f.food_id)))throw undoConflict();
+      const days=new Set(),current=group?groupingData(s):null,history=group?groupHistory(s):null;
+      restoreUndoMetadata(s,metadata);
+      restoreUndoRows(s,food,days);
+      restoreUndoRows(s,records,days);
+      restoreUndoGrouping(s,group,current,history);
+      for(const day of days)if(validDay(day)&&mealsOn(s,day).length)updateDay(s,day);
+      const fs=s.foodsDoc.state??={},ls=s.logDoc.state??={};
+      fs.next_food_id='F'+String(Math.max(reserve.next_food_id,nextFoodNumber(s))).padStart(3,'0');
+      for(const t of ['meal','weight','waist']){
+        const field='next_'+t+'_id';ls[field]=Math.max(reserve[field],nextNumber(s.logDoc,'records',field,t+'-'));
+      }
+      syncState(s);
+      for(const [k,v] of Object.entries(cacheFields)){
+        // Legacy caches are restored only if no fresh row-derived value is
+        // present, e.g. an undated imported starting measurement.
+        if(generatedBlank(ls[k])&&!generatedBlank(v))ls[k]=clone(v);
+      }
+      return true;
+    }};
+  }
+  function mealDeletionUndo(before,after,items){
+    if(!before||!after||same(before,after))return null;
+    const kept=new Set(items.filter(x=>own(x,'originalIndex')).map(x=>x.originalIndex));
+    if(kept.size===before.foods.length)return null;
+    const original=clone(before),saved=clone(after),added=saved.foods.filter((_,i)=>!own(items[i],'originalIndex'));
+    // The saved cart appends new entries to the existing list. Restore just
+    // the deleted originals, retaining those newly added nutrition snapshots.
+    return {restore(s){
+      const live=activeRecords(s).find(r=>r.type==='meal'&&r.record_id===saved.record_id);
+      if(!same(live,saved))throw undoConflict();
+      const retained=original.foods.map((_,i)=>i),foods=[...clone(original.foods),...clone(added)];
+      const revision=rev(live,'meal')+1;need(Number.isSafeInteger(revision),'记录版本号超出支持范围');
+      const next={...clone(live),revision,foods,...editedMealTotals(original,foods,retained,added),
+        energy_estimate_range_kcal:rangeAfterEdit(original,foods,retained),updated_at:stamp()};
+      if(own(next,'energy_kj'))next.energy_kj=num(next.totals.energy_kcal)?next.totals.energy_kcal*4.184:null;
+      replaceLatest(s.logDoc.records,live,next);
+      updateDay(s,DietClock.effectiveDay(s,next));syncState(s);
+      return true;
+    }};
+  }
+
+  return {deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
 })();
 
 const JournalStore = (() => {
@@ -3037,6 +3361,45 @@ const EstimateInput = (() => {
       count.textContent = parts.length ? parts.join(' · ') : '请勾选要记录或记住的菜品。';
       save.disabled = busy || (!meals && !plan.selected.size);
     }
+    // Review controls are scoped to stable meal/item indexes and saved by name.
+    // Option text protects against a local library reorder/change while closed.
+    let restoringReview=false;
+    function reviewControls(){
+      return [...preview.querySelectorAll('input, select')];
+    }
+    function reviewSnapshot(){
+      return reviewControls().map(n=>({tag:n.tagName,type:n.type,key:n.getAttribute('aria-label')||'',value:n.value,
+        checked:n.type==='checkbox'?n.checked:undefined,
+        option:n.tagName==='SELECT'?n.selectedOptions[0]?.textContent:undefined}));
+    }
+    function restoreReview(){
+      if(!direct||!Array.isArray(options.review))return;
+      restoringReview=true;
+      try{
+        const controls=reviewControls(),saved=options.review;
+        if(controls.length!==saved.length)return;
+        controls.forEach((n,i)=>{
+          const v=saved[i];
+          if(!v||n.tagName!==v.tag||n.type!==v.type||(n.getAttribute('aria-label')||'')!==v.key)return;
+          if(n.type==='checkbox')n.checked=!!v.checked;
+          else if(n.tagName==='SELECT'){
+            const index=[...n.options].findIndex(o=>o.value===v.value&&o.textContent===v.option);
+            const alternate=[...n.options].findIndex(o=>o.textContent===v.option);
+            if(index<0&&alternate<0)return;
+            n.selectedIndex=index>=0?index:alternate;
+          }else n.value=v.value;
+          n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+      }finally{restoringReview=false;}
+      refreshCount();
+    }
+    function persistReview(){
+      if(!direct||restoringReview||!options.onReviewChanged)return;
+      try{options.onReviewChanged(reviewSnapshot());}
+      catch(e){feedback('未能保存核对修改：'+(e.message||'请重试。'),true);}
+    }
+    preview.addEventListener('input',persistReview);
+    preview.addEventListener('change',persistReview);
     function clearPreview() {
       source = null; rows = []; groups = []; promotions = []; inferredMeal = null;
       preview.replaceChildren(); preview.hidden = footer.hidden = true;
@@ -3089,6 +3452,7 @@ const EstimateInput = (() => {
         }
         source = input.value;
         preview.hidden = footer.hidden = false;
+        restoreReview();
         refreshCount();
         feedback(parsed.legacy ? '已按旧格式分餐，可逐项调整「记入本餐」和「存为常吃」。' : '');
       } catch (err) {
@@ -3112,12 +3476,25 @@ const EstimateInput = (() => {
           meals: groups.map(group => group.read(promotedRows(group))).filter(Boolean),
           foods: rows.filter(row => row.remember).map(row => row.item)
         };
+        if(options?.sessionId&&!ShijiAI.beginSave(options.sessionId))return;
         busy = true; save.disabled = true;
-        const ok = await App.mutate(s => LibraryMatch.save(s, draft), savedMessage);
-        if (ok && host.isConnected) { options?.onSaved?.(); App.closeModal(); }
+        if(options?.sessionId&&JournalStore.mode==='memory')throw Error('本机存储不可用；请重试，不会清理本次估算。');
+        const ok = await App.mutate(s => {
+          if(options?.sessionId&&ShijiAI.hasReceipt(options.sessionId,s))return {alreadySaved:true};
+          const result=LibraryMatch.save(s,draft);
+          if(options?.sessionId){
+            if(!Array.isArray(s.shijiAIReceipts))s.shijiAIReceipts=[];
+            s.shijiAIReceipts.push(options.sessionId);
+          }
+          return result;
+        }, result=>result.alreadySaved?'本次估算已保存，不会重复记录。':savedMessage(result));
+        if(ok){
+          options?.onSaved?.();
+          if(host.isConnected)App.closeModal();
+        }
         else if (!ok) feedback('保存失败，粘贴内容和选项仍在窗口中。', true);
       } catch (err) { feedback(err.message, true); }
-      finally { busy = false; if (source !== null) refreshCount(); }
+      finally { if(options?.sessionId)ShijiAI.endSave(options.sessionId);busy = false; if (source !== null) refreshCount(); }
     };
     if (direct) review();
     else input.focus({ preventScroll: true });
@@ -3178,11 +3555,11 @@ const Forms = (() => {
   function preview(food, q) {
     return Object.fromEntries(Object.entries(food.nutrients_per_basis || {}).filter(([,n])=>typeof n==='number' && Number.isFinite(n)).map(([k,n])=>[k,n*q/food.basis.amount]));
   }
-  async function persist(body, btn, cb, message) {
+  async function persist(body, btn, cb, message, deletion=null) {
     btn.disabled = true;
     try {
       let saveError;
-      const ok = await App.mutate(s=>{try{return cb(s);}catch(e){saveError=e;throw e;}},message);
+      const ok = await App.mutate(s=>{try{return cb(s);}catch(e){saveError=e;throw e;}},message,deletion);
       if (ok) App.closeModal();
       else showError(body, saveError||Error('未能保存记录。请检查输入后重试，本次输入已保留。'));
     } catch(e) { showError(body,e); }
@@ -3222,13 +3599,13 @@ const Forms = (() => {
       return {payload:{originalIndex:index},name:item.name,quantity,nutrients:item.nutrients||{},known:item.known_nutrient_subtotals||{},original:true};
     });
     let selected = null, tab = initialTab;
-    body.innerHTML = '<form class="ef-form" novalidate>'+(original?'<div class="ef-hint">可从食物库补菜，或填写一道菜的单次营养。</div>':'<div class="ef-meal-meta ef-grid2">'+
+    body.innerHTML = '<form class="ef-form" novalidate>'+(original?'<div class="ef-hint">可从食物库补菜，或手动填写菜品的营养。</div>':'<div class="ef-meal-meta ef-grid2">'+
       '<label class="field ef-field"><span>用餐分类 <small>选填</small></span><select name="label"><option value="">用餐</option><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option><option>夜宵</option></select></label>'+
       timeField('用餐时间',followsToday)+
-      '</div>')+tabs('记录方式',[['foods','常吃食物'],['manual','单次营养']])+
+      '</div>')+tabs('记录方式',[['foods','常吃食物'],['manual','手动记餐']])+
       '<section class="ef-panel" data-panel="foods" role="tabpanel"><label class="ef-search">'+App.icon('search',19)+'<input type="search" name="search" placeholder="搜索中文 / 拼音 / 首字母" aria-label="搜索食物、品牌、别名或分组（支持中文、拼音及首字母）"></label><div class="ef-food-list"></div><div class="ef-picked" hidden></div></section>'+
       '<section class="ef-panel" data-panel="manual" role="tabpanel" hidden><div class="ef-hint">填写这次实际吃下的总营养量，不必填满所有项目。留空的营养项按未知保存。</div>'+
-      field('食物名称（选填）','manualName','maxlength="160"','留空时记为「单次营养」')+energyGrid('m')+'<button class="btn secondary ef-add" type="button" data-act="addManual">'+App.icon('plus',18)+' 加入本餐</button></section>'+
+      field('食物名称（选填）','manualName','maxlength="160"','留空时记为「手动记餐」')+energyGrid('m')+'<button class="btn secondary ef-add" type="button" data-act="addManual">'+App.icon('plus',18)+' 加入本餐</button></section>'+
       '<section class="ef-cart"><div class="ef-section-title"><h3>本餐记录</h3><span class="ef-count"></span></div><div class="ef-cart-list"></div></section>'+
       (original?'':noteField())+error+'<button class="btn primary ef-submit" type="submit">'+(original?'保存修改':'保存本餐')+'</button></form>';
     const form = body.querySelector('form'), list = body.querySelector('.ef-food-list'), pick=body.querySelector('.ef-picked');
@@ -3253,7 +3630,7 @@ const Forms = (() => {
         return '<section class="ef-food-group"><button type="button" class="ef-group-toggle" data-picker-group="'+esc(node.id)+'" aria-expanded="'+open+'"><span class="ef-group-arrow">'+App.icon('chevron',17)+'</span><b>'+esc(node.name)+'</b><small>'+children.length+' 项</small></button>'+
           (open?'<div class="ef-group-children">'+(children.map(foodOption).join('')||'<div class="ef-empty">该组暂无食物。</div>')+'</div>':'')+'</section>';
       }).join('');
-      list.innerHTML=rows||'<div class="ef-empty">'+(foods.length?'没有找到匹配食物，可试试其他关键词。':'食物库还是空的，可以用「单次营养」记一餐。')+'</div>';
+      list.innerHTML=rows||'<div class="ef-empty">'+(foods.length?'没有找到匹配食物，可试试其他关键词。':'食物库还是空的，可以用「手动记餐」记一餐。')+'</div>';
       list.scrollTop=before;
     }
     function choose(o) {
@@ -3283,9 +3660,9 @@ const Forms = (() => {
     }
     function addManual() {
       const d=data(form);
-      const name=String(d.manualName||'').trim() || '单次营养';
+      const name=String(d.manualName||'').trim() || '手动记餐';
       const n=readNutrients(d,'m');
-      cart.push({payload:{name,nutrients:n},name,quantity:'单次营养',nutrients:n});
+      cart.push({payload:{name,nutrients:n},name,quantity:'手动录入',nutrients:n});
       form.elements.manualName.value='';
       nutrients.forEach(([k])=>{form.elements['m'+k].value='';});
       renderCart();
@@ -3312,8 +3689,19 @@ const Forms = (() => {
         const row=cart[Number(button.dataset.remove)];
         if(row&&await App.confirmDeletion({title:'从本餐移除「'+row.name+'」？',description:row.original?'保存修改后，该项食物会从这餐移除。':'移除这 1 项待保存的食物。',label:'确认移除'})){
           const index=cart.indexOf(row);
-          if(index!==-1)cart.splice(index,1);
-          renderCart();
+          if(index===-1||!form.isConnected)return;
+          const previous=cart.slice();
+          cart.splice(index,1);renderCart();
+          window.ShijiUndo.offer({label:'已移除食物',owner:form,
+            validWhile:()=>form.isConnected&&body.closest('dialog')?.open,
+            validate:()=>form.isConnected&&body.closest('dialog')?.open&&!form.querySelector('[type=submit]').disabled,
+            restore:()=>{
+              if(cart.includes(row))return false;
+              const right=previous.slice(index+1).find(r=>cart.includes(r));
+              const left=previous.slice(0,index).reverse().find(r=>cart.includes(r));
+              cart.splice(right?cart.indexOf(right):left?cart.indexOf(left)+1:Math.min(index,cart.length),0,row);
+              renderCart();return true;
+            }});
         }
       }
     });
@@ -3326,7 +3714,7 @@ const Forms = (() => {
         if (tab==='manual' && (String(d.manualName||'').trim() || nutrients.some(([k])=>String(d['m'+k]||'').trim()!==''))) addManual();
         const items=cart.map(row=>row.payload);
         if(!items.length) throw Error(original?'本餐至少需要保留或添加一项食物。如需整餐撤销，请返回记录列表。':'请先添加食物。');
-        if(original)await persist(body,form.querySelector('[type=submit]'),s=>Model.editMeal(s,{recordId:original.record_id,expected,items}),'本餐修改已保存');
+        if(original)await persist(body,form.querySelector('[type=submit]'),s=>Model.editMeal(s,{recordId:original.record_id,expected,items}),'本餐修改已保存',{label:'已移除本餐食物',plan:saved=>Model.mealDeletionUndo(original,saved,items)});
         else {
           recordTime(App.state,day,followsToday,d.time);
           await persist(body,form.querySelector('[type=submit]'),s=>Model.addMeal(s,{...recordTime(s,day,followsToday,d.time),label:d.label||'用餐',items,notes:d.notes.trim()}),'本餐已保存');
@@ -3483,14 +3871,13 @@ const App = (() => {
   ];
   const pages=[['diary','日记','diary'],['foods','食物库','book'],['trend','趋势','trend'],['data','数据','data']];
   const state=()=>JournalStore.state;
-  let page='diary',day='',followToday=true,query='',trendType='energy',range='month',syncing=false,toastTimer,returnFocus;
+  let page='diary',day='',followToday=true,query='',trendType='energy',syncing=false,toastTimer,returnFocus;
   let pendingImport=null;
   const energyPeriods=[
     ['all','全部日期'],['7','近7日'],['14','近14日'],['month','近1个月'],
     ['days','自定义天数'],['dates','自选日期']
   ];
-  let energyPreset='7';
-  const customPeriod={count:'7',start:null,end:null};
+  const activePeriod=()=>ShijiTrendPrefs.get(trendType);
   function shift(d,n) {const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
   function labelDate(d,long=false){
     if(!/^\d{4}-\d\d-\d\d$/.test(d||'')) return '';
@@ -3565,12 +3952,26 @@ const App = (() => {
     if(page!==next){pendingImport=null;resetFoodSelection();window.scrollTo(0,0);}
     page=next;render();
   }
-  async function mutate(fn,message) {
+  async function undoCommitted(inverse){
+    // A tap during another committed write is not discarded. Wait for
+    // the serialized transaction, then validate the inverse as usual.
+    while(syncing)await new Promise(resolve=>setTimeout(resolve,20));
+    return mutate(s=>inverse.restore(s),'已撤销删除');
+  }
+  async function mutate(fn,message,deletion=null) {
     if(syncing)return false;syncing=true;
     try{
-      const result=await JournalStore.change(fn);
+      let inverse=null;
+      const result=await JournalStore.change(deletion?s=>{
+        const before=deletion.plan?null:JournalStore.clone(s);
+        const result=fn(s);
+        inverse=deletion.plan?deletion.plan(result):Model.deletionUndo(before,s);
+        return result;
+      }:fn);
       render();
-      if(message)toast((typeof message==='function'?message(result):message)+(JournalStore.mode==='memory'?'（仅本次打开）':''));
+      if(inverse)window.ShijiUndo.offer({label:deletion.label||'已删除',reserve:inverse.reserve,
+        restore:()=>undoCommitted(inverse)});
+      if(message&&!inverse)toast((typeof message==='function'?message(result):message)+(JournalStore.mode==='memory'?'（仅本次打开）':''));
       return true;
     }
     catch(err){toast(err?.name==='QuotaExceededError'?'手机可用存储不足，操作未保存。可先导出备份。':(err?.message||'保存失败，请重试。'));return false;}
@@ -3600,11 +4001,11 @@ const App = (() => {
     const when=ShijiTimeUI.clockLabel(state(),r);
     const sub=names.join('、')||r.time_description||'手动记录';
     const v=r.totals?.energy_kcal,kv=r.known_nutrient_subtotals?.energy_kcal;
-    return '<details class="meal-row"><summary><span class="item-mark">'+icon('utensils',18)+'</span><span class="meal-txt"><strong>'+esc(displayMealLabel(r.meal_label))+'</strong><span>'+esc(sub)+'</span></span><span class="meal-when">'+esc(when||'')+'</span><span class="meal-energy">'+(num(v)?fmt(v,0):num(kv)?'≥'+fmt(kv,0):'—')+' <small>kcal</small></span>'+icon('down',15)+'</summary><div class="meal-detail">'+foods.map(f=>{
+    return '<details class="meal-row" data-meal-id="'+esc(r.record_id)+'"><summary><span class="item-mark">'+icon('utensils',18)+'</span><span class="meal-txt"><strong>'+esc(displayMealLabel(r.meal_label))+'</strong><span>'+esc(sub)+'</span></span><span class="meal-when">'+esc(when||'')+'</span><span class="meal-energy">'+(num(v)?fmt(v,0):num(kv)?'≥'+fmt(kv,0):'—')+' <small>kcal</small></span>'+icon('down',15)+'</summary><div class="meal-detail">'+foods.map((f,index)=>{
       const quantity=f.consumed_quantity||{},n=f.nutrients||{};
       const portion=[quantity.amount!=null||quantity.unit?amountText(quantity.amount,quantity.unit).trim():'',f.is_estimate?'估算':''].filter(Boolean).join(' · ');
       const assumptions=f.is_estimate&&Array.isArray(f.assumptions)?f.assumptions.filter(v=>typeof v==='string'&&v.trim()).join(' '):'';
-      return '<div class="detail-food"><div><b>'+esc(f.name||'未命名食物')+'</b>'+(portion?'<span>'+esc(portion)+'</span>':'')+'</div><p>'+nutrients.filter(([k])=>num(n[k])).map(([k,t,u])=>t+' '+fmt(n[k],k==='energy_kcal'?0:1)+' '+u).join(' · ')+'</p>'+(assumptions?'<p class="wrap">'+esc(assumptions)+'</p>':'')+'</div>';
+      return '<div class="detail-food" data-item-index="'+index+'"><div><b>'+esc(f.name||'未命名食物')+'</b>'+(portion?'<span>'+esc(portion)+'</span>':'')+'</div><p>'+nutrients.filter(([k])=>num(n[k])).map(([k,t,u])=>t+' '+fmt(n[k],k==='energy_kcal'?0:1)+' '+u).join(' · ')+'</p>'+(assumptions?'<p class="wrap">'+esc(assumptions)+'</p>':'')+'</div>';
     }).join('')+(r.uncertainty_note?'<p class="muted wrap">'+esc(r.uncertainty_note)+'</p>':'')+'<div class="meal-edit-actions"><button type="button" class="text-btn" data-edit-meal="'+esc(r.record_id)+'">'+icon('plus',15)+'编辑本餐</button><button type="button" class="text-btn danger" data-remove="'+esc(r.record_id)+'" data-record-type="meal">'+icon('trash',15)+'撤销这笔饮食</button></div></div></details>';
   }
   function measureDay() {
@@ -3627,11 +4028,13 @@ const App = (() => {
   }
   function diaryMarkup() {
     const meals=Model.mealsOn(state(),day), sums=Model.summary(state(),day);
-    const ds=day===today()?'今天':labelDate(day,true).split('年')[0]+' 年';
+    const reference=today();
+    const distance=Math.round((Date.parse(day+'T00:00:00Z')-Date.parse(reference+'T00:00:00Z'))/86400000);
+    const relative=distance===0?'今天':distance===-1?'昨天':distance===1?'明天':Math.abs(distance)+'天'+(distance<0?'前':'后');
     const cut=esc(DietClock.cutoff(state()));
     return head('饮食日记','',dateControl())+
-      '<div class="day-line"><span>'+ds+'</span><button type="button" class="v12-cutoff text-btn" data-action="day-cutoff" aria-label="设置换日时间">次日 '+cut+' 换日 '+icon('chevron',14)+'</button>'+(day!==today()?'<button class="text-btn" type="button" data-action="today">回到今天</button>':'')+'</div>'+
-      '<div class="diary-layout"><div class="main-col">'+hero(sums,sums.standalone?sums.mealCount:meals.length)+'<div class="action-pair entry-actions ai-entry-actions">'+button('entry','选常吃食物','utensils','btn primary')+button('single','单次营养','edit','btn secondary')+button('paste','粘贴录入','clipboard','btn secondary')+button('ai','AI 估算','ai','btn secondary ai-primary')+'</div>'+
+      '<div class="day-line"><span class="v13-year">'+esc(day.slice(0,4))+' 年</span><button type="button" class="v12-cutoff text-btn" data-action="day-cutoff" aria-label="设置换日时间">次日 '+cut+' 换日 '+icon('chevron',14)+'</button><span class="v13-relative">'+relative+'</span>'+(distance!==0?'<button class="text-btn v13-today" type="button" data-action="today">回到今天</button>':'')+'</div>'+
+      '<div class="diary-layout"><div class="main-col">'+hero(sums,sums.standalone?sums.mealCount:meals.length)+'<div class="action-pair entry-actions ai-entry-actions">'+button('entry','选常吃食物','utensils','btn primary')+button('single','手动记餐','edit','btn secondary')+button('paste','粘贴录入','clipboard','btn secondary')+button('ai','AI 估算','ai','btn secondary ai-primary')+'</div>'+
       '<section class="panel log-panel">'+panelHead('饮食明细','','<button type="button" class="text-btn danger clear-day" data-clear="mealDay">'+icon('trash',15)+'清空当日饮食</button>')+
       (meals.length?'<div>'+meals.map(mealCard).join('')+'</div>':(sums.standalone?empty('utensils','仅保存了当日汇总','这份记录没有逐餐食物和用餐时间。'):empty('utensils','这一天还没有饮食记录','从常吃食物里选，或直接填这次吃的营养。')))+'</section></div>'+
       '<div class="side-col">'+measureDay()+'<section class="panel">'+panelHead('营养合计')+nutrientTiles(sums)+'</section>'+
@@ -3662,13 +4065,13 @@ const App = (() => {
     const plans=unique.map(id=>({id,token:Model.deletionPlan(state(),{kind:'food',id}).token}));
     const groupIds=[...new Set(groups)];
     if(!plans.length&&!groupIds.length)return;
-    if(!await confirmDeletion({title:close?'删除分组及组内食物？':'删除所选食物与分组？',description:'将从常吃食物库中删除所选内容，历史饮食记录及营养快照不受影响。',counts:[['食物',plans.length],['分组',groupIds.length]],note:'请确认范围。删除后无法撤销。',label:'确认删除'}))return;
+    if(!await confirmDeletion({title:close?'删除分组及组内食物？':'删除所选食物与分组？',description:'将从常吃食物库中删除所选内容，历史饮食记录及营养快照不受影响。',counts:[['食物',plans.length],['分组',groupIds.length]],note:'请确认范围。删除后 3 秒内可撤销。',label:'确认删除'}))return;
     const ok=await mutate(s=>{
       if(groupToken!==Model.groupToken(s))throw Error('食物分组或排序已变化，请重新选择。');
       for(const p of plans)if(Model.deletionPlan(s,{kind:'food',id:p.id}).token!==p.token)throw Error('食物已变化，请重新选择。');
       for(const p of plans)Model.applyDeletion(s,{kind:'food',id:p.id},Model.deletionPlan(s,{kind:'food',id:p.id}).token);
       for(const id of groupIds)Model.removeGroup(s,id,Model.groupToken(s));
-    },'已删除所选内容，历史记录已保留');
+    },'已删除所选内容，历史记录已保留',{label:'已删除所选内容'});
     if(ok){for(const id of groupIds){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);}resetFoodSelection();if(close)closeModal();render();}
   }
   function manageGroup(id){
@@ -3753,7 +4156,7 @@ const App = (() => {
     const group=Model.foodTree(state()).find(n=>n.type==='group'&&n.id===id);if(!group)return;
     const expected=Model.groupToken(state());
     if(await confirmDeletion({title:'解散分组「'+group.name+'」？',description:'组内的食物会移到分组外。',counts:[['保留食物',group.foods.length]],label:'确认解散'})){
-      if(await mutate(s=>Model.removeGroup(s,id,expected),'已解散分组，食物已保留')){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);return true;}
+      if(await mutate(s=>Model.removeGroup(s,id,expected),'已解散分组，食物已保留',{label:'已解散分组'})){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);return true;}
     }
   }
   function bindFoodOrder(){
@@ -3974,6 +4377,7 @@ const App = (() => {
     return '<figure class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(trendType==='weight'?'体重':'腰围')+'趋势，每个饮食日显示最后一笔，单位 '+u+'">'+lines+(pts.length>1?'<path d="'+points+'" stroke="#23765a" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.5"/>':'')+pts.map(r=>'<circle cx="'+x(DietClock.effectiveDay(state(),r))+'" cy="'+y(r[k])+'" r="4" fill="#fbfaf6" stroke="#257054" stroke-width="2"><title>'+esc(DietClock.effectiveDay(state(),r))+' · '+fmt(r[k],2)+' '+u+'</title></circle>').join('')+'<text x="'+(pts.length===1?(left+right)/2:left)+'" y="177" text-anchor="'+(pts.length===1?'middle':'start')+'">'+esc(DietClock.effectiveDay(state(),pts[0]).slice(5))+'</text>'+(pts.length>1?'<text x="'+right+'" y="177" text-anchor="end">'+esc(DietClock.effectiveDay(state(),pts.at(-1)).slice(5))+'</text>':'')+'</svg><figcaption>同一饮食日显示最后一笔测量。</figcaption></figure>';
   }
   function periodFields(end) {
+    const {preset:energyPreset}=activePeriod(),customPeriod=activePeriod();
     if(energyPreset==='days') {
       return '<label class="period-field period-count"><span>最近多少天（含今天）</span><span class="period-input-unit"><input id="energy-days" type="number" inputmode="numeric" min="1" step="1" value="'+esc(customPeriod.count)+'" required><small>天</small></span></label>';
     }
@@ -3983,6 +4387,7 @@ const App = (() => {
     return '<div class="period-dates">'+dateInput('start','开始日期',customPeriod.start??shift(end,-6))+dateInput('end','结束日期',customPeriod.end??end)+'</div>';
   }
   function energyRequest(end) {
+    const {preset:energyPreset}=activePeriod(),customPeriod=activePeriod();
     return {preset:energyPreset,count:Number(customPeriod.count),start:customPeriod.start??shift(end,-6),end:customPeriod.end??end};
   }
   function periodOutput(end) {
@@ -4015,7 +4420,7 @@ const App = (() => {
   }
   function energyTrend(tabs) {
     const end=energyReferenceDay();
-    const options=energyPeriods.map(([key,label])=>'<button type="button" data-period="'+key+'" aria-pressed="'+(key===energyPreset)+'">'+label+'</button>').join('');
+    const options=energyPeriods.map(([key,label])=>'<button type="button" data-period="'+key+'" aria-pressed="'+(key===activePeriod().preset)+'">'+label+'</button>').join('');
     return head('日均摄入能量','')+'<div class="trend-filters">'+tabs+'</div><section class="panel period-panel" data-as-of="'+esc(end)+'" aria-label="日均摄入统计">'+
       panelHead('统计时段')+'<div class="period-options" role="group" aria-label="统计时段">'+options+'</div>'+
       '<div id="period-fields">'+periodFields(end)+'</div><div class="period-result" id="period-result" aria-live="polite">'+periodOutput(end)+'</div></section>';
@@ -4024,22 +4429,20 @@ const App = (() => {
     const fields=$('#period-fields');
     if(!fields)return;
     const selector=$('.period-options');
+    const refresh=()=>{$('#period-result').innerHTML=trendType==='energy'?periodOutput(today()):measurementOutput();};
     selector.onclick=e=>{
       const btn=e.target.closest('button[data-period]');
-      if(!btn||btn.dataset.period===energyPreset)return;
-      energyPreset=btn.dataset.period;
-      const end=energyReferenceDay();
+      if(!btn||btn.dataset.period===activePeriod().preset)return;
+      const end=today();
+      ShijiTrendPrefs.choose(trendType,btn.dataset.period,end,shift);
       fields.closest('.period-panel').dataset.asOf=end;
       for(const option of selector.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===btn));
-      fields.innerHTML=periodFields(end);
-      $('#period-result').innerHTML=periodOutput(end);
+      fields.innerHTML=periodFields(end);refresh();
     };
     function update(e) {
-      if(e.target.id==='energy-days')customPeriod.count=e.target.value;
-      else if(e.target.id==='energy-start')customPeriod.start=e.target.value;
-      else if(e.target.id==='energy-end')customPeriod.end=e.target.value;
-      else return;
-      $('#period-result').innerHTML=periodOutput(energyReferenceDay());
+      const key={'energy-days':'count','energy-start':'start','energy-end':'end'}[e.target.id];
+      if(!key)return;
+      ShijiTrendPrefs.set(trendType,key,e.target.value);refresh();
     }
     fields.oninput=update;
     fields.onchange=update;
@@ -4050,15 +4453,24 @@ const App = (() => {
       togg('type-energy','摄入能量',trendType==='energy')+togg('type-weight','体重',trendType==='weight')+togg('type-waist','腰围',trendType==='waist')+'</div>';
     if(trendType==='energy')return energyTrend(tabs);
     const isW=trendType==='weight',k=isW?'weight_kg':'waist_cm',u=isW?'kg':'cm',name=isW?'体重':'腰围';
+    const end=today();
+    const options=energyPeriods.map(([key,label])=>'<button type="button" data-period="'+key+'" aria-pressed="'+(key===activePeriod().preset)+'">'+label+'</button>').join('');
+    return head('身体趋势','',button(isW?'weight':'waist','记'+name,'plus','btn primary'))+
+      '<div class="trend-filters">'+tabs+'</div><section class="panel period-panel v13-body-period" data-as-of="'+esc(end)+'" aria-label="测量统计时段">'+panelHead('统计时段')+'<div class="period-options" role="group" aria-label="统计时段">'+options+'</div><div id="period-fields">'+periodFields(end)+'</div></section><div id="period-result" class="v13-measure-result" aria-live="polite">'+measurementOutput()+'</div>';
+  }
+  function measurementOutput(){
+    const isW=trendType==='weight',k=isW?'weight_kg':'waist_cm',u=isW?'kg':'cm',name=isW?'体重':'腰围';
     const records=Model.measurements(state(),trendType).filter(r=>num(r[k]));
+    const range=activePeriod().preset;
     const undated=range==='all'?records.filter(r=>!DietClock.effectiveDay(state(),r)):[];
     const all=records.filter(r=>/^\d{4}-\d\d-\d\d$/.test(DietClock.effectiveDay(state(),r))).slice().sort(recordOrder);
-    const end=today();const start=range==='all'?'':range==='month'?(()=>{const d=new Date(end+'T12:00:00Z'), target=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);const limit=new Date(d);limit.setUTCMonth(limit.getUTCMonth()+1);limit.setUTCDate(0);if(target>limit.getUTCDate())return shift(limit.toISOString().slice(0,10),1);d.setUTCDate(target);return shift(d.toISOString().slice(0,10),1);})():shift(end,1-Number(range));const vals=all.filter(r=>!start||(DietClock.effectiveDay(state(),r)>=start&&DietClock.effectiveDay(state(),r)<=end));
+    let bounds;
+    try{bounds=range==='all'?null:Model.periodEnergy(state(),energyRequest(today()),today());}
+    catch(err){return '<p class="panel period-error">'+esc(err.message||'请检查所选时段。')+'</p>';}
+    const vals=all.filter(r=>!bounds||(DietClock.effectiveDay(state(),r)>=bounds.start&&DietClock.effectiveDay(state(),r)<=bounds.end));
     const list=[...vals].reverse().concat(undated);
     const latest=vals.at(-1),delta=vals.length<2?null:latest[k]-vals[0][k];
-    return head('身体趋势','',button(isW?'weight':'waist','记'+name,'plus','btn primary'))+
-      '<div class="trend-filters">'+tabs+'<div class="segment range">'+togg('range-all','全部日期',range==='all')+togg('range-7','近7日',range===7)+togg('range-14','近14日',range===14)+togg('range-30','近1个月',range==='month')+'</div></div>'+
-      '<div class="trend-layout"><section class="panel graph-panel">'+panelHead(name+'变化','','<span class="hint">'+u+'</span>')+'<div class="trend-figs"><div><span>最近一次</span><b>'+fmt(latest?.[k],2)+' <small>'+u+'</small></b></div><div><span>所选时段变化</span><b>'+(num(delta)&&delta>0?'+':'')+fmt(delta,2)+' <small>'+u+'</small></b></div></div>'+graph(vals,k,u)+'</section>'+
+    return '<div class="trend-layout"><section class="panel graph-panel">'+panelHead(name+'变化','','<span class="hint">'+u+'</span>')+'<div class="trend-figs"><div><span>最近一次</span><b>'+fmt(latest?.[k],2)+' <small>'+u+'</small></b></div><div><span>所选时段变化</span><b>'+(num(delta)&&delta>0?'+':'')+fmt(delta,2)+' <small>'+u+'</small></b></div></div>'+graph(vals,k,u)+'</section>'+
       '<section class="panel trend-history">'+panelHead('测量明细','','<span class="hint">'+list.length+' 笔</span>')+(list.length?list.map(r=>'<div class="hist-row"><span class="hist-date"><b>'+esc(DietClock.effectiveDay(state(),r)?labelDate(DietClock.effectiveDay(state(),r),true):'日期未记')+'</b><small>'+esc([ShijiTimeUI.clockLabel(state(),r),r.measurement_kind==='baseline_report'?'起始体重':'',typeof r.conditions==='string'?r.conditions:''].filter(Boolean).join(' · ')||'当天记录')+'</small></span><b>'+fmt(r[k],2)+' <small>'+u+'</small></b><button type="button" class="icon-btn small" data-remove="'+esc(r.record_id)+'" data-record-type="'+trendType+'" aria-label="撤销此测量">'+icon('trash',16)+'</button></div>').join(''):'<p class="muted inset">暂无测量记录。</p>')+'</section></div>';
   }
   let offlineStatus='应用内置，日记可离线使用';
@@ -4069,7 +4481,7 @@ const App = (() => {
     mealDay:{name:'清空当日饮食',info:'清理这个饮食日的餐次和每日汇总。体重和腰围会保留。'},
     food:{name:'删除常吃食物',info:'从常吃食物库中删除。已经记入饮食的食物名称和营养值会保留。'},
     meals:{name:'清空所有饮食',icon:'utensils',info:'清理所有日期的餐次和每日汇总，保留常吃食物、体重和腰围。'},
-    foods:{name:'清空常吃食物库',icon:'book',info:'删除全部常吃食物和分组。'},
+    foods:{name:'清空食物库',icon:'book',info:'删除全部常吃食物和分组。'},
     weights:{name:'清空所有体重',icon:'weight',info:'清理所有日期的体重记录，包括没有日期的起始体重。'},
     waists:{name:'清空所有腰围',icon:'waist',info:'清理所有日期的腰围记录，包括没有日期的测量。'},
     records:{name:'清空全部日志',info:'清理饮食、体重、腰围、其他日志与日志附带资料。保留常吃食物库和换日设置。'},
@@ -4081,10 +4493,10 @@ const App = (() => {
       return '<button class="clear-category" type="button" data-clear="'+kind+'">'+icon(option.icon,18)+'<span>'+option.name+'</span></button>';
     }).join('');
     const fullRow=(kind,summary)=>'<div class="clear-wide"><div><strong>'+clearOptions[kind].name+'</strong><p>'+summary+'</p></div><button type="button" class="btn clear-outline" aria-label="'+clearOptions[kind].name+'" data-clear="'+kind+'">'+icon('trash',16)+'清空</button></div>';
-    return '<section class="panel clear-panel" aria-label="清理数据">'+panelHead('清理数据','选择范围后可以核对将要删除的内容。')+
+    return dataSection('cleanup','清理数据','clear-panel','选择范围后可以核对将要删除的内容。')+
       '<div class="clear-categories">'+categoryButtons+'</div>'+
       fullRow('records','保留常吃食物库，清空所有日志。')+
-      fullRow('all','同时清空食物库、所有日志和记录设置。')+'</section>';
+      fullRow('all','同时清空食物库、所有日志和记录设置。')+'</div></details>';
   }
   const countLabels=[['meals','饮食记录'],['summaries','每日汇总'],['foods','食物库条目'],['groups','食物分组'],['weights','体重记录'],['waists','腰围记录'],['other','其他日志']];
   async function clearData(scope){
@@ -4100,7 +4512,7 @@ const App = (() => {
         title='删除常吃食物「'+(food?.name||scope.id)+'」？';
       }
       const counts=countLabels.filter(([key])=>plan.counts[key]>0).map(([key,label])=>[label,fmt(plan.counts[key],0)+' 条']);
-      const note=counts.length?'条数包含历史版本和已撤销的记录。清理后可使用之前导出的备份恢复。':'此范围内还有相关的本机保存信息。';
+      const note=counts.length?'条数包含历史版本和已撤销的记录。清理后 3 秒内可撤销，或使用之前导出的备份恢复。':'此范围内还有相关的本机保存信息。';
       if(!await confirmDeletion({
         title,description:plan.available?option.info:'这个范围内没有可清理的数据。',
         counts,note:plan.available?note:'',notice,
@@ -4110,7 +4522,7 @@ const App = (() => {
       const ok=await mutate(s=>{
         try{Model.applyDeletion(s,scope,plan.token);}
         catch(err){if(err.code==='STALE_DELETION')changedState=s;throw err;}
-      },'清理完成');
+      },'清理完成',{label:'清理完成'});
       if(ok){
         if(scope.kind==='all'){
           followToday=true;query='';render();
@@ -4122,19 +4534,23 @@ const App = (() => {
       notice='这些记录刚刚发生了变化，请核对更新后的清理范围。';
     }
   }
+  const openDataSections=new Set();
+  function dataSection(key,title,cls,description){
+    return '<details class="panel v13-data-section '+cls+'" data-data-section="'+key+'"'+(openDataSections.has(key)?' open':'')+'><summary><h2>'+title+'</h2>'+icon('down',18)+'</summary><div class="v13-section-content"><p class="muted v13-section-description">'+description+'</p>';
+  }
   function dataMarkup() {
     const foods=Model.activeFoods(state()).length,ms=Model.measurements(state(),'weight').length+Model.measurements(state(),'waist').length;
     const mealCount=Model.activeRecords(state()).filter(r=>r.type==='meal').length;
-    return head('数据管理','')+'<div class="data-layout"><section class="panel import-box">'+panelHead('导入 JSON','选择原食物库、饮食与体重日志，或食记导出的完整备份。')+
-    '<div class="data-picker">'+icon('upload',28)+'<div><strong>将 JSON 文件拖到此页面</strong><p>可同时导入食物库和日志。</p></div>'+button('choose-import','选择 JSON 文件',null,'btn primary')+'</div>'+
-    '<p class="coverage-note">确认导入前会显示合并结果。相同记录自动跳过，同一编号和版本的内容冲突会保留本机版本。</p><div id="import-error" class="inline-error" hidden role="alert"></div></section>'+
-    '<section class="panel export-box">'+panelHead('导出与备份','完整备份可恢复食物、分组、自定义顺序和日志。')+
-    button('backup','导出完整备份','download','btn primary full')+'<div class="export-list">'+button('export-foods','单独导出食物库','file','row-button')+button('export-log','单独导出饮食与体重日志','file','row-button')+button('excel','导出 Excel 表格','grid','row-button')+'</div></section>'+
-    '<section class="panel local-box">'+panelHead('本机数据','','<button type="button" class="text-btn" data-nav="foods">查看食物库</button>')+'<div class="local-count"><div><b>'+foods+'</b><span>种常吃食物</span></div><div><b>'+mealCount+'</b><span>笔饮食</span></div><div><b>'+ms+'</b><span>笔身体记录</span></div></div>'+
+    return head('数据管理','')+'<div class="data-layout"><section class="panel local-box">'+panelHead('本机数据','','<button type="button" class="text-btn" data-nav="foods">查看食物库</button>')+'<div class="local-count"><div><b>'+foods+'</b><span>种常吃食物</span></div><div><b>'+mealCount+'</b><span>笔饮食</span></div><div><b>'+ms+'</b><span>笔身体记录</span></div></div>'+
     '<div class="tech-line"><span>保存位置</span><strong>'+storageModeText()+'</strong></div><div class="tech-line"><span>离线打开</span><strong id="offline-status">'+esc(offlineStatus)+'</strong></div>'+
     '<p class="coverage-note">记录保存在本机应用中。卸载、清除应用数据或换手机前，请把完整备份保存到其他设备或网盘。</p>'+
-    (lastDay()?button('last-day','查看最近记录的饮食日','diary','btn ghost full'):'')+'</section>'+cleanupMarkup()+'</div>'+
-    '<div id="file-drop-hint" class="file-drop-hint" role="status" hidden><strong>'+icon('upload',24)+'松开以预览导入</strong></div>';
+    '<div class="v13-update-row">'+button('check-update','检查更新',null,'btn secondary')+'<small id="release-update-status" aria-live="polite"></small></div></section>'+
+    dataSection('import','导入备份数据','import-box','选择原食物库、饮食与体重日志，或食记导出的完整备份。')+
+    '<div class="v13-import-row">'+button('choose-import','选择备份文件',null,'btn primary')+'<span>JSON</span></div>'+
+    '<p class="coverage-note">确认导入前会显示合并结果。相同记录自动跳过，同一编号和版本的内容冲突会保留本机版本。</p><div id="import-error" class="inline-error" hidden role="alert"></div></div></details>'+
+    dataSection('export','导出与备份','export-box','完整备份可恢复食物、分组、自定义顺序和日志。')+
+    button('backup','导出完整备份','download','btn primary full')+'<div class="export-list">'+button('export-foods','单独导出食物库','file','row-button')+button('export-log','单独导出饮食与体重日志','file','row-button')+button('excel','导出 Excel 表格','grid','row-button')+'</div></div></details>'+
+    cleanupMarkup()+'</div>';
   }
   function doExport(kind){
     const s=state();
@@ -4165,50 +4581,13 @@ const App = (() => {
       if(available())prepareImport(files);
     };
 
-    let dragDepth=0;
-    function clearHint(){
-      dragDepth=0;
-      const hint=$('#file-drop-hint');
-      if(hint)hint.hidden=true;
-    }
-    function isPageFileDrag(event){
+    // Reject external file drops; the file chooser is the only import entry.
+    for(const type of ['dragover','drop'])window.addEventListener(type,event=>{
       const transfer=event.dataTransfer;
-      // External files are usually protected until drop; only types/items are visible.
-      return page==='data'&&transfer&&(Array.from(transfer.types||[]).includes('Files')||
-        Array.from(transfer.items||[]).some(item=>item.kind==='file')||transfer.files?.length);
-    }
-    function hover(event){
-      if(!isPageFileDrag(event))return;
-      event.preventDefault();
-      const canDrop=available();
-      event.dataTransfer.dropEffect=canDrop?'copy':'none';
-      if(!canDrop){clearHint();return;}
-      const hint=$('#file-drop-hint');
-      if(hint.hidden)dragDepth=0;
-      if(event.type==='dragenter')dragDepth++;
-      hint.hidden=false;
-    }
-    window.addEventListener('dragenter',hover);
-    window.addEventListener('dragover',hover);
-    window.addEventListener('dragleave',()=>{
-      if(dragDepth>0)dragDepth--;
-      if(!dragDepth)clearHint();
-    });
-    window.addEventListener('dragend',clearHint);
-    window.addEventListener('blur',clearHint);
-    window.addEventListener('drop',event=>{
-      if(!isPageFileDrag(event))return;
-      event.preventDefault();
-      clearHint();
-      if(!available())return;
-      const transfer=event.dataTransfer;
-      // Snapshot the files while the browser still exposes the drag data store.
-      const files=Array.from(transfer.files||[]);
-      if(Array.from(transfer.items||[]).some(item=>item.webkitGetAsEntry?.()?.isDirectory)){
-        importError('请打开文件夹，再将里面的 JSON 文件拖入页面。');return;
+      if(page==='data'&&transfer&&(Array.from(transfer.types||[]).includes('Files')||transfer.files?.length)){
+        event.preventDefault();
+        if(type==='dragover')transfer.dropEffect='none';
       }
-      if(!files.length){importError('未能读取拖入的文件，请点击「选择 JSON 文件」重试。');return;}
-      prepareImport(files);
     });
   }
   function groupImportSummary(changes){
@@ -4305,7 +4684,7 @@ const App = (() => {
     await mutate(s=>{
       if(JSON.stringify(lookup(s))!==reviewed)throw new Error('这笔记录已变化，请重新查看后再撤销。');
       Model.removeRecord(s,id,type);
-    },'已撤销记录');
+    },'已撤销记录',{label:'已删除记录'});
   }
   function act(code){
     if(page==='foods'&&foodSelecting)return;
@@ -4323,6 +4702,7 @@ const App = (() => {
       case 'food':Forms.food();return;
       case 'weight':case 'waist':Forms.measure(code);return;
       case 'import-tab':navigate('data');return;
+      case 'check-update':ShijiUpdates.check(true);return;
       case 'choose-import':$('#f-import').click();return;
       case 'excel':case 'backup':case 'export-foods':case 'export-log':try{doExport(code);}catch(err){toast(err.message||'导出失败，请重试。');}return;
       case 'last-day':day=lastDay()||today();followToday=day===today();navigate('diary');return;
@@ -4330,10 +4710,7 @@ const App = (() => {
       case 'body-trends':if(trendType==='energy')trendType='weight';navigate('trend');return;
       case 'type-weight':trendType='weight';break;
       case 'type-waist':trendType='waist';break;
-      case 'range-7':range=7;break;
-      case 'range-14':range=14;break;
-      case 'range-30':range='month';break;
-      case 'range-all':range='all';break;
+
       default:return;
     }
     render();
@@ -4344,7 +4721,8 @@ const App = (() => {
     const warning=$('#storage-warning');warning.hidden=!JournalStore.warning;warning.textContent=JournalStore.warning;
     $('#desk-nav').innerHTML=navMarkup();$('#mobile-nav').innerHTML=navMarkup();
     $('#main').innerHTML=({diary:diaryMarkup,foods:foodsMarkup,trend:trendMarkup,data:dataMarkup})[page]();
-    if(page==='trend'&&trendType==='energy')bindPeriod();
+    if(page==='data')ShijiUpdates.refresh();
+    if(page==='trend')bindPeriod();
     const date=$('#choose-date');
     if(date){
       date.onchange=()=>{if(/^\d{4}-\d\d-\d\d$/.test(date.value)){day=date.value;followToday=day===today();render();}};
@@ -4354,6 +4732,20 @@ const App = (() => {
   }
   async function start() {
     bindDataImport();
+    $('#main').addEventListener('toggle',event=>{
+      const key=event.target.dataset.dataSection;
+      if(!key||!event.target.isConnected)return;
+      if(event.target.open)openDataSections.add(key);else openDataSections.delete(key);
+    },true);
+    ShijiMealHold.bind($('#main'),(id,index)=>{
+      if(page!=='diary'||syncing||document.querySelector('dialog[open]')||JournalStore.readonly)return false;
+      Forms.editMeal(id);
+      if(index!==null){
+        const item=$('#sheet').querySelectorAll('.ef-cart-item')[index];
+        if(item){item.classList.add('v13-cart-highlight');item.scrollIntoView({block:'nearest'});}
+      }
+      return true;
+    });
     $('#sheet-close').innerHTML=icon('close',19);
     $('#sheet-close').onclick=closeModal;
     $('#sheet').addEventListener('cancel',()=>{ShijiAI.deactivate();pendingImport=null;document.body.classList.remove('modal-open');});
@@ -4387,7 +4779,7 @@ const App = (() => {
       try{await JournalStore.change(Model.retrofitLegacyFoodGrouping);}
       catch(err){toast(err?.message||'本机食物分组暂未保存，请重新导入食物库。');}
     }
-    day=today();render();
+    day=today();render();ShijiAI.sessionChanged();
     // An open journal following today must also roll over at the imported cutoff.
     let lastClockDay=today();
     function refreshClock(){
@@ -4620,7 +5012,68 @@ const ShijiAI = (() => {
   function rememberModel(slug) {try{localStorage.setItem(MODEL_KEY,slug);}catch(_){} }
   function release(photos) {const ids=[...new Set(photos.map(p=>p?.id).filter(id=>typeof id==="string"&&!draft?.images.some(p=>p.id===id)))];if(ids.length)try{native()?.releasePhotos(JSON.stringify(ids));}catch(_){} }
   function requestId(type) {return "shiji-ai-"+type+"-"+Date.now()+"-"+(++serial);}
-  let draft = null, current = null, serial = 0;
+  let draft = null, current = null, serial = 0, session=null, reviewId=null, savingId=null;
+  const durable=()=>typeof native()?.estimateState==='function';
+  function sessionCall(method,...args){
+    const raw=native()[method](...args);const value=raw?JSON.parse(raw):null;
+    if(value?.error)throw Error(value.error);return value;
+  }
+  function readSession(){return durable()?sessionCall('estimateState'):null;}
+  function hasReceipt(id,state=App.state){return id&&Array.isArray(state?.shijiAIReceipts)&&state.shijiAIReceipts.includes(id);}
+  function cleanSaved(s){
+    if(s&&hasReceipt(s.id)){sessionCall('estimateAck',s.id);return null;}return s;
+  }
+  function sessionDraft(s){
+    const r=s.request||{},res=s.result||{};
+    return {...r,day:r.day,time:r.time,model:r.model||AUTO,images:r.images||[],description:r.description||'',history:r.history||[],
+      question:s.state==='clarify'?(res.question||r.question||''):(['failed','interrupted','cancelled','running','completed'].includes(s.state)?'':r.question||''),answer:r.answer||'',metadata:res.metadata||r.metadata||null};
+  }
+  function persist(c,extra={}){
+    if(!durable())return true;
+    try{
+      const request={...c.d,...extra};
+      session=sessionCall('estimateDraft',session?.id||'',JSON.stringify(request));
+      if(session?.id)delete c.d.resetResult;
+      if(!session?.id)throw Error('未能在本机保存本次内容。');
+      return true;
+    }catch(e){c.status?.(e.message||'未能保存本次内容，请重试。',true);return false;}
+  }
+  function sessionChanged(){
+    if(!App.state||!durable())return;
+    let s;try{s=cleanSaved(readSession());}catch(e){current?.status?.(e.message||'无法读取本次估算状态。',true);return;}
+    if(!s)return;
+    const previous=session;
+    if(previous?.id===s.id&&previous.revision===s.revision&&!!previous.importing===!!s.importing)return;
+    session=s;
+    const c=current;
+    if(!mounted(c))return;
+    if(previous?.importing||s.importing){
+      if(s.importing){
+        Object.assign(c.d,sessionDraft(s));
+        c.loading=true;c.status('正在添加原始照片…');c.render();return;
+      }
+      // Authoritative native request contains every committed original and
+      // reflects any result/clarification invalidation even if callback was lost.
+      c.loading=false;for(const [id,owner] of photoRequests)if(owner.sessionId===s.id)photoRequests.delete(id);open();return;
+    }
+    if(s.state==='running'){
+      c.pending={id:s.id,type:'estimate'};c.status('正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。');c.render();return;
+    }
+    if(previous?.state==='running'||c.pending?.type==='estimate'||s.state==='completed'||s.state==='clarify'){
+      c.pending=null;open();return;
+    }
+  }
+  function openReview(s){
+    if(reviewId===s.id&&document.querySelector('#sheet').open)return;
+    const d=sessionDraft(s),payload=JSON.parse(JSON.stringify(s.result.payload));
+    EstimateText.parseBatch(JSON.stringify(payload));
+    if(payload.meals?.length===1&&!payload.meals[0].time&&d.time&&(!payload.meals[0].diet_date||payload.meals[0].diet_date===d.day))payload.meals[0].time=d.time;
+    reviewId=s.id;
+    EstimateInput.open({payload,day:d.day,time:d.time,modelSummary:responseLabel(d.metadata),
+      sessionId:s.id,review:s.request?.review,
+      onReviewChanged:review=>{const live=readSession();if(live?.id===s.id&&live.state==='completed')session=sessionCall('estimateDraft',s.id,JSON.stringify({...live.request,review}));},
+      onBack:()=>{reviewId=null;open(true);},onSaved:()=>{try{const live=readSession();if(live?.id===s.id)sessionCall('estimateAck',s.id);if(session?.id===s.id){session=null;draft=null;}if(reviewId===s.id)reviewId=null;}catch(e){App.toast('已保存；本次估算将在下次打开时清理。');}}});
+  }
   const native = () => window.ShijiNative;
   const connected = () => { try { return !!native()?.isConnected(); } catch(_) { return false; } };
   const ready = () => !!native() && typeof native().estimate === 'function';
@@ -4644,9 +5097,9 @@ const ShijiAI = (() => {
   function mounted(c) { return !!c && current===c && c.host.isConnected && document.querySelector('#sheet').open; }
   function stop(c) {
     if (!c?.pending) return;
-    const id=c.pending.id;
+    const {id,type}=c.pending;
     c.pending=null;
-    try { native()?.cancel(id); } catch (_) {}
+    try { if(type==='estimate'&&durable())sessionCall('estimateCancel',id);else native()?.cancel(id); } catch (_) {}
   }
   function closeViewer() {
     if (!viewer) return false;
@@ -4659,12 +5112,17 @@ const ShijiAI = (() => {
   }
   function back() { return closeViewer(); }
   function deactivate() {
-    closeViewer();stop(current);
+    closeViewer();if(current?.pending?.type!=='estimate')stop(current);
+    reviewId=null;
     if(current?.modelRequest){try{native()?.cancel(current.modelRequest);}catch(_){}current.modelRequest=null;}
-    for(const [id,owner] of photoRequests)if(owner===current)photoRequests.delete(id);
+    if(!durable())for(const [id,owner] of photoRequests)if(owner===current)photoRequests.delete(id);
     current=null;
   }
-  function discard() {deactivate();const photos=draft?.images.slice()||[];draft=null;release(photos);}
+  function discard() {
+    deactivate();const photos=draft?.images.slice()||[];
+    if(durable()&&session?.id){sessionCall('estimateAck',session.id);session=null;}
+    draft=null;release(photos);
+  }
   function showPhoto(d, index, origin) {
     closeViewer();
     if(!d.images[index])return;
@@ -4703,18 +5161,27 @@ const ShijiAI = (() => {
     dialog.addEventListener('close',()=>{window.removeEventListener('resize',resize);if(viewer?.dialog===dialog)closeViewer();});
     viewer={dialog,origin,resize};dialog.showModal();draw();close.focus();
   }
-  function open() {
+  function open(editCompleted=false) {
     if (!App.state) return;
+    if(savingId){App.toast('正在保存本次估算，请稍候。');return;}
     deactivate();
-    if (!draft || (!draft.description.trim()&&!draft.images.length&&!draft.question&&!draft.history.length)) draft=newDraft();
+    let stateError='';
+    if(durable()){
+      try{session=cleanSaved(readSession());draft=session?sessionDraft(session):null;}
+      catch(e){stateError=e.message||'无法读取本次估算状态。';}
+      if(session?.state==='completed'&&!session.importing&&!editCompleted){
+        try{openReview(session);return;}catch(e){stateError=e.message||'无法恢复核对内容。';}
+      }
+    }
+    if (!draft || (!session && !draft.description.trim()&&!draft.images.length&&!draft.question&&!draft.history.length)) draft=newDraft();
     const d=draft;
-    if(d.day!==App.day){
+    if(!session&&d.day!==App.day){
       d.day=App.day;d.time=DietClock.defaultMealTime(App.state,App.day);
       d.history=[];d.question='';d.answer='';d.metadata=null;
     }
     const body=App.modal('AI 营养估算','描述吃过的食物，或拍下餐食和营养标签。');
     const host=element('div','ai-panel');
-    const c={host,pending:null,loading:false,d,modelRequest:null,models:[],catalogState:"idle"};current=c;
+    const c={host,pending:session?.state==='running'?{id:session.id,type:'estimate'}:null,loading:durable()&&(!!session?.importing||[...photoRequests.values()].some(owner=>owner.sessionId===session?.id)),d,sessionId:session?.id,modelRequest:null,models:[],catalogState:"idle",editCompleted};current=c;
     const auth=element('section','ai-auth'), authInfo=element('div','ai-auth-info');
     const state=element('strong'), authHint=element('small'), account=button('使用 ChatGPT 登录');
     authInfo.append(state,authHint);auth.append(authInfo,account);
@@ -4727,7 +5194,7 @@ const ShijiAI = (() => {
     resolved.setAttribute('role','status');lastUsed.setAttribute('role','status');
     modelHint.setAttribute('role','status');modelBox.append(modelRow,modelHint,field('推理强度',effort),effortHint,resolved,lastUsed);
     const day=element('time','ai-diary-day',d.day);day.dateTime=d.day;
-    const dayField=element('div','ai-field');dayField.append(element('span','','饮食日（随日记）'),day);
+    const dayField=element('div','ai-field');dayField.append(element('span','','本次饮食日'),day);
     const time=element('input');time.type='time';time.required=true;time.value=d.time;
     const meta=element('div','ai-meta');meta.append(dayField,field('用餐时间',time));const dateHint=element('p','ai-small');
     const desc=element('textarea');desc.rows=4;desc.maxLength=5000;desc.value=d.description;
@@ -4742,9 +5209,9 @@ const ShijiAI = (() => {
     const past=element('details','ai-history'), history=element('div');past.append(element('summary','','查看已补充信息'),history);
     const notice=element('p','ai-status');notice.setAttribute('aria-live','polite');notice.hidden=true;
     const send=button('开始估算','btn primary'), cancel=button('取消请求','btn secondary');
-    const clearDraft=button('清空本次内容','btn ghost');
+    const clearDraft=button('清空本次内容','btn ghost'), reviewAgain=button('继续核对已完成结果','btn secondary');
     const ops=element('div','ai-operations');ops.append(send,cancel);
-    const footer=element('div','ai-footer');footer.append(ops,clearDraft);
+    const footer=element('div','ai-footer');footer.append(ops,reviewAgain,clearDraft);
     const privacy=element('p','ai-privacy','开始估算后，本次文字和所选照片的原始文件将发送到 OpenAI。结果只在核对并确认保存后记入本机。');
     host.append(auth,usage,modelBox,meta,dateHint,field('食物描述（选填，可只拍照）',desc),element('h3','ai-title','照片'),photoTools,photos,photoHint,past,follow,notice,privacy,footer);
     body.append(host);
@@ -4752,9 +5219,10 @@ const ShijiAI = (() => {
       notice.textContent=message;notice.hidden=!message;notice.classList.toggle('is-error',error);notice.setAttribute('role',error?'alert':'status');
     }
     function syncDraft() {
-      d.day=App.day;d.time=time.value;d.description=desc.value;d.answer=answer.value;
+      d.time=time.value;d.description=desc.value;d.answer=answer.value;
     }
     function forgetFollowup() {
+      if(session?.state==='completed'||session?.state==='clarify'){d.review=null;d.resetResult=true;}
       if (d.question || d.history.length) {
         d.history=[];d.question='';d.answer='';answer.value='';
         status('已修改原始内容，将重新估算。');
@@ -4771,15 +5239,73 @@ const ShijiAI = (() => {
         const view=button('','ai-thumb-view');view.setAttribute('aria-label','查看'+image.alt);view.append(image);view.onclick=()=>showPhoto(d,index,view);
         image.onerror=()=>{image.onerror=null;image.src=photo.url;};
         const remove=button('×','ai-remove');remove.setAttribute('aria-label','移除照片 '+(index+1));
-        remove.onclick=()=>{if(c.pending||c.loading)return;forgetFollowup();const removed=d.images.splice(index,1);release(removed);photoRender();render();};
-        remove.disabled=!!c.pending||c.loading;
+        remove.onclick=()=>{if(c.pending||c.loading||stateError)return;removePhotos([photo.id]);};
+        remove.disabled=!!c.pending||c.loading||!!stateError;
         tile.append(view,remove);photos.append(tile);
       });
       photoHint.textContent=c.loading?'正在添加原始照片…':d.images.length+' 张 · 点击照片查看原图，可继续添加。';
     }
+    function removePhotos(ids) {
+      const before=JSON.parse(JSON.stringify(d));
+      const removed=d.images.filter(p=>ids.includes(p.id));
+      if(!removed.length)return;
+      d.images=d.images.filter(p=>!ids.includes(p.id));forgetFollowup();
+      // A completed result or a clarification carries additional server state.
+      // Snapshot it before editing so an immediate undo also restores the
+      // review/questions, not just the original photographs.
+      let token=null;
+      if(durable()&&session?.id&&['completed','clarify'].includes(session.state)){
+        try{
+          session=sessionCall('estimateClear',session.id,JSON.stringify(d));
+          token=session?.undoToken;
+          if(!token)throw Error('无法保留撤销信息。');
+          delete d.resetResult;
+        }catch(e){Object.assign(d,before);status(e.message,true);render();return;}
+      }else if(!persist(c)){Object.assign(d,before);render();return;}
+      const owner=session?.id, rev=session?.revision;
+      const finalize=()=>{
+        if(durable()){
+          if(token)try{sessionCall('estimateFinalizeClear',owner,token);}catch(_){}
+          try{native().releasePhotos(JSON.stringify(removed.map(p=>p.id)));}catch(_){}
+        }else release(removed);
+      };
+      const restore=()=>{
+        if(durable()){
+          const live=readSession();
+          if(savingId||!live||live.id!==owner||['running','completed'].includes(live.state))return false;
+          if(token&&live.revision===rev){
+            session=sessionCall('estimateRestore',owner,token);
+            if(!session?.id)return false;
+            draft=sessionDraft(session);
+            if(mounted(current))open();
+            return true;
+          }
+          const request={...live.request,images:[...(live.request.images||[])]};
+          // Preserve newer additions; return removed originals at original positions.
+          for(const p of removed){if(!request.images.some(x=>x.id===p.id))request.images.splice(Math.min(before.images.findIndex(x=>x.id===p.id),request.images.length),0,p);}
+          if(live.revision===rev){
+            request.history=before.history;request.question=before.question;request.answer=before.answer;
+          }else{
+            request.history=[];request.question='';request.answer='';
+          }
+          session=sessionCall('estimateDraft',owner,JSON.stringify(request));
+          if(!session?.id)return false;
+          if(token)try{sessionCall('estimateFinalizeClear',owner,token);}catch(_){}
+          draft=sessionDraft(session);
+        }else {
+          if(!draft||draft!==d)return false;
+          removed.forEach(p=>{if(!d.images.some(x=>x.id===p.id))d.images.splice(Math.min(before.images.findIndex(x=>x.id===p.id),d.images.length),0,p);});
+        }
+        if(mounted(current))open();
+        return true;
+      };
+      if(window.ShijiUndo?.offer)window.ShijiUndo.offer({label:'已移除 '+removed.length+' 张照片',restore,finalize});
+      else finalize();
+      photoRender();render();
+    }
     function render() {
       if (!mounted(c)) return;
-      const busy=!!c.pending||c.loading;
+      const busy=!!c.pending||c.loading||!!stateError;
       const logged=connected(), available=ready();
       state.textContent=available?(logged?'已连接 ChatGPT':'尚未连接 ChatGPT'):'ChatGPT 连接不可用';
       authHint.textContent=logged?'使用套餐额度进行营养估算':'将在 OpenAI 官方页面登录并授权连接；估算使用套餐额度。';
@@ -4790,25 +5316,30 @@ const ShijiAI = (() => {
       for (const pair of d.history) { history.append(element('p','','问题：'+pair.question),element('p','','回答：'+pair.answer)); }
       time.disabled=desc.disabled=answer.disabled=busy;
       try{const wall=DietClock.fromDietSelection(App.state,d.day,d.time).wall;
-        dateHint.textContent=wall?'实际日期 '+wall.day+' · 饮食日分界 '+DietClock.cutoff(App.state):'饮食日分界 '+DietClock.cutoff(App.state);}
+        dateHint.textContent=wall?'实际日期 '+wall.day+' · 饮食日分界 '+DietClock.cutoff(App.state)+(d.day!==App.day?' · 保留此估算原饮食日':''):'饮食日分界 '+DietClock.cutoff(App.state);}
       catch(_){dateHint.textContent='饮食日分界 '+DietClock.cutoff(App.state);}
       take.disabled=pick.disabled=busy||typeof native()?.pickPhotos!=='function';
       model.disabled=busy;refresh.disabled=busy||!logged||typeof native()?.models!=='function'||!!c.modelRequest;
       modelRender();
       clear.disabled=busy||!d.images.length;
-      clearDraft.disabled=busy;
-      send.textContent=c.pending?.type==='estimate'?'估算中…':d.question?'提交补充信息':'开始估算';
-      send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&!d.answer.trim());
+      clearDraft.disabled=busy;reviewAgain.hidden=session?.state!=='completed';
+      send.textContent=c.pending?.type==='estimate'?'估算中…':d.question?'提交补充信息':['failed','interrupted','cancelled'].includes(session?.state)?'重新估算':'开始估算';
+      send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&(!d.answer.trim()||d.history.length>=MAX_TURNS));
       cancel.hidden=!c.pending || c.pending.type==='logout';
       photoRender();
     }
     c.render=render;c.status=status;
     function begin(type, request, pendingHistory) {
       if (!mounted(c)||c.pending||c.loading) return;
-      const id=requestId(type);
-      c.pending={id,type,pendingHistory};status(type==='estimate'?'正在估算，请稍候…':'正在处理连接…');render();
+      const id=type==='estimate'&&durable()?session?.id:requestId(type);
+      c.pending={id,type,pendingHistory};status(type==='estimate'?'正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。':'正在处理连接…');render();
       try {
-        if (type==='estimate') native().estimate(id,request);
+        if(type==='estimate'&&durable()){
+          const payload={...d,...JSON.parse(request),images:d.images,review:null,resetResult:false,question:d.question,answer:''};
+          const retry=['failed','interrupted','cancelled'].includes(session?.state);
+          session=sessionCall(retry?'estimateRetry':'estimate',id,JSON.stringify(payload));
+          if(session?.state!=='running'){c.pending=null;open();return;}
+        }else if (type==='estimate') native().estimate(id,request);
         else native()[type](id);
       } catch (err) {
         c.pending=null;status('操作未能启动，请重试。',true);render();
@@ -4851,16 +5382,29 @@ const ShijiAI = (() => {
       if(!mounted(c)||c.pending||c.loading)return;
       c.loading=true;status('');render();
       const id=requestId('photos');photoRequests.set(id,c);
-      try{native().pickPhotos(id,camera);}catch(err){photoRequests.delete(id);c.loading=false;status('未能打开照片选择器，请重试。',true);render();}
+      if(!persist(c)){photoRequests.delete(id);c.loading=false;render();return;}
+      c.sessionId=session?.id;
+      try{if(durable())native().pickPhotos(id,camera,session?.id||'');else native().pickPhotos(id,camera);}catch(err){photoRequests.delete(id);c.loading=false;status('未能打开照片选择器，请重试。',true);render();}
     }
     c.onPhotos=(ok,result)=>{
       c.loading=false;
+      if(durable()){
+        try{
+          session=readSession();
+          if(session?.id){
+            const restored=sessionDraft(session);
+            Object.assign(d,restored);
+            if(!session.importing){open();if(result?.warning||result?.message)current?.status?.(String(result.warning||result.message),!ok);return;}
+            c.loading=true;render();return;
+          }
+        }catch(e){status(e.message,true);render();return;}
+      }
       const photos=Array.isArray(result?.photos)?result.photos:[];
       if(ok){
         const seen=new Set(d.images.map(p=>p.id));const incoming=[];
         for(const p of photos) {if(p&&typeof p.id==='string'&&typeof p.url==='string'&&!seen.has(p.id)){incoming.push(p);seen.add(p.id);}}
         d.images.push(...incoming);
-        if(incoming.length)forgetFollowup();
+        if(incoming.length||photos.length){forgetFollowup();persist(c);}
         release(photos.filter(p=>!seen.has(p?.id)));
         if(result?.warning||result?.message)status(String(result.warning||result.message),true);
       }else{release(photos);status(typeof result==='string'?result:result?.message||'未能添加照片，请重试。',true);}
@@ -4868,7 +5412,7 @@ const ShijiAI = (() => {
     };
     function selectedSlug(){return d.model!==AUTO?d.model:c.auto?.[d.images.length?'vision':'text']||null;}
     function selectedEntry(){return c.models.find(m=>m.slug===selectedSlug());}
-    function chosenEffort(){const val=savedEfforts()[selectedSlug()];return validEffort(val)?val:AUTO;}
+    function chosenEffort(){const val=d.expectedModel===selectedSlug()&&Object.hasOwn(d,'effort')?d.effort:savedEfforts()[selectedSlug()];return validEffort(val)?val:AUTO;}
     function modelBlocked(){
       if(c.catalogState!=='ready')return true;
       const m=selectedEntry(), e=chosenEffort();
@@ -4907,7 +5451,7 @@ const ShijiAI = (() => {
         const name=m.name===m.slug?m.slug:m.name+'（'+m.slug+'）';
         resolved.textContent='预计使用 '+name+' · '+(selected!==AUTO?effortName(selected):m.defaultEffort?effortName(m.defaultEffort):'服务默认档位');
       }
-      lastUsed.hidden=!d.metadata;lastUsed.textContent=d.metadata?responseLabel(d.metadata):'';
+      lastUsed.hidden=!d.metadata&&!d.expectedModel;lastUsed.textContent=d.metadata?responseLabel(d.metadata):d.expectedModel?'已选择 '+d.expectedModel+' · '+(d.effort?effortName(d.effort):'服务默认档位'):'';
     }
     function requestModels(){
       if(!mounted(c)||!connected()||c.modelRequest||typeof native()?.models!=='function')return;
@@ -4923,8 +5467,8 @@ const ShijiAI = (() => {
       }else c.catalogState='failed';
       render();
     };
-    model.onchange=()=>{d.model=model.value;rememberModel(d.model);render();};
-    effort.onchange=()=>{rememberEffort(selectedSlug(),effort.value);render();};
+    model.onchange=()=>{d.model=model.value;d.expectedModel=selectedSlug();d.effort=savedEfforts()[selectedSlug()]||'';rememberModel(d.model);persist(c);render();};
+    effort.onchange=()=>{rememberEffort(selectedSlug(),effort.value);d.expectedModel=selectedSlug();d.effort=effort.value===AUTO?'':effort.value;persist(c);render();};
     refresh.onclick=requestModels;
     drawModels();
     take.onclick=()=>photoImport(true);pick.onclick=()=>photoImport(false);
@@ -4932,22 +5476,46 @@ const ShijiAI = (() => {
       if(!d.images.length||c.pending||c.loading)return;
       const ok=await App.confirmAction({title:'移除全部照片？',description:'将从本次估算中移除 '+d.images.length+' 张照片。相册原图和文字说明会保留。',confirmLabel:'移除照片',danger:true});
       if(!ok||!mounted(c)||c.pending||c.loading)return;
-      const removed=d.images.slice();d.images=[];release(removed);forgetFollowup();render();
+      removePhotos(d.images.map(p=>p.id));
     };
-    for(const input of [time,desc])input.addEventListener('input',()=>{syncDraft();forgetFollowup();render();});
-    answer.addEventListener('input',()=>{syncDraft();render();});
+    for(const input of [time,desc])input.addEventListener('input',()=>{syncDraft();forgetFollowup();persist(c);render();});
+    answer.addEventListener('input',()=>{syncDraft();persist(c);render();});
     account.onclick=async()=>{if(connected()){begin('logout');return;}if(await App.confirmAction({title:'前往浏览器登录 ChatGPT？',description:'将在 OpenAI 官方页面登录并授权连接。登录完成后返回食记，未提交的内容将保留。',confirmLabel:'继续登录',cancelLabel:'取消'})&&mounted(c))begin('login');};
-    cancel.onclick=()=>{stop(c);status('已取消。本次内容仍保留。');render();};
+    cancel.onclick=()=>{stop(c);if(durable())session=readSession();status('已取消。本次内容仍保留。');render();};
+    reviewAgain.onclick=()=>open();
     clearDraft.onclick=async()=>{
-      if(!await App.confirmAction({title:'清空本次内容？',description:'文字、照片和补充信息都将被移除，未保存内容无法恢复。',confirmLabel:'确认清空',cancelLabel:'取消',danger:true})||!mounted(c)||c.pending||c.loading)return;
+      if(!await App.confirmAction({title:'清空本次内容？',description:'文字、照片和补充信息都将被移除，操作后可短暂撤销。',confirmLabel:'确认清空',cancelLabel:'取消',danger:true})||!mounted(c)||c.pending||c.loading)return;
+      if(durable()&&session?.id){
+        try{
+          const previous=session.id;
+          session=sessionCall('estimateClear',previous,JSON.stringify(newDraft()));
+          const token=session?.undoToken, revision=session?.revision;
+          if(!token)throw Error('未能清空本次内容。');
+          const finalize=()=>{try{sessionCall('estimateFinalizeClear',previous,token);}catch(_){}};
+          const restore=()=>{
+            const live=readSession();
+            if(savingId||live?.id!==previous||live.revision!==revision)return false;
+            session=sessionCall('estimateRestore',previous,token);
+            if(!session?.id)return false;
+            draft=sessionDraft(session);
+            if(mounted(current))open();return true;
+          };
+          if(window.ShijiUndo?.offer)window.ShijiUndo.offer({label:'已清空本次估算',restore,finalize});
+          else finalize();
+          open();return;
+        }catch(e){status(e.message||'清空失败，请重试。',true);return;}
+      }
       discard();open();
     };
-    send.onclick=()=>{
+    send.onclick=async()=>{
       if(c.pending||c.loading||!connected()||modelBlocked())return;
       syncDraft();
       if(!Model.validDay(d.day)){status('请返回日记重新选择饮食日。',true);return;}
       if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(d.time)){status('请选择有效的时间。',true);return;}
       if(!d.description.trim()&&!d.images.length){status('请先添加描述或照片。',true);return;}
+      if(session?.state==='completed'&&!await App.confirmAction({title:'重新估算？',description:'重新估算将替换现有未保存的结果。',confirmLabel:'重新估算',cancelLabel:'取消'}))return;
+      if(session?.acceptedUnknown&&!await App.confirmAction({title:'重新估算？',description:'此前请求可能已发送并占用套餐额度，但服务无法恢复结果。重新估算会发送新的请求，可能再次占用额度。',confirmLabel:'重新估算',cancelLabel:'取消'}))return;
+      if(!mounted(c)||c.pending||c.loading)return;
       const history=d.history.slice();
       if(d.question){if(!d.answer.trim()){status('请先回答补充问题。',true);return;}history.push({question:d.question,answer:d.answer.trim()});}
       let wall,selection;
@@ -4955,13 +5523,23 @@ const ShijiAI = (() => {
         wall=DietClock.nowWall(App.state);selection=DietClock.fromDietSelection(App.state,d.day,d.time);
         if(selection.at===null){status('所选日期的本地时钟没有此时刻（例如夏令时跳时），请改选时间。',true);time.focus();return;}
       }catch(_){status('无法确定所选饮食日对应的当地时间，请改选时间。',true);time.focus();return;}
-      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,localDate:wall.day,localTime:wall.time,mealCalendarDate:selection.wall?.day||'',cutoff:DietClock.cutoff(App.state),history,model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
+      if(history.length>MAX_TURNS){status('补充信息轮次过多，请整理进原始描述后重新估算。',true);return;}
+      const keepContext=!!d.localDate&&!!d.localTime&&d.submittedDay===d.day&&d.submittedTime===d.time;
+      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,submittedDay:d.day,submittedTime:d.time,localDate:keepContext?d.localDate:wall.day,localTime:keepContext?d.localTime:wall.time,mealCalendarDate:keepContext?d.mealCalendarDate:selection.wall?.day||'',cutoff:keepContext?d.cutoff:DietClock.cutoff(App.state),history,model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
+      if(session?.state==='completed'){d.resetResult=true;d.review=null;}
+      if(durable()&&!persist(c))return;
       begin('estimate',payload,history);
     };
     document.querySelector('#sheet').addEventListener('close',()=>{
       if(document.querySelector('#sheet').open||current!==c)return;
       deactivate();
     },{once:true});
+    if(stateError)status(stateError,true);
+    else if(session?.importing)status('正在添加原始照片…');
+    else if(session?.state==='running')status('正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。');
+    else if(session?.state==='clarify')status(d.history.length>=MAX_TURNS?'已达到补充信息轮次上限，请修改原始描述重新估算。':'请回答补充问题后继续。');
+    else if(['failed','interrupted','cancelled'].includes(session?.state))status(session.message||'本次估算未完成，原始内容已保留；可手动重试。',true);
+    if(session&&session.request?.day!==App.day)dateHint.classList.add('ai-day-pinned');
     render();requestModels();
   }
   function receive(id,ok,result) {
@@ -4970,10 +5548,11 @@ const ShijiAI = (() => {
     const c=current;
     if(photoRequests.has(id)){
       const owner=photoRequests.get(id);photoRequests.delete(id);
-      if(!mounted(owner)||owner!==c){release(Array.isArray(result?.photos)?result.photos:[]);return;}
+      if(!mounted(owner)||owner!==c){if(durable()){if(mounted(c))open();}else release(Array.isArray(result?.photos)?result.photos:[]);return;}
       owner.onPhotos(!!ok,result);return;
     }
-    if(id.startsWith('shiji-ai-photos-')){release(Array.isArray(result?.photos)?result.photos:[]);return;}
+    if(id.startsWith('shiji-ai-photos-')){if(!durable())release(Array.isArray(result?.photos)?result.photos:[]);return;}
+    if(durable()&&session?.id===id){sessionChanged();return;}
     if(!mounted(c))return;
     if(c.modelRequest===id){c.onModels(!!ok,result);return;}
     if(!c.pending||id!==c.pending.id)return;
@@ -4981,7 +5560,11 @@ const ShijiAI = (() => {
   }
   // Native sees this single response receiver. Drafts remain only in this page's
   // memory until the user explicitly confirms the standard EstimateInput review.
-  return {open,receive,deactivate,back};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sessionChanged();});
+  setInterval(()=>{if((current?.pending?.type==='estimate'||current?.loading)&&document.visibilityState==='visible')sessionChanged();},2000);
+  function beginSave(id){if(savingId)return false;savingId=id;return true;}
+  function endSave(id){if(savingId===id)savingId=null;}
+  return {open,receive,deactivate,back,sessionChanged,hasReceipt,beginSave,endSave};
 })();
 window.ShijiAI=ShijiAI;
 
@@ -5060,22 +5643,9 @@ const ShijiDatePicker = (() => {
     host.append(grid);
     if(target.id==='choose-date')host.append(el('p','sp-legend','浅绿色表示已有记录'));
   }
+  let timeWheel;
   function renderTime(host){
-    const clock=localParts(App.state).time;
-    const [hh,mm]=(draft||clock).split(':');
-    host.replaceChildren();
-    const row=el('div','sp-time');
-    function select(label,max,value){const s=el('select','sp-select');s.setAttribute('aria-label',label);for(let i=0;i<max;i++)s.add(new Option(pad(i),pad(i)));s.value=value;return s;}
-    const h=select('小时',24,hh),m=select('分钟',60,mm);
-    if(!target.required){
-      h.add(new Option('未指定',''),0);
-      if(!draft)h.value='';
-    }
-    m.disabled=h.value==='';
-    const change=()=>{m.disabled=h.value==='';draft=m.disabled?'':h.value+':'+m.value;updateConfirm();};
-    h.onchange=change;m.onchange=change;
-    row.append(h,el('span','','时'),m,el('span','','分'));
-    host.append(row);
+    timeWheel=ShijiTimeWheel.mount(host,draft||localParts(App.state).time,value=>{draft=value;updateConfirm();});
   }
   function updateConfirm(){
     const b=dialog.querySelector('.sp-confirm'),s=dialog.querySelector('.sp-value');
@@ -5103,6 +5673,7 @@ const ShijiDatePicker = (() => {
     if(isDate&&!inRange(today())){jump.disabled=true;jump.title='今天不在可选日期范围内';}
     const cancel=button('取消','btn secondary',back);
     const confirm=button('确认','btn primary sp-confirm',()=>{
+      if(target.type==='time')draft=timeWheel.flush();
       const node=target,chosen=draft;
       dialog.close('confirm');
       if(!node?.isConnected||node.value===chosen)return;
@@ -5114,7 +5685,7 @@ const ShijiDatePicker = (() => {
     const actions=el('div','sp-actions');actions.append(cancel,jump,confirm);
     dialog.replaceChildren(title,value,host,actions);
     isDate?renderCalendar(host):renderTime(host);updateConfirm();
-    document.activeElement?.blur();dialog.showModal();cancel.focus({preventScroll:true});
+    document.activeElement?.blur();dialog.showModal();if(!isDate)timeWheel.set(draft||current);cancel.focus({preventScroll:true});
   }
   function intercept(e){
     const input=e.target.closest?.(inputSelector);
@@ -5140,28 +5711,19 @@ const ShijiTimeUI=(()=>{
   function mealHint(state,time){return time && time<DietClock.cutoff(state)?'实际为次日 '+time+'，计入所选饮食日。':'可修改 · 计入所选饮食日。';}
   function openCutoff(){
     const host=App.modal('换日时间');
-    host.innerHTML='<form class="ef-form v12-cutoff-form"><div class="v12-cutoff-clock" role="group" aria-label="次日换日时间"><span>次日</span><select name="hour" aria-label="换日小时"></select><span aria-hidden="true">:</span><select name="minute" aria-label="换日分钟"></select><span>换日</span></div><p class="ef-hint v12-cutoff-expl" aria-live="polite"></p><div class="sp-actions v12-cutoff-actions"><button type="button" class="btn secondary" data-cancel>取消</button><button type="button" class="sp-jump" data-now>现在</button><button type="submit" class="btn primary">确认</button></div></form>';
-    const form=host.querySelector('form'), {hour,minute}=form.elements;
-    for(const [select,limit] of [[hour,24],[minute,60]]){
-      for(let i=0;i<limit;i++){const value=String(i).padStart(2,'0');select.add(new Option(value,value));}
-    }
-    function selected(){return hour.value+':'+minute.value;}
-    function refresh(){
-      const cutoff=selected();
+    host.innerHTML='<form class="ef-form v12-cutoff-form"><div class="v13-cutoff-wheel" role="group" aria-label="次日换日时间"></div><p class="ef-hint v12-cutoff-expl" aria-live="polite"></p><div class="sp-actions v12-cutoff-actions"><button type="button" class="btn secondary" data-cancel>取消</button><button type="button" class="sp-jump" data-now>现在</button><button type="submit" class="btn primary">确认</button></div></form>';
+    const form=host.querySelector('form');
+    function refresh(cutoff){
       const rule=cutoff==='00:00'?'从午夜起，当天的记录都归当天。':'早于 '+cutoff+' 的餐食和测量归入前一天。';
       form.querySelector('.v12-cutoff-expl').textContent=rule+' 已有记录会按新规则显示，原来的日期和钟点会保留。';
     }
-    function choose(time){[hour.value,minute.value]=time.split(':');refresh();}
-    choose(DietClock.cutoff(App.state));
-    form.addEventListener('change',refresh);
+    const wheel=ShijiTimeWheel.mount(form.querySelector('.v13-cutoff-wheel'),DietClock.cutoff(App.state),refresh,['换日小时','换日分钟']);
+    refresh(wheel.get());
     form.querySelector('[data-cancel]').onclick=()=>App.closeModal();
-    form.querySelector('[data-now]').onclick=()=>choose(DietClock.nowWall(App.state).time);
+    form.querySelector('[data-now]').onclick=()=>wheel.set(DietClock.nowWall(App.state).time);
     form.onsubmit=async e=>{
-      e.preventDefault();
-      const b=form.querySelector('[type=submit]');
-      if(b.disabled)return;
-      const cutoff=selected();
-      b.disabled=true;
+      e.preventDefault();const b=form.querySelector('[type=submit]');if(b.disabled)return;
+      const cutoff=wheel.flush();b.disabled=true;
       const ok=await App.mutate(s=>DietClock.setCutoff(s,cutoff),'换日时间已保存');
       if(ok)App.closeModal();else b.disabled=false;
     };
@@ -5174,7 +5736,310 @@ function displayMealLabel(value){
   const label=typeof value==='string'?value.trim():'';
   return !label||label==='未分类'?'用餐':label;
 }
-App.start().catch(error=>{
+/* Independent trend range preferences, stored immediately in app WebView storage. */
+const ShijiTrendPrefs=(()=>{
+  const key='shiji.trend-ranges.v13',types=['energy','weight','waist'],presets=['all','7','14','month','days','dates'];
+  let stored={};
+  try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
+  const prefs=Object.fromEntries(types.map(type=>{
+    const state=stored[type]||{};
+    return [type,{preset:presets.includes(state.preset)?state.preset:'all',
+      count:typeof state.count==='string'?state.count:'7',
+      start:typeof state.start==='string'?state.start:null,
+      end:typeof state.end==='string'?state.end:null}];
+  }));
+  const get=type=>prefs[type];
+  function save(){try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}}
+  function choose(type,preset,day,shift){
+    if(!presets.includes(preset))return;
+    const p=get(type);p.preset=preset;
+    if(preset==='dates'){p.start??=shift(day,-6);p.end??=day;}
+    save();
+  }
+  function set(type,field,value){if(['count','start','end'].includes(field)){get(type)[field]=value;save();}}
+  return {get,choose,set};
+})();
+
+/* One minute-resolution clock wheel for every time input and the cutoff editor.
+ * The browser scroll container provides touch momentum and CSS snap; mouse
+ * users can click, drag, or scroll, and keyboard users can use arrows/digits. */
+const ShijiTimeWheel=(()=>{
+  const pad=n=>String(n).padStart(2,'0');
+  function mount(host,time,onChange,labels=['小时','分钟']){
+    const values=(DietClock.validTime(time)?time:DietClock.nowWall(App.state).time).split(':').map(Number);
+    const row=document.createElement('div');row.className='v13-clock-wheels';
+    const wheels=[];
+    let syncing=true;
+    function changed(){if(!syncing&&row.isConnected)onChange(get());}
+    function create(limit,initial,label){
+      const root=document.createElement('div');root.className='v13-wheel-root';
+      const title=document.createElement('span');title.className='v13-wheel-label';title.textContent=label;
+      const wheel=document.createElement('div');wheel.className='v13-wheel';wheel.tabIndex=0;
+      wheel.setAttribute('role','spinbutton');wheel.setAttribute('aria-label',label);wheel.setAttribute('aria-valuemin','0');wheel.setAttribute('aria-valuemax',String(limit-1));
+      const items=[];
+      for(let i=0;i<limit;i++){
+        const item=document.createElement('div');item.className='v13-wheel-item';item.dataset.value=pad(i);item.textContent=pad(i);
+        item.setAttribute('aria-hidden','true');wheel.append(item);items.push(item);
+      }
+      const band=document.createElement('div');band.className='v13-wheel-band';band.setAttribute('aria-hidden','true');
+      root.append(wheel,band,title);row.append(root);
+      let current=initial,drag=null,ignoreClick=false,digits='',lastDigit=0;
+      const step=()=>items[0].offsetHeight||44;
+      function update(n,emit=true){
+        n=Math.min(limit-1,Math.max(0,n));const old=current;current=n;
+        wheel.setAttribute('aria-valuenow',String(n));wheel.setAttribute('aria-valuetext',pad(n));
+        items.forEach((item,i)=>item.classList.toggle('selected',i===n));
+        if(emit&&old!==n)changed();
+      }
+      function sync(){if(wheel.offsetHeight)update(Math.round(wheel.scrollTop/step()));}
+      function set(n){
+        n=Math.min(limit-1,Math.max(0,n));wheel.scrollTop=n*step();update(n);
+      }
+      wheel.addEventListener('scroll',sync,{passive:true});
+      wheel.addEventListener('click',e=>{
+        if(ignoreClick)return;const item=e.target.closest('.v13-wheel-item');if(item)set(Number(item.dataset.value));
+      });
+      wheel.addEventListener('pointerdown',e=>{
+        if(e.pointerType!=='mouse'||e.button!==0)return;
+        drag={id:e.pointerId,y:e.clientY,top:wheel.scrollTop,moved:false};ignoreClick=false;
+      });
+      wheel.addEventListener('pointermove',e=>{
+        if(!drag||e.pointerId!==drag.id)return;
+        if(Math.abs(e.clientY-drag.y)>4){
+          if(!drag.moved){drag.moved=true;wheel.setPointerCapture(e.pointerId);wheel.classList.add('dragging');}
+          wheel.scrollTop=drag.top+drag.y-e.clientY;
+        }
+      });
+      function endDrag(){
+        if(!drag)return;
+        if(drag.moved){ignoreClick=true;wheel.classList.remove('dragging');set(Math.round(wheel.scrollTop/step()));setTimeout(()=>ignoreClick=false,0);}
+        drag=null;
+      }
+      wheel.addEventListener('pointerup',endDrag);wheel.addEventListener('pointercancel',endDrag);
+      wheel.addEventListener('pointerleave',()=>{if(drag&&!drag.moved)drag=null;});
+      wheel.addEventListener('keydown',e=>{
+        let n;
+        if(['ArrowUp','ArrowLeft'].includes(e.key))n=current-1;
+        else if(['ArrowDown','ArrowRight'].includes(e.key))n=current+1;
+        else if(e.key==='PageUp')n=current-5;else if(e.key==='PageDown')n=current+5;
+        else if(e.key==='Home')n=0;else if(e.key==='End')n=limit-1;
+        else if(/^\d$/.test(e.key)){
+          const now=performance.now();digits=now-lastDigit<800?(digits+e.key).slice(-2):e.key;lastDigit=now;n=Number(digits);
+          if(n>=limit){digits=e.key;n=Number(digits);}
+        }else return;
+        e.preventDefault();set(n);
+      });
+      update(initial,false);
+      return {set,read:()=>current,sync,root};
+    }
+    function get(){return wheels.map(w=>pad(w.read())).join(':');}
+    wheels.push(create(24,values[0],labels[0]));
+    const colon=document.createElement('span');colon.className='v13-wheel-colon';colon.textContent=':';row.append(colon);
+    wheels.push(create(60,values[1],labels[1]));
+    host.replaceChildren(row);
+    function set(value){
+      const nums=value.split(':').map(Number);syncing=true;wheels.forEach((w,i)=>w.set(nums[i]));syncing=false;changed();
+    }
+    if(row.offsetHeight)set(time||DietClock.nowWall(App.state).time);
+    syncing=false;
+    function flush(){wheels.forEach(w=>w.sync());return get();}
+    return {get,set,flush};
+  }
+  return {mount};
+})();
+
+const ShijiMealHold=(()=>{
+  function bind(host,open){
+    let pending=null,suppress=null;
+    function cancel(){if(pending){clearTimeout(pending.timer);pending=null;}}
+    document.addEventListener('pointerdown',()=>{suppress=null;},true);
+    host.addEventListener('pointerdown',e=>{
+      cancel();suppress=null;
+      if(!e.isPrimary||e.button!==0||e.target.closest('button,a,input,select,textarea,label,[role=button]'))return;
+      const hit=e.target.closest('.meal-row>summary,.meal-row .detail-food');
+      const meal=hit?.closest('[data-meal-id]');
+      if(!meal)return;
+      const item=hit.hasAttribute('data-item-index')?Number(hit.dataset.itemIndex):null;
+      pending={pointer:e.pointerId,x:e.clientX,y:e.clientY,meal,item};
+      pending.timer=setTimeout(()=>{
+        const hold=pending;pending=null;
+        if(!hold||!meal.isConnected)return;
+        if(open(meal.dataset.mealId,item)){
+          suppress={pointer:hold.pointer,x:hold.x,y:hold.y,expires:Date.now()+1500};
+          navigator.vibrate?.(20);
+        }
+      },500);
+    });
+    window.addEventListener('pointermove',e=>{
+      if(pending&&e.pointerId===pending.pointer&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>10)cancel();
+    },{passive:true});
+    window.addEventListener('pointerup',cancel,{passive:true});
+    window.addEventListener('pointercancel',cancel,{passive:true});
+    window.addEventListener('scroll',cancel,{passive:true,capture:true});
+    window.addEventListener('blur',cancel);
+    // The synthetic click after long press must not expand/collapse the meal or
+    // hit an unrelated control in the newly opened dialog.
+    document.addEventListener('click',e=>{
+      if(suppress&&Date.now()<suppress.expires&&Math.hypot(e.clientX-suppress.x,e.clientY-suppress.y)<20){
+        e.preventDefault();e.stopImmediatePropagation();suppress=null;
+      }
+    },true);
+    host.addEventListener('contextmenu',e=>{
+      if(e.target.closest('.meal-row>summary,.meal-row .detail-food'))e.preventDefault();
+    });
+  }
+  return {bind};
+})();
+
+/* One-shot, in-memory only. A superseded or expired deletion is finalized. */
+window.ShijiUndo = (() => {
+  'use strict';
+  const WINDOW_MS = 3000;
+  let pending=null, timer=null, element=null, observing=false;
+
+  function finalize(command) {
+    if(!command?.finalize)return;
+    try{Promise.resolve(command.finalize()).catch(()=>{});}catch(_){}
+  }
+  function place(){
+    if(!element)return;
+    const open=[...document.querySelectorAll('dialog[open]')];
+    // A modal makes body descendants inert; the action must be inside the
+    // currently open dialog to stay operable even for an AI or meal draft.
+    const parent=open.at(-1)||document.body;
+    if(element.parentNode!==parent)parent.append(element);
+    const nav=document.getElementById('mobile-nav');
+    if(nav)document.body.style.setProperty('--shiji-undo-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');
+  }
+  function ensure(){
+    if(element){place();return;}
+    element=document.createElement('div');
+    element.id='shiji-undo-action';
+    element.className='shiji-undo-action';
+    element.hidden=true;
+    element.innerHTML='<span class="shiji-undo-label" role="status"></span><button type="button" aria-label="撤销最近删除"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>撤销</button>';
+    element.querySelector('button').onclick=()=>{restore();};
+    place();
+    if(!observing){
+      observing=true;
+      new MutationObserver(()=>{
+        place();
+        if(pending?.validWhile && !pending.validWhile())dismiss(pending);
+      }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+      window.addEventListener('resize',place);
+      document.addEventListener('visibilitychange',()=>{
+        if(pending&&Date.now()>=pending.deadline)dismiss(pending);
+      });
+    }
+  }
+  function take(command){
+    if(pending!==command)return false;
+    clearTimeout(timer);timer=null;pending=null;
+    if(element)element.hidden=true;
+    document.body.classList.remove('shiji-undo-visible');
+    return true;
+  }
+  function dismiss(command=pending){
+    if(command&&take(command))finalize(command);
+  }
+  function offer(action) {
+    if(!action||typeof action.restore!=='function')return false;
+    dismiss();ensure();
+    const command={...action,deadline:Date.now()+WINDOW_MS};
+    pending=command;
+    element.querySelector('.shiji-undo-label').textContent=String(action.label||'已删除');
+    element.hidden=false;
+    document.body.classList.add('shiji-undo-visible');
+    document.querySelector('#toast')?.classList.remove('show');
+    timer=setTimeout(()=>dismiss(command),WINDOW_MS);
+    return true;
+  }
+  async function restore(){
+    const command=pending;
+    if(!command)return false;
+    if(Date.now()>=command.deadline){dismiss(command);return false;}
+    if(!take(command))return false;
+    try {
+      if(command.validate && !await command.validate())throw Error('该项内容已变化，无法撤销。');
+      if(await command.restore()===false){finalize(command);return false;}
+      return true;
+    }catch(err){
+      finalize(command);
+      App.toast(err?.message||'未能撤销，请重试。');
+      return false;
+    }
+  }
+  function cancel(owner){
+    if(pending&&pending.owner===owner)dismiss(pending);
+  }
+  function reserve(field) {
+    return pending&&Date.now()<pending.deadline?pending.reserve?.[field]||0:0;
+  }
+  return {offer,restore,cancel,reserve};
+})();
+
+
+// The native side owns the civil-day check, release comparison and verified download URL.
+const ShijiUpdates = (() => {
+  let status = '', pending = null, showing = false, busy = false;
+  const bridge = () => window.ShijiNative;
+
+  function refresh() {
+    const label = document.getElementById('release-update-status');
+    if (!label) return;
+    label.textContent = status || bridge()?.updateStatus?.() || '';
+    const control = document.querySelector('[data-action="check-update"]');
+    if (control) control.disabled = busy;
+  }
+  function check(manual) {
+    if (typeof bridge()?.checkForUpdates !== 'function') {
+      if (manual) { status = '请在安卓版食记中检查更新。'; refresh(); }
+      return;
+    }
+    if (manual) { status = '正在检查 GitHub 发布版本…'; busy = true; refresh(); }
+    bridge().checkForUpdates(Boolean(manual));
+  }
+  async function present() {
+    if (!pending || showing || document.hidden || document.querySelector('dialog[open]')) return;
+    const release = pending;
+    pending = null;
+    showing = true;
+    try {
+      const accepted = await App.confirmAction({
+        title: '更新到食记 ' + release.version + '？',
+        description: '当前版本为 ' + release.installed + '。安装包将从食记的 GitHub 发布页下载。',
+        note: '下载后点按 APK，按系统提示覆盖安装，原有记录会保留。',
+        confirmLabel: '下载更新', cancelLabel: '稍后'
+      });
+      if (accepted) bridge()?.downloadUpdate?.(release.tag);
+    } finally { showing = false; if (pending) setTimeout(present, 0); }
+  }
+  function receive(message) {
+    if (!message || typeof message.message !== 'string') return;
+    busy = false;
+    status = (message.installed ? '当前版本 ' + message.installed + ' · ' : '') + message.message;
+    refresh();
+    if (message.type === 'available') { pending = message; present(); }
+    else {
+      pending = null;
+      if (message.manual) App.toast(message.message);
+    }
+  }
+  function start() {
+    bridge()?.journalReady?.();
+    refresh();
+    document.addEventListener('close', () => setTimeout(present, 0), true);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { check(false); present(); }
+    });
+    window.addEventListener('shiji-clock-change', () => { if (!document.hidden) check(false); });
+    check(false);
+  }
+  return { start, check, receive, refresh };
+})();
+window.ShijiUpdates = ShijiUpdates;
+
+App.start().then(()=>ShijiUpdates.start()).catch(error=>{
   const box=document.querySelector('#main');box.textContent='日记未能打开。'+(error?.message||'请使用系统浏览器重新打开。');
 });
 

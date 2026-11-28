@@ -9,7 +9,8 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Stateless estimation over the explicitly authorized ChatGPT plan route. */
+/** Streaming estimation over the explicitly authorized ChatGPT plan route.
+ * The plan route does not support background responses or persistent retrieval. */
 public final class MealEstimator {
     private static final String BASE = "https://api.openai.com/v1/";
     // Vision guide: 512 MB total HTTP payload including base64 and JSON framing.
@@ -70,7 +71,21 @@ public final class MealEstimator {
         }
     }
 
+    /** Checkpoints are synchronous: no potentially transmitting request begins
+     * until the owning session has durably recorded that boundary. */
+    interface Progress {
+        default void sending(String model, String effort) throws Exception {}
+        default void headers(int status, String requestId) throws Exception {}
+        default void responseId(String responseId) throws Exception {}
+        default void received(String output, JSONObject metadata) throws Exception {}
+    }
+    private static final Progress NO_PROGRESS = new Progress() {};
+
     public String estimate(String requestJson) throws Exception {
+        return estimate(requestJson, NO_PROGRESS);
+    }
+    String estimate(String requestJson, Progress progress) throws Exception {
+
         Operation op = new Operation();
         synchronized (this) {
             if (current != null) throw new IOException("已有营养估算正在进行。");
@@ -91,13 +106,8 @@ public final class MealEstimator {
                     Selection selection = select(catalog(op, token), !input.images.isEmpty(), input.model, input.effort);
                     if (!input.effort.isEmpty() && !input.expectedModel.isEmpty() && !selection.model.equals(input.expectedModel))
                         throw new IOException("自动模型已更新，请刷新后确认推理档位。");
-                    Inference inference = infer(op, token, selection, input);
-                    JSONObject result = new JSONObject(envelope(inference.text));
-                    result.put("metadata", new JSONObject()
-                        .put("selectedModel", selection.model).put("selectedEffort", nullable(selection.effort))
-                        .put("actualModel", nullable(inference.model)).put("actualEffort", nullable(inference.effort)));
-                    op.check();
-                    return result.toString();
+                    Inference inference = infer(op, token, selection, input, progress);
+                    return resultFromReceipt(inference.text, responseMetadata(selection,inference)).toString();
                 } catch (RouteFailure e) {
                     // A pre-stream 401 may be an expired token. Retry once only.
                     if (renewed || e.status != 401 || e.started) throw e;
@@ -244,7 +254,7 @@ public final class MealEstimator {
         return c;
     }
 
-    private Inference infer(Operation op, String token, Selection selection, PreparedInput input) throws Exception {
+    private Inference infer(Operation op, String token, Selection selection, PreparedInput input, Progress progress) throws Exception {
         byte[] start = utf8("{\"model\":" + JSONObject.quote(selection.model) + (selection.effort == null ? "" : ",\"reasoning\":{\"effort\":" + JSONObject.quote(selection.effort) + "}") + ",\"instructions\":" + JSONObject.quote(INSTRUCTIONS)
             + ",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[" + input.textItem);
         byte[] imageEnd = utf8("\"}"), end = utf8("]}]}");
@@ -258,6 +268,8 @@ public final class MealEstimator {
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Accept", "text/event-stream");
             c.setFixedLengthStreamingMode(length);
+            progress.sending(selection.model, selection.effort);
+            op.check();
             try (OutputStream out = c.getOutputStream()) {
                 out.write(start);
                 for (Photo photo : input.images) {
@@ -272,16 +284,25 @@ public final class MealEstimator {
                 // If the server rejected the upload early, report its HTTP status if available.
                 try {
                     int status = c.getResponseCode();
-                    if (status >= 400) throw failure(op, c, status);
+                    if (status >= 400) {
+                        progress.headers(status, c.getHeaderField("x-request-id"));
+                        throw failure(op, c, status);
+                    }
                 } catch (RouteFailure failure) { throw failure; }
                   catch (IOException ignored) {}
                 throw e;
             }
             int http = c.getResponseCode();
+            String requestId = c.getHeaderField("x-request-id");
+            progress.headers(http, requestId);
             if (http != 200) throw failure(op, c, http);
             try (InputStream is = c.getInputStream();
                  Reader in = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                return readStream(op, in, c.getHeaderField("x-request-id"));
+                Inference inference = readStream(op, in, requestId, progress);
+                // Persist the complete raw receipt before closing the HTTP stream
+                // or validating/reformatting the envelope.
+                progress.received(inference.text, responseMetadata(selection,inference));
+                return inference;
             }
         } finally { c.disconnect(); op.connection = null; }
     }
@@ -468,6 +489,12 @@ public final class MealEstimator {
         }
     }
 
+    private static JSONObject responseMetadata(Selection selection, Inference inference) throws Exception {
+        return new JSONObject()
+            .put("selectedModel",selection.model).put("selectedEffort",nullable(selection.effort))
+            .put("actualModel",nullable(inference.model)).put("actualEffort",nullable(inference.effort));
+    }
+
     private static String readBody(Operation op, InputStream stream, int max) throws Exception {
         if (stream == null) return "";
         try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
@@ -486,6 +513,18 @@ public final class MealEstimator {
         final int status;
         final boolean started;
         RouteFailure(int status, boolean started, String message) { super(message); this.status = status; this.started = started; }
+    }
+
+    private static final class TerminalFailure extends IOException {
+        TerminalFailure(String message) { super(message); }
+    }
+
+    static boolean terminalFailure(Exception e) {
+        if (e instanceof TerminalFailure) return true;
+        if (!(e instanceof RouteFailure)) return false;
+        RouteFailure route = (RouteFailure)e;
+        return route.started && route.status == 0 ||
+            route.status >= 400 && route.status < 500 && route.status != 408 && route.status != 425;
     }
 
     private static RouteFailure failure(Operation op, HttpURLConnection c, int status) {
@@ -545,6 +584,9 @@ public final class MealEstimator {
     }
 
     private static Inference readStream(Operation op, Reader reader, String requestId) throws Exception {
+        return readStream(op,reader,requestId,NO_PROGRESS);
+    }
+    private static Inference readStream(Operation op, Reader reader, String requestId, Progress progress) throws Exception {
         StringBuilder event = new StringBuilder(), output = new StringBuilder();
         long streamChars=0;
         String lastModel = null, lastEffort = null;
@@ -569,6 +611,8 @@ public final class MealEstimator {
             if ("response.created".equals(type) || "response.in_progress".equals(type) || "response.completed".equals(type)) {
                 JSONObject metadata = item.optJSONObject("response");
                 if (metadata != null) {
+                    String responseId = metadata.optString("id","");
+                    if (!responseId.isEmpty()) progress.responseId(responseId);
                     Object model = metadata.opt("model");
                     if (model instanceof String && !((String)model).trim().isEmpty()) lastModel = (String)model;
                     JSONObject reasoning = metadata.optJSONObject("reasoning");
@@ -593,7 +637,7 @@ public final class MealEstimator {
                     JSONObject error = item.optJSONObject("error");
                     throw serviceError(0, true, error == null ? item : error, requestId);
                 case "response.incomplete":
-                    throw new IOException("营养估算未完整返回，请重新估算。");
+                    throw new TerminalFailure("营养估算未完整返回，请手动重新估算。");
                 case "response.completed":
                     JSONObject completed = item.optJSONObject("response");
                     if (completed == null || !"completed".equals(completed.optString("status")))
@@ -601,7 +645,8 @@ public final class MealEstimator {
                     String finalText = completedText(completed);
                     if (finalText != null && output.length() > 0 && !finalText.equals(output.toString()))
                         throw new IOException("流式估算与最终结果不一致，请重新估算。");
-                    op.check();
+                    // The terminal event is authoritative. Cancellation is checked
+                    // atomically by the session before it records this receipt.
                     return new Inference(output.length() == 0 && finalText != null ? finalText : output.toString(),
                         lastModel, lastEffort);
                 default: break;
@@ -656,6 +701,10 @@ public final class MealEstimator {
             case NULL: json.nextNull(); break;
             default: throw new IOException("估算结果格式不正确。");
         }
+    }
+
+    static JSONObject resultFromReceipt(String raw, JSONObject metadata) throws Exception {
+        return new JSONObject(envelope(raw)).put("metadata",metadata);
     }
 
     private static String envelope(String raw) throws Exception {

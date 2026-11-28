@@ -49,15 +49,15 @@ import java.util.concurrent.Future;
 public final class MainActivity extends Activity {
     private static final String JOURNAL_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int CHROME_COLOR = Color.rgb(247, 248, 244);
-    // The bridge carries text and opaque picture references. The original bytes stay on the native side.
-    private static final int MAX_ESTIMATE_CHARS = 3 * 1024 * 1024;
     private FrameLayout root;
     private WebView web;
     private JournalFiles files;
+    private ReleaseUpdates updates;
     private OriginalPhotos photos;
     private PhotoViewer photoViewer;
     private ChatAuth auth;
     private MealEstimator estimator;
+    private EstimateSessions estimates;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService catalogWorker = Executors.newSingleThreadExecutor();
     private final Object operationLock = new Object();
@@ -66,8 +66,12 @@ public final class MainActivity extends Activity {
     private volatile boolean closing;
     private volatile boolean trustedPage;
     private boolean retriedRenderer;
+    private boolean openEstimateOnPageReady;
     private final BroadcastReceiver clockChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { notifyClockChange(); }
+    };
+    private final BroadcastReceiver estimateChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { notifyEstimateChange(); }
     };
 
     private static final class Operation {
@@ -80,25 +84,86 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        auth = new ChatAuth(getApplicationContext());
-        photos = new OriginalPhotos(getApplicationContext());
+        estimates = EstimateSessions.get(getApplicationContext());
+        auth = estimates.auth;
+        photos = estimates.photos;
         photoViewer = new PhotoViewer(this, photos);
         estimator = new MealEstimator(auth, photos);
-        files = new JournalFiles(this, photos);
+        files = new JournalFiles(this, estimates, state);
+        openEstimateOnPageReady = getIntent() != null && getIntent().getBooleanExtra("openEstimate",false);
+        updates = new ReleaseUpdates(this, new ReleaseUpdates.Listener() {
+            public void result(JSONObject message) {
+                runOnUiThread(() -> {
+                    if (!closing && trustedPage && web != null)
+                        web.evaluateJavascript("window.ShijiUpdates && window.ShijiUpdates.receive(JSON.parse("
+                                + quote(message.toString()) + "))", null);
+                });
+            }
+            public void showDownloads() {
+                runOnUiThread(() -> {
+                    if (closing || !trustedPage) return;
+                    try { startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); }
+                    catch (android.content.ActivityNotFoundException ignored) {
+                        android.widget.Toast.makeText(MainActivity.this,"安装包已就绪，请在系统「下载」中打开。", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+            public void openDownloadInBrowser(Uri url) {
+                runOnUiThread(() -> { if (!closing && trustedPage) openExternal(url); });
+            }
+        });
         root = new FrameLayout(this);
         root.setBackgroundColor(CHROME_COLOR);
         setContentView(root);
         fitSystemBars(root);
         IntentFilter clockFilter = new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);
         clockFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        clockFilter.addAction(Intent.ACTION_DATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(clockChanges, clockFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(clockChanges, clockFilter);
+        IntentFilter estimateFilter = new IntentFilter(EstimateSessions.ACTION_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(estimateChanges, estimateFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(estimateChanges, estimateFilter);
         openJournal();
     }
 
     @Override protected void onResume() {
         super.onResume();
         notifyClockChange();
+        notifyEstimateChange();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("openEstimate",false)) {
+            openEstimateOnPageReady = true;
+            showEstimateFromNotification();
+        }
+    }
+
+    private void notifyEstimateChange() {
+        if (!closing && trustedPage && web != null)
+            web.evaluateJavascript("window.ShijiAI && window.ShijiAI.sessionChanged()", null);
+    }
+
+    private void showEstimateFromNotification() {
+        if (!openEstimateOnPageReady || closing || !trustedPage || web == null) return;
+        web.evaluateJavascript("(function(){if(!window.ShijiAI||typeof App==='undefined'||!App.state)return false;"
+                + "ShijiAI.open();return true;})()", result -> {
+            if ("true".equals(result)) openEstimateOnPageReady = false;
+        });
+    }
+
+    private void requestEstimateNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || closing ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("estimate-notification", MODE_PRIVATE);
+        if (prefs.getBoolean("asked",false)) return;
+        prefs.edit().putBoolean("asked",true).apply();
+        // Starting a foreground service does not require this permission. It is
+        // requested solely so the user can receive the ongoing/result notices.
+        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7312);
     }
 
     private void notifyClockChange() {
@@ -185,6 +250,12 @@ public final class MainActivity extends Activity {
             if (!trustedPage) view.stopLoading();
         }
 
+        @Override public void onPageFinished(WebView view, String url) {
+            if (view != web || closing || !trustedPage) return;
+            notifyEstimateChange();
+            showEstimateFromNotification();
+        }
+
         @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (view != web || closing) return true;
             trustedPage = false;
@@ -194,7 +265,7 @@ public final class MainActivity extends Activity {
             files.releaseRenderer();
             root.removeView(view);
             view.destroy();
-            // Return to the same local journal without replaying an interrupted estimate.
+            // The Android service and committed AI session survive this renderer.
             if (!retriedRenderer) {
                 retriedRenderer = true;
                 root.post(MainActivity.this::openJournal);
@@ -225,22 +296,54 @@ public final class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface public boolean isConnected() { return trustedPage && !closing && auth.connected(); }
         @JavascriptInterface public String deviceTimeZone() { return TimeZone.getDefault().getID(); }
+        @JavascriptInterface public void journalReady() {
+            runOnUiThread(() -> { if (trustedPage && !closing) {
+                notifyEstimateChange();
+                showEstimateFromNotification();
+            } });
+        }
         @JavascriptInterface public void login(String id) { submit(id, "login", null); }
         @JavascriptInterface public void logout(String id) { submit(id, "logout", null); }
-        @JavascriptInterface public void estimate(String id, String request) { submit(id, "estimate", request); }
+        @JavascriptInterface public String estimateState() {
+            return estimateCall(() -> estimates.snapshot());
+        }
+        @JavascriptInterface public String estimateDraft(String id, String request) {
+            return estimateCall(() -> jsonSession(estimates.draft(id,request)));
+        }
+        @JavascriptInterface public String estimate(String id, String request) {
+            return startEstimate(id,request,false);
+        }
+        @JavascriptInterface public String estimateRetry(String id, String request) {
+            return startEstimate(id,request,true);
+        }
+        @JavascriptInterface public String estimateCancel(String id) {
+            return estimateCall(() -> jsonSession(estimates.cancel(id)));
+        }
+        @JavascriptInterface public String estimateAck(String id) {
+            return estimateCall(() -> jsonSession(estimates.acknowledge(id)));
+        }
+        @JavascriptInterface public String estimateClear(String id,String request) {
+            return estimateCall(() -> jsonSession(estimates.clear(id,request)));
+        }
+        @JavascriptInterface public String estimateRestore(String id,String token) {
+            return estimateCall(() -> jsonSession(estimates.restoreClear(id,token)));
+        }
+        @JavascriptInterface public String estimateFinalizeClear(String id,String token) {
+            return estimateCall(() -> jsonSession(estimates.finalizeClear(id,token)));
+        }
         @JavascriptInterface public void models(String id) { loadModels(id); }
-        @JavascriptInterface public void pickPhotos(String id, boolean camera) {
+        @JavascriptInterface public void pickPhotos(String id, boolean camera, String sessionId) {
             if (!validRequest(id)) return;
             runOnUiThread(() -> {
                 if (!trustedPage || closing) return;
-                files.pickPhotos(camera, result -> {
+                files.pickPhotos(camera, sessionId, result -> {
                     if (result.has("error")) deliver(id, false, result.optString("error"));
                     else deliver(id, true, result);
                 });
             });
         }
         @JavascriptInterface public void releasePhotos(String ids) {
-            if (trustedPage && !closing && ids != null) photos.release(ids);
+            if (trustedPage && !closing && ids != null) estimates.releasePhotos(ids);
         }
         @JavascriptInterface public void viewPhotos(String ids, String selectedId) {
             if (!trustedPage || closing || ids == null || selectedId == null) return;
@@ -252,11 +355,40 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void saveFile(String name, String mime, String base64) {
             if (trustedPage && !closing) files.save(name, mime, base64);
         }
+        @JavascriptInterface public String updateStatus() { return trustedPage && !closing ? updates.summary() : ""; }
+        @JavascriptInterface public void checkForUpdates(boolean manual) { if (trustedPage && !closing) updates.check(manual); }
+        @JavascriptInterface public void downloadUpdate(String tag) { if (trustedPage && !closing) updates.download(tag); }
         @JavascriptInterface public void manageUsage() {
             runOnUiThread(() -> {
                 if (trustedPage && !closing) openExternal(Uri.parse("https://chatgpt.com/settings/usage"));
             });
         }
+    }
+
+    private interface EstimateCall { String run() throws Exception; }
+    private static String jsonSession(JSONObject session) { return session == null ? "null" : session.toString(); }
+    private String estimateCall(EstimateCall call) {
+        if (!trustedPage || closing) return "{\"error\":\"估算页面不可用，请重新打开食记。\"}";
+        try { return call.run(); }
+        catch (Exception failure) {
+            String message = failure.getMessage();
+            if (message == null || message.trim().isEmpty()) message = "无法处理本次估算，请重试。";
+            if (message.length() > 600) message = message.substring(0,600);
+            return "{\"error\":" + JSONObject.quote(message) + "}";
+        }
+    }
+
+    private String startEstimate(String id,String request,boolean retry) {
+        return estimateCall(() -> {
+            JSONObject result;
+            synchronized (operationLock) {
+                if (active != null && !active.cancelled) throw new IOException("请等待 ChatGPT 连接操作完成。");
+                result = estimates.start(id,request,retry);
+            }
+            if (result != null && "running".equals(result.optString("state")))
+                runOnUiThread(this::requestEstimateNotifications);
+            return jsonSession(result);
+        });
     }
 
     private boolean validRequest(String id) {
@@ -294,13 +426,13 @@ public final class MainActivity extends Activity {
 
     private void submit(String id, String type, String request) {
         if (!validRequest(id)) return;
-        if ("estimate".equals(type) && (request == null || request.length() > MAX_ESTIMATE_CHARS)) {
-            deliver(id, false, "本次文字或照片条目过多，请分次提交。");
-            return;
-        }
         Operation job = new Operation(id, type);
         synchronized (operationLock) {
             if (closing) return;
+            if (estimates.running()) {
+                deliver(id,false,"估算正在后台进行，请先等待完成或取消再操作连接。");
+                return;
+            }
             if (active != null && !active.cancelled) {
                 deliver(id, false, "上一个请求正在处理，请稍等。");
                 return;
@@ -324,9 +456,7 @@ public final class MainActivity extends Activity {
             } else if ("logout".equals(job.type)) {
                 auth.logout();
                 result = new JSONObject().put("connected", false);
-            } else {
-                result = new JSONObject(estimator.estimate(request));
-            }
+            } else throw new IOException("未知连接操作。");
             ok = true;
         } catch (Exception failure) {
             String message = failure.getMessage();
@@ -388,7 +518,6 @@ public final class MainActivity extends Activity {
             active.cancelled = true;
             if (active.future != null) active.future.cancel(true);
             if ("login".equals(active.type)) auth.cancelLogin();
-            if ("estimate".equals(active.type)) estimator.cancel();
         }
     }
 
@@ -412,6 +541,11 @@ public final class MainActivity extends Activity {
         if (files != null) files.onActivityResult(request, result, data);
     }
 
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (files != null) files.saveState(out);
+    }
+
     @Override public void onBackPressed() {
         if (photoViewer != null && photoViewer.isShowing()) { photoViewer.dismiss(); return; }
         if (!trustedPage || web == null) { super.onBackPressed(); return; }
@@ -427,11 +561,13 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         closing = true;
         unregisterReceiver(clockChanges);
+        unregisterReceiver(estimateChanges);
+        if (updates != null) updates.close();
         if (photoViewer != null) photoViewer.close();
         cancelActive(null);
         worker.shutdownNow();
         catalogWorker.shutdownNow();
-        if (files != null) files.dispose();
+        if (files != null) files.dispose(isFinishing());
         if (web != null) {
             web.removeJavascriptInterface("ShijiNative");
             web.stopLoading();

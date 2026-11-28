@@ -1,0 +1,26 @@
+name: Publish signed Android releases
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dist/Shiji-*.apk'
+      - 'scripts/release-assets.sh'
+      - 'scripts/verify-apk.py'
+      - '.github/workflows/releases.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-official-releases
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Verify signed packages and publish their releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-assets.sh

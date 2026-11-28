@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.util.AtomicFile;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebResourceResponse;
 import org.json.JSONArray;
@@ -30,40 +31,73 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
-/** Exact bytes from the granted provider, kept only in this process's private cache.
- *  Opaque handles are the only media references passed to the trusted document. */
+/** Exact provider bytes in the active estimate's private, non-backup storage.
+ *  Media handles survive Activity/WebView and application-process recreation. */
 public final class OriginalPhotos {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
-    private static final String SESSION_ROOT = "journal-originals";
+    private static final String SESSION_ROOT = "estimate-originals-v1";
     private static final Semaphore PREVIEW_SLOTS = new Semaphore(1);
     private final Context context;
-    private final File dir;
+    private final File root;
+    private File dir;
+    private String session;
     private final Map<String, Entry> photos = new HashMap<>();
-    private boolean closed;
-    private int generation;
 
     private static class Entry {
         final File file;
         final String name, mime, id;
-        final long size;
-        Entry(File file, String name, String mime, String id) {
-            this.file = file; this.name = name; this.mime = mime; this.id = id; this.size = file.length();
+        final long size, epoch;
+        boolean pending;
+        Entry(File file, String name, String mime, String id, long epoch, boolean pending) {
+            this.file = file; this.name = name; this.mime = mime; this.id = id;
+            this.size = file.length(); this.epoch = epoch; this.pending = pending;
         }
     }
 
     public OriginalPhotos(Context context) {
         this.context = context.getApplicationContext();
-        File root = new File(this.context.getCacheDir(), SESSION_ROOT);
-        // A killed process cannot have live consumers; avoid retaining abandoned media indefinitely.
-        File[] abandoned = root.listFiles();
-        if (abandoned != null) for (File f : abandoned) {
-            if (System.currentTimeMillis() - f.lastModified() > 24L * 60 * 60 * 1000)
-                removeTree(f);
+        root = new File(this.context.getNoBackupFilesDir(), SESSION_ROOT);
+    }
+
+    static boolean safeId(String id) {
+        return id != null && id.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");
+    }
+
+    /** Only EstimateSessions changes the active directory. No Activity owns these files. */
+    synchronized void activate(String sessionId) {
+        session = sessionId;
+        dir = safeId(sessionId) ? new File(root, sessionId) : null;
+        photos.clear();
+        if (dir == null) return;
+        File[] contents = dir.listFiles();
+        if (contents == null) return;
+        Set<String> descriptors = new HashSet<>();
+        for (File candidate : contents) {
+            String basename = candidate.getName();
+            int marker = basename.indexOf(".json");
+            if (marker < 0) continue;
+            String id = basename.substring(0,marker);
+            if (safeId(id)) descriptors.add(id);
         }
-        dir = new File(root, UUID.randomUUID().toString());
+        for (String id : descriptors) {
+            try {
+                File sidecar = new File(dir,id + ".json");
+                JSONObject data = new JSONObject(new String(new AtomicFile(sidecar).readFully(),
+                    java.nio.charset.StandardCharsets.UTF_8));
+                File bytes = new File(dir, id + ".original");
+                if (!id.equals(data.getString("id")) || !bytes.isFile() || bytes.length() <= 0
+                    || bytes.length() != data.getLong("size")) continue;
+                photos.put(id, new Entry(bytes, data.getString("name"), data.getString("mime"), id,
+                    data.optLong("epoch"), data.optBoolean("pending")));
+            } catch (Exception ignored) { /* Preserve requested descriptors; missing originals are reported. */ }
+        }
     }
 
     private static void removeTree(File f) {
@@ -72,14 +106,33 @@ public final class OriginalPhotos {
         f.delete();
     }
 
-    /** Provider grants may be short-lived, so copy immediately on a worker.
-     * No pixel transformation, metadata stripping, byte limit, or re-encoding occurs here. */
-    JSONObject add(Uri source) throws Exception {
-        final int epoch;
+    private static File metaFile(Entry e) { return new File(e.file.getParentFile(), e.id + ".json"); }
+
+    private static void persistEntry(Entry e) throws Exception {
+        AtomicFile file = new AtomicFile(metaFile(e));
+        byte[] data = new JSONObject().put("id",e.id).put("name",e.name).put("mime",e.mime)
+            .put("size",e.size).put("epoch",e.epoch).put("pending",e.pending).toString()
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        FileOutputStream out = null;
+        try {
+            out = file.startWrite();
+            out.write(data);
+            out.getFD().sync();
+            file.finishWrite(out);
+        } catch (Exception failure) {
+            if (out != null) file.failWrite(out);
+            throw failure;
+        }
+    }
+
+    /** Provider grants may be short-lived: copy unchanged bytes immediately, sync, and
+     * publish the handle only after the complete file and its sidecar are durable. */
+    JSONObject add(Uri source, String sessionId, long epoch) throws Exception {
+        final File target;
         synchronized (this) {
-            if (closed) throw new IOException("照片会话已关闭");
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("无法创建照片缓存");
-            epoch = generation;
+            if (dir == null || !sessionId.equals(session)) throw new IOException("照片会话已结束");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("无法创建原图存储");
+            target = dir;
         }
         ContentResolver resolver = context.getContentResolver();
         String name = null;
@@ -100,33 +153,99 @@ public final class OriginalPhotos {
             String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
             name = "photo-" + id + (ext == null ? "" : "." + ext);
         }
-        File output = new File(dir, id);
+        if (name.length() > 512) name = name.substring(0, 512);
+        File partial = new File(target, id + ".part");
+        File output = new File(target, id + ".original");
+        Entry entry = null;
         boolean retained = false;
         try {
             try (InputStream in = originalStream(resolver, source);
-                 FileOutputStream out = new FileOutputStream(output)) {
+                 FileOutputStream out = new FileOutputStream(partial)) {
                 byte[] buffer = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buffer)) != -1) {
                     synchronized (this) {
-                        if (closed || epoch != generation) throw new IOException("照片会话已关闭");
+                        if (!sessionId.equals(session)) throw new IOException("照片会话已结束");
                     }
                     if (Thread.currentThread().isInterrupted()) throw new IOException("读取照片已取消");
                     out.write(buffer, 0, n);
                 }
+                out.getFD().sync();
             }
-            if (output.length() == 0) throw new IOException("照片为空");
-            Entry entry = new Entry(output, name, identifyImage(output, mime), id);
+            if (partial.length() == 0) throw new IOException("照片为空");
+            if (!partial.renameTo(output)) throw new IOException("无法保存照片原始文件");
+            entry = new Entry(output, name, identifyImage(output, mime), id, epoch, true);
             synchronized (this) {
-                if (closed || epoch != generation) throw new IOException("照片会话已关闭");
+                if (!sessionId.equals(session)) throw new IOException("照片会话已结束");
+                persistEntry(entry);
                 photos.put(id, entry);
                 retained = true;
-                return describe(id);
+                return descriptor(entry);
             }
         } finally {
-            if (!retained) output.delete();
-            synchronized (this) { if (closed) dir.delete(); }
+            partial.delete();
+            if (!retained) {
+                output.delete();
+                if (entry != null) new AtomicFile(metaFile(entry)).delete();
+            }
         }
+    }
+
+    /** A complete staged copy can be recovered if the process stops between import
+     * and the session transaction. Only the current session/content epoch qualifies. */
+    synchronized List<JSONObject> pending(long epoch) {
+        List<JSONObject> result = new ArrayList<>();
+        for (Entry e : photos.values()) if (e.pending && e.epoch == epoch) result.add(descriptor(e));
+        return result;
+    }
+
+    synchronized void markAttached(String id) {
+        Entry e = photos.get(id);
+        if (e != null && e.pending) {
+            e.pending = false;
+            try { persistEntry(e); }
+            catch (Exception ignored) { e.pending = true; }
+        }
+    }
+
+    private void deleteEntry(Entry e) {
+        // Delete the recovery sidecar first, so a partially cleaned copy cannot reappear.
+        new AtomicFile(metaFile(e)).delete();
+        e.file.delete();
+        photos.remove(e.id);
+    }
+
+    synchronized void release(String id) {
+        Entry e = photos.get(id);
+        if (e != null) deleteEntry(e);
+    }
+
+    synchronized void prune(Set<String> retain) {
+        for (Entry e : new ArrayList<>(photos.values()))
+            if (!retain.contains(e.id)) deleteEntry(e);
+    }
+
+    /** Only on cold load: there are no live importers or undo callbacks. Reap orphan
+     * partial files/directories created by this feature, never unrelated app data. */
+    synchronized void startupCleanup(Set<String> retain) {
+        prune(retain);
+        File[] folders = root.listFiles();
+        if (folders != null) for (File folder : folders)
+            if (safeId(folder.getName()) && !folder.getName().equals(session)) removeTree(folder);
+        File[] contents = dir == null ? null : dir.listFiles();
+        if (contents != null) for (File file : contents) {
+            String n = file.getName();
+            if (n.endsWith(".part")) file.delete();
+            else if (n.endsWith(".original")) {
+                String id = n.substring(0, n.length() - ".original".length());
+                if (!retain.contains(id) && !photos.containsKey(id)) file.delete();
+            }
+        }
+    }
+
+    synchronized void discardSession(String sessionId) {
+        if (sessionId.equals(session)) activate(null);
+        if (safeId(sessionId)) removeTree(new File(root, sessionId));
     }
 
     // Some galleries report a generic MIME type; a camera may supply HEIC bytes
@@ -171,49 +290,24 @@ public final class OriginalPhotos {
         return in;
     }
 
-    public synchronized JSONObject describe(String id) {
-        Entry e = photos.get(id);
-        if (e == null || closed) return null;
+    private static JSONObject descriptor(Entry e) {
         JSONObject json = new JSONObject();
         try {
-            json.put("id", id).put("name", e.name).put("mime", e.mime).put("size", e.size)
-                    .put("url", ORIGIN + "/photos/" + id).put("previewUrl", ORIGIN + "/thumbs/" + id);
+            json.put("id", e.id).put("name", e.name).put("mime", e.mime).put("size", e.size)
+                .put("url", ORIGIN + "/photos/" + e.id).put("previewUrl", ORIGIN + "/thumbs/" + e.id);
         } catch (Exception impossible) { throw new IllegalStateException(impossible); }
         return json;
     }
 
-    /** A private file descriptor remains readable on Linux after release unlinks its name. */
+    public synchronized JSONObject describe(String id) {
+        Entry e = photos.get(id);
+        return e == null ? null : descriptor(e);
+    }
+
     public synchronized InputStream open(String id) throws IOException {
         Entry e = photos.get(id);
-        if (e == null || closed) throw new IOException("照片已移除，请重新选择");
+        if (e == null) throw new IOException("照片已移除，请重新选择");
         return new FileInputStream(e.file);
-    }
-
-    public synchronized void release(String jsonArray) {
-        if (jsonArray == null) return;
-        try {
-            JSONArray ids = new JSONArray(jsonArray);
-            for (int i=0; i<ids.length(); i++) {
-                Object id = ids.opt(i);
-                if (id instanceof String) {
-                    Entry e = photos.remove(id);
-                    if (e != null) e.file.delete();
-                }
-            }
-        } catch (Exception ignored) { }
-    }
-
-    /** Clear media references on renderer loss while allowing a new journal page to load. */
-    public synchronized void clear() {
-        generation++;
-        for (Entry e : photos.values()) e.file.delete();
-        photos.clear();
-    }
-
-    public synchronized void close() {
-        closed = true;
-        clear();
-        removeTree(dir);
     }
 
     /** Recognized local URLs never fall through to network or external files. */
@@ -266,7 +360,7 @@ public final class OriginalPhotos {
     /** A bounded, EXIF-correct native display bitmap (never replaces the upload file). */
     Bitmap viewerBitmap(String id) throws Exception {
         Entry entry;
-        synchronized (this) { entry = closed ? null : photos.get(id); }
+        synchronized (this) { entry = photos.get(id); }
         if (entry == null) throw new IOException("照片已移除，请重新选择");
         PREVIEW_SLOTS.acquire();
         try {

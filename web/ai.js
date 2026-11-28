@@ -22,7 +22,68 @@ const ShijiAI = (() => {
   function rememberModel(slug) {try{localStorage.setItem(MODEL_KEY,slug);}catch(_){} }
   function release(photos) {const ids=[...new Set(photos.map(p=>p?.id).filter(id=>typeof id==="string"&&!draft?.images.some(p=>p.id===id)))];if(ids.length)try{native()?.releasePhotos(JSON.stringify(ids));}catch(_){} }
   function requestId(type) {return "shiji-ai-"+type+"-"+Date.now()+"-"+(++serial);}
-  let draft = null, current = null, serial = 0;
+  let draft = null, current = null, serial = 0, session=null, reviewId=null, savingId=null;
+  const durable=()=>typeof native()?.estimateState==='function';
+  function sessionCall(method,...args){
+    const raw=native()[method](...args);const value=raw?JSON.parse(raw):null;
+    if(value?.error)throw Error(value.error);return value;
+  }
+  function readSession(){return durable()?sessionCall('estimateState'):null;}
+  function hasReceipt(id,state=App.state){return id&&Array.isArray(state?.shijiAIReceipts)&&state.shijiAIReceipts.includes(id);}
+  function cleanSaved(s){
+    if(s&&hasReceipt(s.id)){sessionCall('estimateAck',s.id);return null;}return s;
+  }
+  function sessionDraft(s){
+    const r=s.request||{},res=s.result||{};
+    return {...r,day:r.day,time:r.time,model:r.model||AUTO,images:r.images||[],description:r.description||'',history:r.history||[],
+      question:s.state==='clarify'?(res.question||r.question||''):(['failed','interrupted','cancelled','running','completed'].includes(s.state)?'':r.question||''),answer:r.answer||'',metadata:res.metadata||r.metadata||null};
+  }
+  function persist(c,extra={}){
+    if(!durable())return true;
+    try{
+      const request={...c.d,...extra};
+      session=sessionCall('estimateDraft',session?.id||'',JSON.stringify(request));
+      if(session?.id)delete c.d.resetResult;
+      if(!session?.id)throw Error('未能在本机保存本次内容。');
+      return true;
+    }catch(e){c.status?.(e.message||'未能保存本次内容，请重试。',true);return false;}
+  }
+  function sessionChanged(){
+    if(!App.state||!durable())return;
+    let s;try{s=cleanSaved(readSession());}catch(e){current?.status?.(e.message||'无法读取本次估算状态。',true);return;}
+    if(!s)return;
+    const previous=session;
+    if(previous?.id===s.id&&previous.revision===s.revision&&!!previous.importing===!!s.importing)return;
+    session=s;
+    const c=current;
+    if(!mounted(c))return;
+    if(previous?.importing||s.importing){
+      if(s.importing){
+        Object.assign(c.d,sessionDraft(s));
+        c.loading=true;c.status('正在添加原始照片…');c.render();return;
+      }
+      // Authoritative native request contains every committed original and
+      // reflects any result/clarification invalidation even if callback was lost.
+      c.loading=false;for(const [id,owner] of photoRequests)if(owner.sessionId===s.id)photoRequests.delete(id);open();return;
+    }
+    if(s.state==='running'){
+      c.pending={id:s.id,type:'estimate'};c.status('正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。');c.render();return;
+    }
+    if(previous?.state==='running'||c.pending?.type==='estimate'||s.state==='completed'||s.state==='clarify'){
+      c.pending=null;open();return;
+    }
+  }
+  function openReview(s){
+    if(reviewId===s.id&&document.querySelector('#sheet').open)return;
+    const d=sessionDraft(s),payload=JSON.parse(JSON.stringify(s.result.payload));
+    EstimateText.parseBatch(JSON.stringify(payload));
+    if(payload.meals?.length===1&&!payload.meals[0].time&&d.time&&(!payload.meals[0].diet_date||payload.meals[0].diet_date===d.day))payload.meals[0].time=d.time;
+    reviewId=s.id;
+    EstimateInput.open({payload,day:d.day,time:d.time,modelSummary:responseLabel(d.metadata),
+      sessionId:s.id,review:s.request?.review,
+      onReviewChanged:review=>{const live=readSession();if(live?.id===s.id&&live.state==='completed')session=sessionCall('estimateDraft',s.id,JSON.stringify({...live.request,review}));},
+      onBack:()=>{reviewId=null;open(true);},onSaved:()=>{try{const live=readSession();if(live?.id===s.id)sessionCall('estimateAck',s.id);if(session?.id===s.id){session=null;draft=null;}if(reviewId===s.id)reviewId=null;}catch(e){App.toast('已保存；本次估算将在下次打开时清理。');}}});
+  }
   const native = () => window.ShijiNative;
   const connected = () => { try { return !!native()?.isConnected(); } catch(_) { return false; } };
   const ready = () => !!native() && typeof native().estimate === 'function';
@@ -46,9 +107,9 @@ const ShijiAI = (() => {
   function mounted(c) { return !!c && current===c && c.host.isConnected && document.querySelector('#sheet').open; }
   function stop(c) {
     if (!c?.pending) return;
-    const id=c.pending.id;
+    const {id,type}=c.pending;
     c.pending=null;
-    try { native()?.cancel(id); } catch (_) {}
+    try { if(type==='estimate'&&durable())sessionCall('estimateCancel',id);else native()?.cancel(id); } catch (_) {}
   }
   function closeViewer() {
     if (!viewer) return false;
@@ -61,12 +122,17 @@ const ShijiAI = (() => {
   }
   function back() { return closeViewer(); }
   function deactivate() {
-    closeViewer();stop(current);
+    closeViewer();if(current?.pending?.type!=='estimate')stop(current);
+    reviewId=null;
     if(current?.modelRequest){try{native()?.cancel(current.modelRequest);}catch(_){}current.modelRequest=null;}
-    for(const [id,owner] of photoRequests)if(owner===current)photoRequests.delete(id);
+    if(!durable())for(const [id,owner] of photoRequests)if(owner===current)photoRequests.delete(id);
     current=null;
   }
-  function discard() {deactivate();const photos=draft?.images.slice()||[];draft=null;release(photos);}
+  function discard() {
+    deactivate();const photos=draft?.images.slice()||[];
+    if(durable()&&session?.id){sessionCall('estimateAck',session.id);session=null;}
+    draft=null;release(photos);
+  }
   function showPhoto(d, index, origin) {
     closeViewer();
     if(!d.images[index])return;
@@ -105,18 +171,27 @@ const ShijiAI = (() => {
     dialog.addEventListener('close',()=>{window.removeEventListener('resize',resize);if(viewer?.dialog===dialog)closeViewer();});
     viewer={dialog,origin,resize};dialog.showModal();draw();close.focus();
   }
-  function open() {
+  function open(editCompleted=false) {
     if (!App.state) return;
+    if(savingId){App.toast('正在保存本次估算，请稍候。');return;}
     deactivate();
-    if (!draft || (!draft.description.trim()&&!draft.images.length&&!draft.question&&!draft.history.length)) draft=newDraft();
+    let stateError='';
+    if(durable()){
+      try{session=cleanSaved(readSession());draft=session?sessionDraft(session):null;}
+      catch(e){stateError=e.message||'无法读取本次估算状态。';}
+      if(session?.state==='completed'&&!session.importing&&!editCompleted){
+        try{openReview(session);return;}catch(e){stateError=e.message||'无法恢复核对内容。';}
+      }
+    }
+    if (!draft || (!session && !draft.description.trim()&&!draft.images.length&&!draft.question&&!draft.history.length)) draft=newDraft();
     const d=draft;
-    if(d.day!==App.day){
+    if(!session&&d.day!==App.day){
       d.day=App.day;d.time=DietClock.defaultMealTime(App.state,App.day);
       d.history=[];d.question='';d.answer='';d.metadata=null;
     }
     const body=App.modal('AI 营养估算','描述吃过的食物，或拍下餐食和营养标签。');
     const host=element('div','ai-panel');
-    const c={host,pending:null,loading:false,d,modelRequest:null,models:[],catalogState:"idle"};current=c;
+    const c={host,pending:session?.state==='running'?{id:session.id,type:'estimate'}:null,loading:durable()&&(!!session?.importing||[...photoRequests.values()].some(owner=>owner.sessionId===session?.id)),d,sessionId:session?.id,modelRequest:null,models:[],catalogState:"idle",editCompleted};current=c;
     const auth=element('section','ai-auth'), authInfo=element('div','ai-auth-info');
     const state=element('strong'), authHint=element('small'), account=button('使用 ChatGPT 登录');
     authInfo.append(state,authHint);auth.append(authInfo,account);
@@ -129,7 +204,7 @@ const ShijiAI = (() => {
     resolved.setAttribute('role','status');lastUsed.setAttribute('role','status');
     modelHint.setAttribute('role','status');modelBox.append(modelRow,modelHint,field('推理强度',effort),effortHint,resolved,lastUsed);
     const day=element('time','ai-diary-day',d.day);day.dateTime=d.day;
-    const dayField=element('div','ai-field');dayField.append(element('span','','饮食日（随日记）'),day);
+    const dayField=element('div','ai-field');dayField.append(element('span','','本次饮食日'),day);
     const time=element('input');time.type='time';time.required=true;time.value=d.time;
     const meta=element('div','ai-meta');meta.append(dayField,field('用餐时间',time));const dateHint=element('p','ai-small');
     const desc=element('textarea');desc.rows=4;desc.maxLength=5000;desc.value=d.description;
@@ -144,9 +219,9 @@ const ShijiAI = (() => {
     const past=element('details','ai-history'), history=element('div');past.append(element('summary','','查看已补充信息'),history);
     const notice=element('p','ai-status');notice.setAttribute('aria-live','polite');notice.hidden=true;
     const send=button('开始估算','btn primary'), cancel=button('取消请求','btn secondary');
-    const clearDraft=button('清空本次内容','btn ghost');
+    const clearDraft=button('清空本次内容','btn ghost'), reviewAgain=button('继续核对已完成结果','btn secondary');
     const ops=element('div','ai-operations');ops.append(send,cancel);
-    const footer=element('div','ai-footer');footer.append(ops,clearDraft);
+    const footer=element('div','ai-footer');footer.append(ops,reviewAgain,clearDraft);
     const privacy=element('p','ai-privacy','开始估算后，本次文字和所选照片的原始文件将发送到 OpenAI。结果只在核对并确认保存后记入本机。');
     host.append(auth,usage,modelBox,meta,dateHint,field('食物描述（选填，可只拍照）',desc),element('h3','ai-title','照片'),photoTools,photos,photoHint,past,follow,notice,privacy,footer);
     body.append(host);
@@ -154,9 +229,10 @@ const ShijiAI = (() => {
       notice.textContent=message;notice.hidden=!message;notice.classList.toggle('is-error',error);notice.setAttribute('role',error?'alert':'status');
     }
     function syncDraft() {
-      d.day=App.day;d.time=time.value;d.description=desc.value;d.answer=answer.value;
+      d.time=time.value;d.description=desc.value;d.answer=answer.value;
     }
     function forgetFollowup() {
+      if(session?.state==='completed'||session?.state==='clarify'){d.review=null;d.resetResult=true;}
       if (d.question || d.history.length) {
         d.history=[];d.question='';d.answer='';answer.value='';
         status('已修改原始内容，将重新估算。');
@@ -173,15 +249,73 @@ const ShijiAI = (() => {
         const view=button('','ai-thumb-view');view.setAttribute('aria-label','查看'+image.alt);view.append(image);view.onclick=()=>showPhoto(d,index,view);
         image.onerror=()=>{image.onerror=null;image.src=photo.url;};
         const remove=button('×','ai-remove');remove.setAttribute('aria-label','移除照片 '+(index+1));
-        remove.onclick=()=>{if(c.pending||c.loading)return;forgetFollowup();const removed=d.images.splice(index,1);release(removed);photoRender();render();};
-        remove.disabled=!!c.pending||c.loading;
+        remove.onclick=()=>{if(c.pending||c.loading||stateError)return;removePhotos([photo.id]);};
+        remove.disabled=!!c.pending||c.loading||!!stateError;
         tile.append(view,remove);photos.append(tile);
       });
       photoHint.textContent=c.loading?'正在添加原始照片…':d.images.length+' 张 · 点击照片查看原图，可继续添加。';
     }
+    function removePhotos(ids) {
+      const before=JSON.parse(JSON.stringify(d));
+      const removed=d.images.filter(p=>ids.includes(p.id));
+      if(!removed.length)return;
+      d.images=d.images.filter(p=>!ids.includes(p.id));forgetFollowup();
+      // A completed result or a clarification carries additional server state.
+      // Snapshot it before editing so an immediate undo also restores the
+      // review/questions, not just the original photographs.
+      let token=null;
+      if(durable()&&session?.id&&['completed','clarify'].includes(session.state)){
+        try{
+          session=sessionCall('estimateClear',session.id,JSON.stringify(d));
+          token=session?.undoToken;
+          if(!token)throw Error('无法保留撤销信息。');
+          delete d.resetResult;
+        }catch(e){Object.assign(d,before);status(e.message,true);render();return;}
+      }else if(!persist(c)){Object.assign(d,before);render();return;}
+      const owner=session?.id, rev=session?.revision;
+      const finalize=()=>{
+        if(durable()){
+          if(token)try{sessionCall('estimateFinalizeClear',owner,token);}catch(_){}
+          try{native().releasePhotos(JSON.stringify(removed.map(p=>p.id)));}catch(_){}
+        }else release(removed);
+      };
+      const restore=()=>{
+        if(durable()){
+          const live=readSession();
+          if(savingId||!live||live.id!==owner||['running','completed'].includes(live.state))return false;
+          if(token&&live.revision===rev){
+            session=sessionCall('estimateRestore',owner,token);
+            if(!session?.id)return false;
+            draft=sessionDraft(session);
+            if(mounted(current))open();
+            return true;
+          }
+          const request={...live.request,images:[...(live.request.images||[])]};
+          // Preserve newer additions; return removed originals at original positions.
+          for(const p of removed){if(!request.images.some(x=>x.id===p.id))request.images.splice(Math.min(before.images.findIndex(x=>x.id===p.id),request.images.length),0,p);}
+          if(live.revision===rev){
+            request.history=before.history;request.question=before.question;request.answer=before.answer;
+          }else{
+            request.history=[];request.question='';request.answer='';
+          }
+          session=sessionCall('estimateDraft',owner,JSON.stringify(request));
+          if(!session?.id)return false;
+          if(token)try{sessionCall('estimateFinalizeClear',owner,token);}catch(_){}
+          draft=sessionDraft(session);
+        }else {
+          if(!draft||draft!==d)return false;
+          removed.forEach(p=>{if(!d.images.some(x=>x.id===p.id))d.images.splice(Math.min(before.images.findIndex(x=>x.id===p.id),d.images.length),0,p);});
+        }
+        if(mounted(current))open();
+        return true;
+      };
+      if(window.ShijiUndo?.offer)window.ShijiUndo.offer({label:'已移除 '+removed.length+' 张照片',restore,finalize});
+      else finalize();
+      photoRender();render();
+    }
     function render() {
       if (!mounted(c)) return;
-      const busy=!!c.pending||c.loading;
+      const busy=!!c.pending||c.loading||!!stateError;
       const logged=connected(), available=ready();
       state.textContent=available?(logged?'已连接 ChatGPT':'尚未连接 ChatGPT'):'ChatGPT 连接不可用';
       authHint.textContent=logged?'使用套餐额度进行营养估算':'将在 OpenAI 官方页面登录并授权连接；估算使用套餐额度。';
@@ -192,25 +326,30 @@ const ShijiAI = (() => {
       for (const pair of d.history) { history.append(element('p','','问题：'+pair.question),element('p','','回答：'+pair.answer)); }
       time.disabled=desc.disabled=answer.disabled=busy;
       try{const wall=DietClock.fromDietSelection(App.state,d.day,d.time).wall;
-        dateHint.textContent=wall?'实际日期 '+wall.day+' · 饮食日分界 '+DietClock.cutoff(App.state):'饮食日分界 '+DietClock.cutoff(App.state);}
+        dateHint.textContent=wall?'实际日期 '+wall.day+' · 饮食日分界 '+DietClock.cutoff(App.state)+(d.day!==App.day?' · 保留此估算原饮食日':''):'饮食日分界 '+DietClock.cutoff(App.state);}
       catch(_){dateHint.textContent='饮食日分界 '+DietClock.cutoff(App.state);}
       take.disabled=pick.disabled=busy||typeof native()?.pickPhotos!=='function';
       model.disabled=busy;refresh.disabled=busy||!logged||typeof native()?.models!=='function'||!!c.modelRequest;
       modelRender();
       clear.disabled=busy||!d.images.length;
-      clearDraft.disabled=busy;
-      send.textContent=c.pending?.type==='estimate'?'估算中…':d.question?'提交补充信息':'开始估算';
-      send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&!d.answer.trim());
+      clearDraft.disabled=busy;reviewAgain.hidden=session?.state!=='completed';
+      send.textContent=c.pending?.type==='estimate'?'估算中…':d.question?'提交补充信息':['failed','interrupted','cancelled'].includes(session?.state)?'重新估算':'开始估算';
+      send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&(!d.answer.trim()||d.history.length>=MAX_TURNS));
       cancel.hidden=!c.pending || c.pending.type==='logout';
       photoRender();
     }
     c.render=render;c.status=status;
     function begin(type, request, pendingHistory) {
       if (!mounted(c)||c.pending||c.loading) return;
-      const id=requestId(type);
-      c.pending={id,type,pendingHistory};status(type==='estimate'?'正在估算，请稍候…':'正在处理连接…');render();
+      const id=type==='estimate'&&durable()?session?.id:requestId(type);
+      c.pending={id,type,pendingHistory};status(type==='estimate'?'正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。':'正在处理连接…');render();
       try {
-        if (type==='estimate') native().estimate(id,request);
+        if(type==='estimate'&&durable()){
+          const payload={...d,...JSON.parse(request),images:d.images,review:null,resetResult:false,question:d.question,answer:''};
+          const retry=['failed','interrupted','cancelled'].includes(session?.state);
+          session=sessionCall(retry?'estimateRetry':'estimate',id,JSON.stringify(payload));
+          if(session?.state!=='running'){c.pending=null;open();return;}
+        }else if (type==='estimate') native().estimate(id,request);
         else native()[type](id);
       } catch (err) {
         c.pending=null;status('操作未能启动，请重试。',true);render();
@@ -253,16 +392,29 @@ const ShijiAI = (() => {
       if(!mounted(c)||c.pending||c.loading)return;
       c.loading=true;status('');render();
       const id=requestId('photos');photoRequests.set(id,c);
-      try{native().pickPhotos(id,camera);}catch(err){photoRequests.delete(id);c.loading=false;status('未能打开照片选择器，请重试。',true);render();}
+      if(!persist(c)){photoRequests.delete(id);c.loading=false;render();return;}
+      c.sessionId=session?.id;
+      try{if(durable())native().pickPhotos(id,camera,session?.id||'');else native().pickPhotos(id,camera);}catch(err){photoRequests.delete(id);c.loading=false;status('未能打开照片选择器，请重试。',true);render();}
     }
     c.onPhotos=(ok,result)=>{
       c.loading=false;
+      if(durable()){
+        try{
+          session=readSession();
+          if(session?.id){
+            const restored=sessionDraft(session);
+            Object.assign(d,restored);
+            if(!session.importing){open();if(result?.warning||result?.message)current?.status?.(String(result.warning||result.message),!ok);return;}
+            c.loading=true;render();return;
+          }
+        }catch(e){status(e.message,true);render();return;}
+      }
       const photos=Array.isArray(result?.photos)?result.photos:[];
       if(ok){
         const seen=new Set(d.images.map(p=>p.id));const incoming=[];
         for(const p of photos) {if(p&&typeof p.id==='string'&&typeof p.url==='string'&&!seen.has(p.id)){incoming.push(p);seen.add(p.id);}}
         d.images.push(...incoming);
-        if(incoming.length)forgetFollowup();
+        if(incoming.length||photos.length){forgetFollowup();persist(c);}
         release(photos.filter(p=>!seen.has(p?.id)));
         if(result?.warning||result?.message)status(String(result.warning||result.message),true);
       }else{release(photos);status(typeof result==='string'?result:result?.message||'未能添加照片，请重试。',true);}
@@ -270,7 +422,7 @@ const ShijiAI = (() => {
     };
     function selectedSlug(){return d.model!==AUTO?d.model:c.auto?.[d.images.length?'vision':'text']||null;}
     function selectedEntry(){return c.models.find(m=>m.slug===selectedSlug());}
-    function chosenEffort(){const val=savedEfforts()[selectedSlug()];return validEffort(val)?val:AUTO;}
+    function chosenEffort(){const val=d.expectedModel===selectedSlug()&&Object.hasOwn(d,'effort')?d.effort:savedEfforts()[selectedSlug()];return validEffort(val)?val:AUTO;}
     function modelBlocked(){
       if(c.catalogState!=='ready')return true;
       const m=selectedEntry(), e=chosenEffort();
@@ -309,7 +461,7 @@ const ShijiAI = (() => {
         const name=m.name===m.slug?m.slug:m.name+'（'+m.slug+'）';
         resolved.textContent='预计使用 '+name+' · '+(selected!==AUTO?effortName(selected):m.defaultEffort?effortName(m.defaultEffort):'服务默认档位');
       }
-      lastUsed.hidden=!d.metadata;lastUsed.textContent=d.metadata?responseLabel(d.metadata):'';
+      lastUsed.hidden=!d.metadata&&!d.expectedModel;lastUsed.textContent=d.metadata?responseLabel(d.metadata):d.expectedModel?'已选择 '+d.expectedModel+' · '+(d.effort?effortName(d.effort):'服务默认档位'):'';
     }
     function requestModels(){
       if(!mounted(c)||!connected()||c.modelRequest||typeof native()?.models!=='function')return;
@@ -325,8 +477,8 @@ const ShijiAI = (() => {
       }else c.catalogState='failed';
       render();
     };
-    model.onchange=()=>{d.model=model.value;rememberModel(d.model);render();};
-    effort.onchange=()=>{rememberEffort(selectedSlug(),effort.value);render();};
+    model.onchange=()=>{d.model=model.value;d.expectedModel=selectedSlug();d.effort=savedEfforts()[selectedSlug()]||'';rememberModel(d.model);persist(c);render();};
+    effort.onchange=()=>{rememberEffort(selectedSlug(),effort.value);d.expectedModel=selectedSlug();d.effort=effort.value===AUTO?'':effort.value;persist(c);render();};
     refresh.onclick=requestModels;
     drawModels();
     take.onclick=()=>photoImport(true);pick.onclick=()=>photoImport(false);
@@ -334,22 +486,46 @@ const ShijiAI = (() => {
       if(!d.images.length||c.pending||c.loading)return;
       const ok=await App.confirmAction({title:'移除全部照片？',description:'将从本次估算中移除 '+d.images.length+' 张照片。相册原图和文字说明会保留。',confirmLabel:'移除照片',danger:true});
       if(!ok||!mounted(c)||c.pending||c.loading)return;
-      const removed=d.images.slice();d.images=[];release(removed);forgetFollowup();render();
+      removePhotos(d.images.map(p=>p.id));
     };
-    for(const input of [time,desc])input.addEventListener('input',()=>{syncDraft();forgetFollowup();render();});
-    answer.addEventListener('input',()=>{syncDraft();render();});
+    for(const input of [time,desc])input.addEventListener('input',()=>{syncDraft();forgetFollowup();persist(c);render();});
+    answer.addEventListener('input',()=>{syncDraft();persist(c);render();});
     account.onclick=async()=>{if(connected()){begin('logout');return;}if(await App.confirmAction({title:'前往浏览器登录 ChatGPT？',description:'将在 OpenAI 官方页面登录并授权连接。登录完成后返回食记，未提交的内容将保留。',confirmLabel:'继续登录',cancelLabel:'取消'})&&mounted(c))begin('login');};
-    cancel.onclick=()=>{stop(c);status('已取消。本次内容仍保留。');render();};
+    cancel.onclick=()=>{stop(c);if(durable())session=readSession();status('已取消。本次内容仍保留。');render();};
+    reviewAgain.onclick=()=>open();
     clearDraft.onclick=async()=>{
-      if(!await App.confirmAction({title:'清空本次内容？',description:'文字、照片和补充信息都将被移除，未保存内容无法恢复。',confirmLabel:'确认清空',cancelLabel:'取消',danger:true})||!mounted(c)||c.pending||c.loading)return;
+      if(!await App.confirmAction({title:'清空本次内容？',description:'文字、照片和补充信息都将被移除，操作后可短暂撤销。',confirmLabel:'确认清空',cancelLabel:'取消',danger:true})||!mounted(c)||c.pending||c.loading)return;
+      if(durable()&&session?.id){
+        try{
+          const previous=session.id;
+          session=sessionCall('estimateClear',previous,JSON.stringify(newDraft()));
+          const token=session?.undoToken, revision=session?.revision;
+          if(!token)throw Error('未能清空本次内容。');
+          const finalize=()=>{try{sessionCall('estimateFinalizeClear',previous,token);}catch(_){}};
+          const restore=()=>{
+            const live=readSession();
+            if(savingId||live?.id!==previous||live.revision!==revision)return false;
+            session=sessionCall('estimateRestore',previous,token);
+            if(!session?.id)return false;
+            draft=sessionDraft(session);
+            if(mounted(current))open();return true;
+          };
+          if(window.ShijiUndo?.offer)window.ShijiUndo.offer({label:'已清空本次估算',restore,finalize});
+          else finalize();
+          open();return;
+        }catch(e){status(e.message||'清空失败，请重试。',true);return;}
+      }
       discard();open();
     };
-    send.onclick=()=>{
+    send.onclick=async()=>{
       if(c.pending||c.loading||!connected()||modelBlocked())return;
       syncDraft();
       if(!Model.validDay(d.day)){status('请返回日记重新选择饮食日。',true);return;}
       if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(d.time)){status('请选择有效的时间。',true);return;}
       if(!d.description.trim()&&!d.images.length){status('请先添加描述或照片。',true);return;}
+      if(session?.state==='completed'&&!await App.confirmAction({title:'重新估算？',description:'重新估算将替换现有未保存的结果。',confirmLabel:'重新估算',cancelLabel:'取消'}))return;
+      if(session?.acceptedUnknown&&!await App.confirmAction({title:'重新估算？',description:'此前请求可能已发送并占用套餐额度，但服务无法恢复结果。重新估算会发送新的请求，可能再次占用额度。',confirmLabel:'重新估算',cancelLabel:'取消'}))return;
+      if(!mounted(c)||c.pending||c.loading)return;
       const history=d.history.slice();
       if(d.question){if(!d.answer.trim()){status('请先回答补充问题。',true);return;}history.push({question:d.question,answer:d.answer.trim()});}
       let wall,selection;
@@ -357,13 +533,23 @@ const ShijiAI = (() => {
         wall=DietClock.nowWall(App.state);selection=DietClock.fromDietSelection(App.state,d.day,d.time);
         if(selection.at===null){status('所选日期的本地时钟没有此时刻（例如夏令时跳时），请改选时间。',true);time.focus();return;}
       }catch(_){status('无法确定所选饮食日对应的当地时间，请改选时间。',true);time.focus();return;}
-      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,localDate:wall.day,localTime:wall.time,mealCalendarDate:selection.wall?.day||'',cutoff:DietClock.cutoff(App.state),history,model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
+      if(history.length>MAX_TURNS){status('补充信息轮次过多，请整理进原始描述后重新估算。',true);return;}
+      const keepContext=!!d.localDate&&!!d.localTime&&d.submittedDay===d.day&&d.submittedTime===d.time;
+      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,submittedDay:d.day,submittedTime:d.time,localDate:keepContext?d.localDate:wall.day,localTime:keepContext?d.localTime:wall.time,mealCalendarDate:keepContext?d.mealCalendarDate:selection.wall?.day||'',cutoff:keepContext?d.cutoff:DietClock.cutoff(App.state),history,model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
+      if(session?.state==='completed'){d.resetResult=true;d.review=null;}
+      if(durable()&&!persist(c))return;
       begin('estimate',payload,history);
     };
     document.querySelector('#sheet').addEventListener('close',()=>{
       if(document.querySelector('#sheet').open||current!==c)return;
       deactivate();
     },{once:true});
+    if(stateError)status(stateError,true);
+    else if(session?.importing)status('正在添加原始照片…');
+    else if(session?.state==='running')status('正在估算；最多等待 15 分钟，可以关闭窗口，稍后继续。');
+    else if(session?.state==='clarify')status(d.history.length>=MAX_TURNS?'已达到补充信息轮次上限，请修改原始描述重新估算。':'请回答补充问题后继续。');
+    else if(['failed','interrupted','cancelled'].includes(session?.state))status(session.message||'本次估算未完成，原始内容已保留；可手动重试。',true);
+    if(session&&session.request?.day!==App.day)dateHint.classList.add('ai-day-pinned');
     render();requestModels();
   }
   function receive(id,ok,result) {
@@ -372,10 +558,11 @@ const ShijiAI = (() => {
     const c=current;
     if(photoRequests.has(id)){
       const owner=photoRequests.get(id);photoRequests.delete(id);
-      if(!mounted(owner)||owner!==c){release(Array.isArray(result?.photos)?result.photos:[]);return;}
+      if(!mounted(owner)||owner!==c){if(durable()){if(mounted(c))open();}else release(Array.isArray(result?.photos)?result.photos:[]);return;}
       owner.onPhotos(!!ok,result);return;
     }
-    if(id.startsWith('shiji-ai-photos-')){release(Array.isArray(result?.photos)?result.photos:[]);return;}
+    if(id.startsWith('shiji-ai-photos-')){if(!durable())release(Array.isArray(result?.photos)?result.photos:[]);return;}
+    if(durable()&&session?.id===id){sessionChanged();return;}
     if(!mounted(c))return;
     if(c.modelRequest===id){c.onModels(!!ok,result);return;}
     if(!c.pending||id!==c.pending.id)return;
@@ -383,6 +570,10 @@ const ShijiAI = (() => {
   }
   // Native sees this single response receiver. Drafts remain only in this page's
   // memory until the user explicitly confirms the standard EstimateInput review.
-  return {open,receive,deactivate,back};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sessionChanged();});
+  setInterval(()=>{if((current?.pending?.type==='estimate'||current?.loading)&&document.visibilityState==='visible')sessionChanged();},2000);
+  function beginSave(id){if(savingId)return false;savingId=id;return true;}
+  function endSave(id){if(savingId===id)savingId=null;}
+  return {open,receive,deactivate,back,sessionChanged,hasReceipt,beginSave,endSave};
 })();
 window.ShijiAI=ShijiAI;

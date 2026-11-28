@@ -12,6 +12,11 @@ from ai_v12 import enhance as enhance_ai_review
 from time_model_v12 import enhance as enhance_time_model
 from time_ui_v12 import enhance as enhance_time_ui
 from interface_v12 import enhance as enhance_interface
+from trends_v13 import enhance as enhance_trends
+from ui_v13 import enhance as enhance_interface_v13
+from ai_session_v13 import enhance as enhance_ai_session
+from undo_v13 import enhance as enhance_undo
+from updates_v13 import enhance as enhance_updates
 
 ROOT = Path(__file__).resolve().parent
 
@@ -127,6 +132,11 @@ def build(base, output):
     h = enhance_time_ui(h)
     h = enhance_ai_review(h)
     h = enhance_interface(h)
+    h = enhance_trends(h)
+    h = enhance_interface_v13(h)
+    h = enhance_ai_session(h)
+    h = enhance_undo(h)
+    h = enhance_updates(h)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(h, encoding='utf-8')
 

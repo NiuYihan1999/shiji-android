@@ -1,0 +1,21 @@
+/* An independent fixed action: the current page or modal may scroll freely. */
+.shiji-undo-action {
+  position:fixed; z-index:40; right:max(16px,env(safe-area-inset-right)); bottom:22px;
+  display:flex; align-items:center; gap:7px; max-width:calc(100vw - 32px);
+  padding:9px 10px 9px 12px; border:1px solid #236452; border-radius:16px;
+  background:#163f36; color:#fff; box-shadow:0 4px 18px #173c3050;
+  font:600 .88rem/1.15 system-ui,sans-serif; white-space:nowrap;
+}
+.shiji-undo-action[hidden]{display:none}
+.shiji-undo-action .shiji-undo-label {overflow:hidden;text-overflow:ellipsis;max-width:min(30vw,130px);color:#fff}
+.shiji-undo-action button {
+  display:flex;align-items:center;gap:5px;background:#e9f5ed;color:#124b37;border:0;
+  border-radius:10px;min-height:32px;padding:5px 10px;font:inherit;cursor:pointer
+}
+.shiji-undo-action button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:700px){
+  .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+  /* The AI/entry dialogs occupy the browser top layer, not the app nav. */
+  dialog .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+}
+body.shiji-undo-visible #toast {bottom:calc(var(--shiji-undo-nav-height,0px) + 75px)}

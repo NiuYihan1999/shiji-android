@@ -50,3 +50,5 @@
 .ai-last-used{padding:0 2px}
 .ai-diary-day,.ai-review-day{display:flex;align-items:center;min-height:44px;padding:8px 10px;border-radius:11px;background:#f2f6f3;color:var(--ink);font-variant-numeric:tabular-nums}
 .ai-panel input:read-only,.ai-panel input:disabled{color:var(--muted);background:#f3f6f4;opacity:1}
+.ai-day-pinned{border-left:3px solid var(--accent,#39764d);padding-left:10px}
+.ai-footer>.btn.secondary{width:100%;margin-top:8px}

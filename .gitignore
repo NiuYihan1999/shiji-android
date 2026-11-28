@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+out/
+.gradle/
+*.idsig
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+*keypass*
+*恢复码*
+local.properties

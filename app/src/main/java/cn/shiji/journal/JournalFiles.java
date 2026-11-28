@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.ValueCallback;
@@ -29,26 +30,47 @@ public final class JournalFiles {
     private static final int GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private final Activity activity;
     private final Context context;
-    private final OriginalPhotos originals;
+    private final EstimateSessions sessions;
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private int nextRequest = 16000;
     private int pendingPicker;
     private boolean pickerCamera;
-    private volatile int generation;
     private ValueCallback<Uri[]> chooser;
     private Uri cameraUri;
     private Consumer<JSONObject> photoCallback;
+    private String photoSession;
+    private long photoEpoch;
     private String pendingSave;
     private volatile boolean disposed;
 
-    public JournalFiles(Activity activity, OriginalPhotos originals) {
-        this.originals = originals;
+    public JournalFiles(Activity activity, EstimateSessions sessions, Bundle saved) {
+        this.sessions = sessions;
         this.activity = activity;
         this.context = activity.getApplicationContext();
+        // An external system picker can outlive an Activity. Its opaque camera
+        // URI and the owning durable draft are sufficient to recover its result.
+        if (saved != null) {
+            String id = saved.getString("shijiPhotoSession");
+            long epoch = saved.getLong("shijiPhotoEpoch");
+            int request = saved.getInt("shijiPhotoRequest");
+            if (id != null && request > 0 && sessions.restorePhotoPicker(id,epoch)) {
+                photoSession = id; photoEpoch = epoch; pendingPicker = request;
+                pickerCamera = saved.getBoolean("shijiPhotoCamera");
+                String uri = saved.getString("shijiPhotoUri");
+                if (uri != null) cameraUri = Uri.parse(uri);
+                nextRequest = Math.max(nextRequest, request+1);
+            }
+        }
+        if (photoSession == null) sessions.abandonUndeliveredPicker();
         // Reap photos left behind if the OS killed the app during a prior activity.
         File[] photos = PhotoProvider.directory(activity).listFiles();
         if (photos != null) for (File photo : photos) {
-            if (System.currentTimeMillis() - photo.lastModified() > 24L * 60 * 60 * 1000) photo.delete();
+            if (System.currentTimeMillis() - photo.lastModified() > 24L * 60 * 60 * 1000) {
+                try {
+                    if (cameraUri != null && PhotoProvider.file(activity,cameraUri).equals(photo)) continue;
+                } catch (Exception ignored) { }
+                photo.delete();
+            }
         }
     }
 
@@ -86,10 +108,15 @@ public final class JournalFiles {
     }
 
     /** Native photo flow. No photo data enters the WebView bridge: only opaque references. */
-    public void pickPhotos(boolean camera, Consumer<JSONObject> callback) {
+    public void pickPhotos(boolean camera, String sessionId, Consumer<JSONObject> callback) {
         activity.runOnUiThread(() -> {
             if (disposed) { callback.accept(photoResult(null, "照片选择器已关闭", null)); return; }
+            // Do not cancel an already-started copy just because another
+            // renderer was opened. The session fences concurrent pickers.
             cancelPending();
+            try { photoEpoch = sessions.beginPhotoImport(sessionId); }
+            catch (Exception failure) { callback.accept(photoResult(null, failure.getMessage(), null)); return; }
+            photoSession = sessionId;
             photoCallback = callback;
             pendingPicker = newPickerRequest();
             pickerCamera = camera;
@@ -154,7 +181,19 @@ public final class JournalFiles {
     private void finishPhotos(JSONObject result) {
         Consumer<JSONObject> callback = photoCallback;
         photoCallback = null;
+        String session = photoSession; long epoch = photoEpoch;
+        photoSession = null;
+        sessions.endPhotoImport(session,epoch);
         if (callback != null) callback.accept(result);
+    }
+
+    public void saveState(Bundle out) {
+        if (photoSession == null || pendingPicker == 0) return;
+        out.putString("shijiPhotoSession",photoSession);
+        out.putLong("shijiPhotoEpoch",photoEpoch);
+        out.putInt("shijiPhotoRequest",pendingPicker);
+        out.putBoolean("shijiPhotoCamera",pickerCamera);
+        if (cameraUri != null) out.putString("shijiPhotoUri",cameraUri.toString());
     }
 
     private int newPickerRequest() {
@@ -211,7 +250,7 @@ public final class JournalFiles {
                 finishPhotos(photoResult(null, result == Activity.RESULT_OK ? "未能读取拍摄照片，请重试" : null, null));
             } else {
                 if (result != Activity.RESULT_OK || data == null) {
-                    if (photoCallback != null) finishPhotos(photoResult(null, null, null));
+                    if (photoSession != null) finishPhotos(photoResult(null, null, null));
                     else finish(null);
                     return;
                 }
@@ -223,7 +262,7 @@ public final class JournalFiles {
                 }
                 addDocument(files, data.getData());
                 Uri[] chosen = files.isEmpty() ? null : files.toArray(new Uri[0]);
-                if (photoCallback != null) {
+                if (photoSession != null) {
                     if (chosen != null) handleImages(chosen, null);
                     else finishPhotos(photoResult(null, null, null));
                 } else finish(chosen);
@@ -256,42 +295,41 @@ public final class JournalFiles {
     /** Stage all selected provider streams unchanged. A failed or unsupported display preview
      * does not alter the selected original or keep a valid original out of the request. */
     private void handleImages(Uri[] selected, Uri ownedCamera) {
-        final int ticket = generation;
+        final String session = photoSession;
+        final long epoch = photoEpoch;
+        final Consumer<JSONObject> callback = photoCallback;
+        // Transfer ownership to the worker. Closing the Activity or a renderer
+        // now only detaches the callback, not the selected original-file import.
+        photoSession = null; photoCallback = null;
+        if (session == null) {
+            if (ownedCamera != null) deleteCamera(ownedCamera);
+            return;
+        }
+        sessions.copyingPhotos(session,epoch);
         toast("正在准备原始照片…");
         decoder.execute(() -> {
             JSONArray prepared = new JSONArray();
-            JSONArray ids = new JSONArray();
             int failed = 0;
             try {
                 for (Uri source : selected) {
-                    if (disposed || ticket != generation) break;
-                    try {
-                        JSONObject photo = originals.add(source);
-                        prepared.put(photo);
-                        ids.put(photo.getString("id"));
-                    } catch (Exception | OutOfMemoryError failure) {
-                        failed++;
-                    }
+                    try { prepared.put(sessions.importPhoto(source,session,epoch)); }
+                    catch (Exception | OutOfMemoryError failure) { failed++; }
                 }
             } finally {
                 if (ownedCamera != null) deleteCamera(ownedCamera);
-            }
-            if (disposed || ticket != generation) {
-                originals.release(ids.toString());
-                return;
+                sessions.endPhotoImport(session,epoch);
             }
             final int failures = failed;
             activity.runOnUiThread(() -> {
-                if (disposed || ticket != generation || photoCallback == null) {
-                    originals.release(ids.toString());
-                    return;
-                }
+                // The committed local session remains available without this
+                // callback (or even after a new Activity has been created).
+                if (disposed || callback == null) return;
                 String error = failures > 0 && prepared.length() == 0
                         ? "无法读取照片原始文件，请检查存储空间或重新选择" : null;
                 String warning = failures > 0 && prepared.length() > 0
                         ? failures + " 张照片无法读取，已保留其他原始照片" : null;
                 if (warning != null) toast(warning);
-                finishPhotos(photoResult(prepared, error, warning));
+                callback.accept(photoResult(prepared,error,warning));
             });
         });
     }
@@ -323,29 +361,29 @@ public final class JournalFiles {
         catch (Exception ignored) { }
     }
 
-    /** Cancel pending WebView upload; does not interfere with an active save picker. */
+    /** Cancel a picker that has not yet returned, not a committed import. */
     public void cancelPending() {
-        generation++;
         pendingPicker = 0;
         finish(null);
-        finishPhotos(photoResult(null, null, null));
+        if (photoSession != null) finishPhotos(photoResult(null,null,null));
         removeCamera();
     }
 
-    /** Release a dead renderer's camera/chooser callbacks and keep an active system export. */
+    /** The Activity/system picker may be intact despite renderer death. */
     public void releaseRenderer() {
         chooser = null;
         photoCallback = null;
-        cancelPending();
-        originals.clear();
+        if (photoSession == null && pendingPicker != 0) pendingPicker = 0;
     }
 
-    public void dispose() {
+    public void dispose(boolean finishing) {
         disposed = true;
-        cancelPending();
+        chooser = null;
+        photoCallback = null;
+        if (finishing) cancelPending();
         pendingSave = null;
-        decoder.shutdown(); // let queued tasks perform cleanup, never deliver stale results
-        originals.close();
+        // Queued/current original imports deliberately finish independently.
+        decoder.shutdown();
     }
 
     private void toast(String message) { Toast.makeText(activity, message, Toast.LENGTH_SHORT).show(); }

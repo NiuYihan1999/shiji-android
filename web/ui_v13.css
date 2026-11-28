@@ -1,0 +1,33 @@
+/* v1.3 focus, diary chronology, data sections and mobile navigation */
+label:has(input:focus-visible):not(.date-label):not(.ef-search){outline:none}
+.ef-search:focus-within{outline:none;border-color:#dbe3dd}
+.ef-search input:focus{outline:2px solid var(--green);outline-offset:-2px}
+.date-label:focus-within{outline:2px solid var(--green);outline-offset:-2px;border-radius:9px}
+.day-line{display:flex;align-items:center;gap:8px;font-size:.79rem;white-space:nowrap}
+.day-line .v12-cutoff{margin-left:0;margin-right:auto;padding-inline:3px;flex:none}
+.day-line .v13-year,.day-line .v13-relative{flex:none;color:var(--ink);font-weight:700}
+.day-line .v13-today{margin-left:0;padding-inline:2px;white-space:nowrap}
+.data-layout{grid-template-columns:minmax(0,1fr)}
+.v13-data-section{padding-block:0;grid-column:1/-1}
+.v13-data-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:60px}
+.v13-data-section>summary::-webkit-details-marker{display:none}
+.v13-data-section>summary .ic{color:var(--green)}
+.v13-data-section[open]>summary .ic{transform:rotate(180deg)}
+.v13-section-content{padding:0 0 16px}
+.v13-section-description{font-size:.9rem;margin-bottom:14px;line-height:1.6}
+.v13-import-row,.v13-update-row{display:flex;align-items:center;gap:10px}
+.v13-import-row span,.v13-update-row small{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.v13-update-row{margin-top:14px;flex-wrap:wrap}
+.meal-row>summary,.meal-detail .detail-food{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
+.v13-cart-highlight{box-shadow:inset 0 0 0 2px var(--green);border-radius:10px}
+@media(max-width:700px){
+  #main{padding-bottom:calc(61px + env(safe-area-inset-bottom))}
+  .mobile-nav{padding-top:2px;padding-bottom:calc(2px + env(safe-area-inset-bottom))}
+  .mobile-nav .nav-item{min-height:45px;padding:2px 4px;gap:1px}
+  #food-selection-area{bottom:calc(52px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(58px + env(safe-area-inset-bottom))}
+}
+@media(max-width:359px){
+  .day-line{font-size:.72rem;gap:4px}
+  .day-line .text-btn{font-size:.72rem}
+}
