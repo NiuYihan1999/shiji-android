@@ -1,0 +1,444 @@
+package cn.shiji.journal;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+/** All journal pages are a single, packaged, fixed-origin document. */
+public final class MainActivity extends Activity {
+    private static final String JOURNAL_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final int CHROME_COLOR = Color.rgb(247, 248, 244);
+    // The bridge carries text and opaque picture references. The original bytes stay on the native side.
+    private static final int MAX_ESTIMATE_CHARS = 3 * 1024 * 1024;
+    private FrameLayout root;
+    private WebView web;
+    private JournalFiles files;
+    private OriginalPhotos photos;
+    private PhotoViewer photoViewer;
+    private ChatAuth auth;
+    private MealEstimator estimator;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService catalogWorker = Executors.newSingleThreadExecutor();
+    private final Object operationLock = new Object();
+    private Operation active;
+    private Operation catalog;
+    private volatile boolean closing;
+    private volatile boolean trustedPage;
+    private boolean retriedRenderer;
+    private final BroadcastReceiver clockChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { notifyClockChange(); }
+    };
+
+    private static final class Operation {
+        final String id, type;
+        volatile boolean cancelled;
+        Future<?> future;
+        Operation(String id, String type) { this.id = id; this.type = type; }
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        auth = new ChatAuth(getApplicationContext());
+        photos = new OriginalPhotos(getApplicationContext());
+        photoViewer = new PhotoViewer(this, photos);
+        estimator = new MealEstimator(auth, photos);
+        files = new JournalFiles(this, photos);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(CHROME_COLOR);
+        setContentView(root);
+        fitSystemBars(root);
+        IntentFilter clockFilter = new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);
+        clockFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(clockChanges, clockFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(clockChanges, clockFilter);
+        openJournal();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        notifyClockChange();
+    }
+
+    private void notifyClockChange() {
+        if (!closing && trustedPage && web != null)
+            web.evaluateJavascript("window.dispatchEvent(new Event('shiji-clock-change'))", null);
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openJournal() {
+        if (closing) return;
+        web = new WebView(this);
+        if (retriedRenderer) web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        web.setBackgroundColor(CHROME_COLOR);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        WebView.setWebContentsDebuggingEnabled(false);
+        WebSettings options = web.getSettings();
+        options.setJavaScriptEnabled(true);
+        options.setDomStorageEnabled(true);
+        options.setAllowFileAccess(false);
+        options.setAllowContentAccess(true); // document picker and private camera URI
+        options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        options.setJavaScriptCanOpenWindowsAutomatically(false);
+        options.setSupportMultipleWindows(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebViewClient(new JournalClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                       FileChooserParams params) {
+                if (view != web || !trustedPage || closing) { callback.onReceiveValue(null); return true; }
+                return files.choose(params, callback);
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "ShijiNative");
+        web.loadUrl(JOURNAL_URL);
+    }
+
+    private void fitSystemBars(FrameLayout root) {
+        Window window = getWindow();
+        window.setStatusBarColor(CHROME_COLOR);
+        window.setNavigationBarColor(CHROME_COLOR);
+        window.getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else {
+                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
+    private static boolean isJournal(Uri uri) {
+        return uri != null && JOURNAL_URL.equals(uri.buildUpon().fragment(null).build().toString());
+    }
+
+    private final class JournalClient extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return !isJournal(request.getUrl());
+        }
+        @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if ("GET".equals(request.getMethod()) && isJournal(request.getUrl())) {
+                try {
+                    return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                        Collections.singletonMap("Cache-Control", "no-store"), getAssets().open("index.html"));
+                } catch (IOException ignored) { }
+            }
+            if ("GET".equals(request.getMethod()) && !request.isForMainFrame()) {
+                WebResourceResponse photo = photos.serve(request.getUrl());
+                if (photo != null) return photo;
+            }
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+        @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            if (view != web || closing) return;
+            trustedPage = isJournal(Uri.parse(url));
+            if (!trustedPage) view.stopLoading();
+        }
+
+        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web || closing) return true;
+            trustedPage = false;
+            web = null;
+            cancelActive(null);
+            photoViewer.dismiss();
+            files.releaseRenderer();
+            root.removeView(view);
+            view.destroy();
+            // Return to the same local journal without replaying an interrupted estimate.
+            if (!retriedRenderer) {
+                retriedRenderer = true;
+                root.post(MainActivity.this::openJournal);
+            } else {
+                showReopen();
+            }
+            return true;
+        }
+    }
+
+    private void showReopen() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setGravity(Gravity.CENTER);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, pad, pad, pad);
+        TextView message = new TextView(this);
+        message.setGravity(Gravity.CENTER);
+        message.setText("系统网页组件已停止。重新打开食记即可读取已保存的记录。");
+        Button retry = new Button(this);
+        retry.setText("重新打开食记");
+        retry.setOnClickListener(v -> { root.removeView(panel); openJournal(); });
+        panel.addView(message);
+        panel.addView(retry);
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private final class Bridge {
+        @JavascriptInterface public boolean isConnected() { return trustedPage && !closing && auth.connected(); }
+        @JavascriptInterface public String deviceTimeZone() { return TimeZone.getDefault().getID(); }
+        @JavascriptInterface public void login(String id) { submit(id, "login", null); }
+        @JavascriptInterface public void logout(String id) { submit(id, "logout", null); }
+        @JavascriptInterface public void estimate(String id, String request) { submit(id, "estimate", request); }
+        @JavascriptInterface public void models(String id) { loadModels(id); }
+        @JavascriptInterface public void pickPhotos(String id, boolean camera) {
+            if (!validRequest(id)) return;
+            runOnUiThread(() -> {
+                if (!trustedPage || closing) return;
+                files.pickPhotos(camera, result -> {
+                    if (result.has("error")) deliver(id, false, result.optString("error"));
+                    else deliver(id, true, result);
+                });
+            });
+        }
+        @JavascriptInterface public void releasePhotos(String ids) {
+            if (trustedPage && !closing && ids != null) photos.release(ids);
+        }
+        @JavascriptInterface public void viewPhotos(String ids, String selectedId) {
+            if (!trustedPage || closing || ids == null || selectedId == null) return;
+            runOnUiThread(() -> {
+                if (trustedPage && !closing) photoViewer.show(ids, selectedId);
+            });
+        }
+        @JavascriptInterface public void cancel(String id) { cancelActive(id); }
+        @JavascriptInterface public void saveFile(String name, String mime, String base64) {
+            if (trustedPage && !closing) files.save(name, mime, base64);
+        }
+        @JavascriptInterface public void manageUsage() {
+            runOnUiThread(() -> {
+                if (trustedPage && !closing) openExternal(Uri.parse("https://chatgpt.com/settings/usage"));
+            });
+        }
+    }
+
+    private boolean validRequest(String id) {
+        return trustedPage && !closing && id != null && id.matches("[a-zA-Z0-9_-]{1,100}");
+    }
+
+    private void loadModels(String id) {
+        if (!validRequest(id)) return;
+        Operation job = new Operation(id, "models");
+        synchronized (operationLock) {
+            if (closing) return;
+            cancelCatalog(null);
+            catalog = job;
+            job.future = catalogWorker.submit(() -> {
+                try {
+                    JSONObject result = estimator.models();
+                    if (!job.cancelled) deliver(id, true, result);
+                } catch (Exception error) {
+                    if (!job.cancelled) deliver(id, false, error.getMessage() != null
+                            ? error.getMessage() : "模型列表暂时不可用，请重新刷新。");
+                } finally {
+                    synchronized (operationLock) { if (catalog == job) catalog = null; }
+                }
+            });
+        }
+    }
+
+    /** Caller holds operationLock. Catalog lookup is independent of uploads. */
+    private void cancelCatalog(String id) {
+        if (catalog == null || (id != null && !catalog.id.equals(id))) return;
+        catalog.cancelled = true;
+        if (catalog.future != null) catalog.future.cancel(true);
+        catalog = null;
+    }
+
+    private void submit(String id, String type, String request) {
+        if (!validRequest(id)) return;
+        if ("estimate".equals(type) && (request == null || request.length() > MAX_ESTIMATE_CHARS)) {
+            deliver(id, false, "本次文字或照片条目过多，请分次提交。");
+            return;
+        }
+        Operation job = new Operation(id, type);
+        synchronized (operationLock) {
+            if (closing) return;
+            if (active != null && !active.cancelled) {
+                deliver(id, false, "上一个请求正在处理，请稍等。");
+                return;
+            }
+            active = job;
+            job.future = worker.submit(() -> runOperation(job, request));
+        }
+    }
+
+    private void runOperation(Operation job, String request) {
+        Object result;
+        boolean ok = false;
+        try {
+            if (job.cancelled || closing) return;
+            if ("login".equals(job.type)) {
+                auth.login(uri -> runOnUiThread(() -> {
+                    if (closing || job.cancelled || !"https".equals(uri.getScheme())
+                        || !"auth.openai.com".equals(uri.getHost()) || !openExternal(uri)) auth.cancelLogin();
+                }));
+                result = new JSONObject().put("connected", auth.connected());
+            } else if ("logout".equals(job.type)) {
+                auth.logout();
+                result = new JSONObject().put("connected", false);
+            } else {
+                result = new JSONObject(estimator.estimate(request));
+            }
+            ok = true;
+        } catch (Exception failure) {
+            String message = failure.getMessage();
+            result = message == null || message.trim().isEmpty() ? "请求未完成，请重新尝试。" : message;
+        } finally {
+            synchronized (operationLock) { if (active == job) active = null; }
+        }
+        if (!job.cancelled && !closing) deliver(job.id, ok, result);
+    }
+
+    /** Called on the UI thread. The auth callback URL and usage page are supplied by native code. */
+    private boolean openExternal(Uri uri) {
+        // Discover generic web browsers first. Resolving the actual ChatGPT link
+        // implicitly would let the ChatGPT app intercept and forward it a second time.
+        PackageManager packages = getPackageManager();
+        Intent general = new Intent(Intent.ACTION_VIEW, Uri.parse("https://browser-selection.invalid/"))
+                .addCategory(Intent.CATEGORY_BROWSABLE);
+        Set<String> browsers = new LinkedHashSet<>();
+        for (ResolveInfo info : packages.queryIntentActivities(general,
+                PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_RESOLVED_FILTER)) {
+            if (info.activityInfo != null && (info.filter == null || info.filter.countDataAuthorities() == 0))
+                browsers.add(info.activityInfo.packageName);
+        }
+        for (ResolveInfo info : packages.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER), 0)) {
+            if (info.activityInfo != null) browsers.add(info.activityInfo.packageName);
+        }
+        ResolveInfo preferred = packages.resolveActivity(general, PackageManager.MATCH_DEFAULT_ONLY);
+        Intent link = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            String defaultPackage = preferred != null && preferred.activityInfo != null
+                    ? preferred.activityInfo.packageName : null;
+            if (defaultPackage != null && browsers.contains(defaultPackage)) {
+                startActivity(link.setPackage(defaultPackage));
+                return true;
+            }
+            ArrayList<Intent> choices = new ArrayList<>();
+            for (String browser : browsers) {
+                Intent choice = new Intent(link).setPackage(browser);
+                if (choice.resolveActivity(packages) != null) choices.add(choice);
+            }
+            if (choices.isEmpty()) throw new ActivityNotFoundException();
+            Intent first = choices.remove(0);
+            if (choices.isEmpty()) startActivity(first);
+            else startActivity(Intent.createChooser(first, "选择浏览器")
+                    .putExtra(Intent.EXTRA_INITIAL_INTENTS, choices.toArray(new Intent[0])));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Toast.makeText(this, "无法打开系统浏览器，请检查默认浏览器设置。", Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    private void cancelActive(String id) {
+        synchronized (operationLock) {
+            cancelCatalog(id);
+            if (active == null || (id != null && !active.id.equals(id))) return;
+            if ("logout".equals(active.type) && !closing) return;
+            active.cancelled = true;
+            if (active.future != null) active.future.cancel(true);
+            if ("login".equals(active.type)) auth.cancelLogin();
+            if ("estimate".equals(active.type)) estimator.cancel();
+        }
+    }
+
+    private static String quote(String value) {
+        return JSONObject.quote(value).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+    }
+
+    private void deliver(String id, boolean ok, Object value) {
+        // Send inert JSON text, even if a meal name or an error contains JS punctuation.
+        final String payload = value instanceof JSONObject
+                ? "JSON.parse(" + quote(value.toString()) + ")" : quote(String.valueOf(value));
+        runOnUiThread(() -> {
+            if (closing || !trustedPage || web == null) return;
+            web.evaluateJavascript("window.ShijiAI && window.ShijiAI.receive(" + quote(id) + ","
+                    + ok + "," + payload + ")", null);
+        });
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (files != null) files.onActivityResult(request, result, data);
+    }
+
+    @Override public void onBackPressed() {
+        if (photoViewer != null && photoViewer.isShowing()) { photoViewer.dismiss(); return; }
+        if (!trustedPage || web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(function(){"
+            + "const d=document.querySelector('#delete-dialog[open]');if(d){d.querySelector('#delete-cancel').click();return true;}"
+            + "if(window.ShijiDatePicker?.back()||window.ShijiAI?.back())return true;"
+            + "if(document.querySelector('#sheet[open]')){App.closeModal();return true;}"
+            + "const n=document.querySelector('#mobile-nav [data-nav=diary]');"
+            + "if(n && !n.hasAttribute('aria-current')){n.click();return true;}return false;})()",
+            used -> { if (!closing && !"true".equals(used)) MainActivity.super.onBackPressed(); });
+    }
+
+    @Override protected void onDestroy() {
+        closing = true;
+        unregisterReceiver(clockChanges);
+        if (photoViewer != null) photoViewer.close();
+        cancelActive(null);
+        worker.shutdownNow();
+        catalogWorker.shutdownNow();
+        if (files != null) files.dispose();
+        if (web != null) {
+            web.removeJavascriptInterface("ShijiNative");
+            web.stopLoading();
+            ((FrameLayout) web.getParent()).removeView(web);
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+}

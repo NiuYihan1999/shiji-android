@@ -1,0 +1,19 @@
+/* The compact WebView library only. */
+#food-rows .food-card{flex-wrap:nowrap}
+#food-rows .food-drag-handle{display:grid;place-items:center;flex:0 0 44px;align-self:stretch;min-height:44px;border-radius:10px;color:var(--green);cursor:grab;touch-action:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#food-rows .food-drag-handle span{font-size:1.6rem}
+#food-rows .food-group-head{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#food-rows .food-group-head.food-drop-target::after{content:attr(data-drop-label);position:absolute;inset:0;display:grid;place-items:center;border:2px solid var(--green);border-radius:10px;background:#cce9d2e8;color:#164b37;font-size:.95rem;font-weight:700;pointer-events:none;z-index:1}
+#food-rows .food-drop-slot{min-height:8px;height:8px;margin:0;padding:0}
+#food-rows.food-drag-active .food-drop-slot{min-height:28px;height:28px}
+#food-rows .food-drop-root-tail{min-height:8px;height:8px}
+#food-rows.food-drag-active .food-drop-root-tail{min-height:40px;height:40px}
+#food-rows .food-select-check{flex:0 0 44px;min-height:44px;display:grid;place-items:center}
+#food-rows .food-select-check span{display:grid;place-items:center;width:22px;height:22px;border:1.7px solid #7b9182;border-radius:5px;color:white;font-weight:750}
+#food-rows .food-select-check[aria-checked="true"] span,#food-rows .food-select-check[aria-checked="mixed"] span{background:var(--green);border-color:var(--green)}
+#food-selection-area{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:3;display:flow-root}
+@media(min-width:901px){#food-selection-area{bottom:12px}}
+.food-selection-bar{margin:16px 0;padding:10px;border:1px solid var(--line);border-radius:14px;background:white;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 4px 18px #123b2420}
+.food-selection-bar span{flex:1;min-width:110px;color:var(--muted)}
+.food-selection-bar .danger,.food-group-management .danger{border:1px solid #dfbbb1;color:#9a4939;background:#fff4ef}
+.food-group-management{display:grid;gap:10px}

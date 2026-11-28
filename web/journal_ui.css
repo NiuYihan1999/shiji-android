@@ -1,0 +1,8 @@
+.action-pair.entry-actions.ai-entry-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ai-entry-actions .ai-primary{background:#e5f1e6;color:#24583e;border:1px solid #c7ddca;box-shadow:none}
+.ai-entry-actions .ai-primary:hover,.ai-entry-actions .ai-primary:focus-visible{background:#d9ebdc;border-color:#92b79c}
+.ei-json-example{margin:0;color:var(--muted);font-size:.87rem}
+.ei-json-example summary{cursor:pointer;padding:3px 0;color:var(--green)}
+.ei-json-example pre{margin:6px 0;padding:9px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.confirm-fallback::before{content:'';position:fixed;inset:0;z-index:1000;background:#112c247a}
+.confirm-fallback #delete-dialog[open]{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:1001}

@@ -1,0 +1,139 @@
+"""Build the Android WebView asset from the canonical standalone HTML.
+
+The Android-only layer is patched by exact anchors so a changed base cannot
+silently remove a feature, and the upstream website remains independent.
+"""
+from pathlib import Path
+import argparse
+from diary_v11 import enhance as enhance_dates
+from foods_v11 import enhance as enhance_foods
+from journal_ui import enhance as enhance_journal
+from ai_v12 import enhance as enhance_ai_review
+from time_model_v12 import enhance as enhance_time_model
+from time_ui_v12 import enhance as enhance_time_ui
+from interface_v12 import enhance as enhance_interface
+
+ROOT = Path(__file__).resolve().parent
+
+
+def replace(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError(f'Expected exactly one base anchor: {old[:150]!r}')
+    return source.replace(old, new, 1)
+
+
+def build(base, output):
+    h = base.read_text(encoding='utf-8')
+    if 'const DOWNLOADABLE_HTML = true;' not in h:
+        raise ValueError('Use a canonical standalone HTML build, not PWA index.html')
+    h = replace(h, '</style>', '\n' + (ROOT / 'ai.css').read_text(encoding='utf-8') + '\n</style>')
+    h = replace(h, "    const defaultDay = App.day;\n    const body = App.modal('粘贴录入', '可一次粘贴多餐和多种常吃食物。');", "    const direct = options && options.payload;\n    const defaultDay = options?.day || App.day;\n    const body = App.modal(direct ? '核对 AI 估算' : '粘贴录入', direct ? '估算仅供参考；检查日期、食用量和需要保存的项目。' : '可一次粘贴多餐和多种常吃食物。');")
+    h = replace(h, '  function open() {\n    const direct =', '  function open(options) {\n    const direct =')
+    h = replace(h, "    host.append(field('粘贴估算结果', input), guide, previewButton, status, preview, footer, labels);", "    if (direct) {\n      const back = button('返回补充描述', 'btn ghost');\n      back.onclick = () => options.onBack?.();\n      host.append(back, status, preview, footer, labels);\n      input.value = JSON.stringify(options.payload);\n    } else host.append(field('粘贴估算结果', input), guide, previewButton, status, preview, footer, labels);")
+    # AI-only library suggestions may be explicitly promoted into a meal.
+    # Existing meal quantities/selection remain untouched; the standard batch
+    # transaction still controls both logging and exact library deduplication.
+    h = replace(h, 'function itemRow(item, inMeal, onChange) {', 'function itemRow(item, inMeal, onChange, initialLog = true, matchEnabled = false) {')
+    h = replace(h, "    update();\n    return {\n      node, item,", "    if (matchEnabled) LibraryMatch.attach(node, item, update, onChange);\n    update();\n    return {\n      node, item,")
+    h = replace(h, "function mealSection(meal, defaultDay, onChange) {", "function mealSection(meal, defaultDay, onChange, matchEnabled = false) {")
+    h = replace(h, "meal.items.map(item => itemRow(item, true, onChange))", "meal.items.map(item => itemRow(item, true, onChange, true, matchEnabled))")
+    h = replace(h, "groups = parsed.meals.map(meal => mealSection(meal, defaultDay, refreshCount));", "groups = parsed.meals.map(meal => mealSection(meal, defaultDay, refreshCount, !!direct));")
+    h = replace(h, "EstimateBatch.save(s, draft)", "LibraryMatch.save(s, draft)")
+    h = replace(h, "const plan = EstimateBatch.planFoods(catalog, rows.filter(row => row.remember).map(row => row.item));", "const plan = LibraryMatch.planFoods(catalog, rows.filter(row => row.remember).map(row => row.item));")
+    h = replace(h, "checkbox('记入本餐', item.name, true)", "checkbox('记入本餐', item.name, initialLog)")
+    h = replace(h, '      read() {\n        const included = rows.filter(row => row.log);', '      destinationLabel() { return (label.value.trim() || \'未分类\') + \' · \' + date.value; },\n      read(extra = []) {\n        const included = [...rows.filter(row => row.log), ...extra];')
+    h = replace(h, 'return { day: date.value, label: label.value.trim() || \'未分类\', time: time.value, items: included.map(row => row.read()) };', """const items = included.map(row => row.read());
+        if (extra.length) {
+          const signature = item => JSON.stringify([item.name.normalize('NFKC').trim().toLowerCase(), Model.unitLabel(item.unit), item.basisAmount, item.eatenAmount, Model.nutrientKeys.map(key => item.nutrients[key] ?? null)]);
+          const existing = new Set(items.slice(0, items.length-extra.length).map(signature));
+          for (const item of items.slice(items.length-extra.length)) {
+            const key=signature(item);
+            if (existing.has(key)) throw Error('「'+item.name+'」在同一餐中已选中且份量相同，请取消重复勾选。');
+            existing.add(key);
+          }
+        }
+        return { day: date.value, label: label.value.trim() || '未分类', time: time.value, items };""")
+    h = replace(h, 'let source = null, groups = [], rows = [], busy = false, catalog;', 'let source = null, groups = [], rows = [], busy = false, catalog, promotions = [], inferredMeal = null;')
+    h = replace(h, '    function refreshCount() {\n      const meals = groups.filter(group => group.rows.some(row => row.log)).length;', """    function promotedRows(group) {
+      return promotions.filter(p => p.destination() === group && p.row.log).map(p => p.row);
+    }
+    function refreshCount() {
+      for (const p of promotions) p.refresh();
+      if (inferredMeal) inferredMeal.section.hidden = !promotedRows(inferredMeal).length;
+      const meals = groups.filter(group => group.rows.some(row => row.log) || promotedRows(group).length).length;""")
+    h = replace(h, 'source = null; rows = []; groups = [];', 'source = null; rows = []; groups = []; promotions = []; inferredMeal = null;')
+    h = replace(h, """          const foods = parsed.foods.map(item => itemRow(item, false, refreshCount));
+          rows.push(...foods);
+          section.append(el('h3', 'ei-group-title', '单独存入常吃食物库'), ...foods.map(row => row.node));""", """          let foods;
+          if (direct) {
+            if (!groups.length) {
+              inferredMeal = mealSection({label:'未分类', day:defaultDay, time:options.time || '', items:[]}, defaultDay, refreshCount);
+              inferredMeal.section.hidden = true;
+              groups.push(inferredMeal);
+              preview.append(inferredMeal.section);
+            }
+            for (const g of groups) g.section.addEventListener('input', ()=>promotions.forEach(p=>p.refresh()));
+            foods = parsed.foods.map(item => {
+              const row=itemRow({...item, eatenAmount:null, saveToLibrary:true}, true, refreshCount, false, true);
+              const target=el('select');
+              const targetField=field('记入哪一餐',target);
+              target.setAttribute('aria-label',item.name+' · 记入哪一餐');
+              groups.forEach((g,i)=>target.append(new Option(g.destinationLabel(),String(i))));
+              // Keep promotion disabled initially and keep the library selection
+              // independent. No meal gets written just by a model inference.
+              const refresh=()=>{
+                targetField.hidden=!row.log;
+                groups.forEach((g,i)=>target.options[i].textContent=g.destinationLabel());
+              };
+              target.onchange=refreshCount;
+              row.node.insertBefore(targetField,row.node.querySelector('.ei-field'));
+              promotions.push({row,destination:()=>groups[Number(target.value)],refresh});
+              refresh();
+              return row;
+            });
+            section.append(el('h3','ei-group-title','常吃食物（可同时记餐）'),el('p','ei-hint','勾选「记入本餐」，选择餐次并填写实际食用量；是否存为常吃可独立选择。'),...foods.map(row=>row.node));
+          } else {
+            foods = parsed.foods.map(item => itemRow(item, false, refreshCount));
+            section.append(el('h3', 'ei-group-title', '单独存入常吃食物库'), ...foods.map(row => row.node));
+          }
+          rows.push(...foods);""")
+    h = replace(h, 'meals: groups.map(group => group.read()).filter(Boolean),', 'meals: groups.map(group => group.read(promotedRows(group))).filter(Boolean),')
+    h = replace(h, '        if (ok && host.isConnected) App.closeModal();', '        if (ok && host.isConnected) { options?.onSaved?.(); App.closeModal(); }')
+    h = replace(h, '    input.focus({ preventScroll: true });\n  }\n  return { open };', '    if (direct) review();\n    else input.focus({ preventScroll: true });\n  }\n  return { open };')
+    h = replace(h, 'class="action-pair entry-actions"', 'class="action-pair entry-actions ai-entry-actions"')
+    h = replace(h, "button('paste','粘贴录入','clipboard','btn secondary')+'</div>'", "button('paste','粘贴录入','clipboard','btn secondary')+button('ai','AI 估算','ai','btn secondary ai-primary')+'</div>'")
+    h = replace(h, "    fire:'<path", "    ai:'<path d=\"M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2Zm7 14v6m-3-3h6\"/>',\n    fire:'<path")
+    h = replace(h, "      case 'paste':EstimateInput.open();return;", "      case 'paste':EstimateInput.open();return;\n      case 'ai':ShijiAI.open();return;")
+    h = replace(h, "  function closeModal() {\n    pendingImport=null;", "  function closeModal() {\n    ShijiAI.deactivate();\n    pendingImport=null;")
+    h = replace(h, "$('#sheet').addEventListener('cancel',()=>{pendingImport=null;", "$('#sheet').addEventListener('cancel',()=>{ShijiAI.deactivate();pendingImport=null;")
+    h = replace(h, "let offlineStatus='首次联网后缓存';", "let offlineStatus='应用内置，日记可离线使用';")
+    h = replace(h, "offlineStatus='独立 HTML 文件';", "offlineStatus='应用内置，日记可离线使用';")
+    h = replace(h, "JournalStore.mode==='idb'?'本机数据库':JournalStore.mode==='local'?'浏览器本地存储':'本次打开期间'", "JournalStore.mode==='idb'?'应用本机私有数据库':JournalStore.mode==='local'?'应用本机私有存储':'本次打开期间'")
+    h = replace(h, "记录保存在当前浏览器。换手机或清除网站数据前，请把完整备份保存到其他设备或网盘。", "记录保存在本机应用中。卸载、清除应用数据或换手机前，请把完整备份保存到其他设备或网盘。")
+    h = replace(h, """    const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);
+    toast('已发起下载，可在手机的下载目录查看。');""", """    if (typeof window.ShijiNative?.saveFile !== 'function') { toast('当前无法打开手机的保存窗口。'); return; }
+    const reader=new FileReader();
+    reader.onerror=()=>toast('无法读取导出文件，请重试。');
+    reader.onload=()=>{
+      try {
+        const result=String(reader.result);
+        window.ShijiNative.saveFile(filename,blob.type.split(';')[0]||'application/octet-stream',result.slice(result.indexOf(',')+1));
+      } catch (_) { toast('未能打开手机的保存窗口，请重试。'); }
+    };
+    reader.readAsDataURL(blob);""")
+    h = replace(h, 'App.start().catch(error=>{', (ROOT / 'library-match.js').read_text(encoding='utf-8') + '\n' + (ROOT / 'ai.js').read_text(encoding='utf-8') + '\n\nApp.start().catch(error=>{')
+    h = enhance_journal(enhance_foods(enhance_dates(h)))
+    h = enhance_time_model(h)
+    h = enhance_time_ui(h)
+    h = enhance_ai_review(h)
+    h = enhance_interface(h)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(h, encoding='utf-8')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--base', type=Path, default=ROOT/'base.html')
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    build(args.base, args.output)

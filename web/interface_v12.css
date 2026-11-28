@@ -1,0 +1,34 @@
+/* v12: compact, distinct controls and explicit focus and selection geometry. */
+.food-search-tools{margin:0 0 9px}
+.food-sort-tools{display:flex;flex-wrap:nowrap;gap:9px;margin:0 0 9px}
+.food-sort-tools label{flex:none}
+.food-sort-tools select{flex:1;min-width:0;max-width:100%}
+.food-library-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.food-library-actions .btn{min-width:0;padding-inline:4px;white-space:nowrap;font-size:.87rem;gap:4px}
+.food-library-actions .btn .ic{width:16px;height:16px;flex:none}
+#food-sort-hint{display:block;color:var(--muted);font-size:.83rem;margin:7px 0 12px}
+#food-rows .food-select-check{width:44px;height:44px;min-height:44px;align-self:center;padding:0}
+#food-rows .food-select-check span{display:block;box-sizing:border-box;position:relative;width:22px;height:22px;overflow:hidden}
+#food-rows .food-select-check span::after{content:'';position:absolute;display:none;box-sizing:border-box}
+#food-rows .food-select-check[aria-checked="true"] span::after{display:block;width:7px;height:12px;border:solid white;border-width:0 2px 2px 0;left:50%;top:50%;transform:translate(-50%,-60%) rotate(45deg)}
+#food-rows .food-select-check[aria-checked="mixed"] span::after{display:block;width:12px;height:2px;background:white;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:2px}
+.food-selecting .food-tile:disabled{pointer-events:none;opacity:1;color:inherit}
+.food-selecting .food-card{cursor:pointer}
+.food-selecting .food-group-toggle{cursor:pointer}
+.food-selecting .btn:disabled{opacity:.48;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,label:has(input:focus-visible),
+.ef-form input:focus,.ef-form textarea:focus,.ef-form select:focus,.sp-dialog :focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+input[aria-invalid="true"]:focus,textarea[aria-invalid="true"]:focus,select[aria-invalid="true"]:focus{outline-color:#a33a2e}
+.meal-row>summary{display:grid;grid-template-columns:38px minmax(0,1fr) 5.8em max-content 15px;gap:8px;align-items:center}
+.meal-txt>strong{display:block;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.meal-when{font-size:.8rem;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:0}
+@media(max-width:420px){
+  .meal-row>summary{grid-template-columns:30px minmax(0,1fr) 5.8em 15px;grid-template-rows:auto auto;column-gap:6px;row-gap:2px}
+  .meal-row>summary>.item-mark{grid-row:1/3;width:30px;height:34px}
+  .meal-row>summary>.meal-txt{grid-row:1/3}
+  .meal-row>summary>.meal-when{grid-column:3;grid-row:1;align-self:end}
+  .meal-row>summary>.meal-energy{grid-column:3;grid-row:2;text-align:right;align-self:start}
+  .meal-row>summary>.ic{grid-column:4;grid-row:1/3}
+}
+/* Composite search input intentionally has no own border; focus its visible frame. */
+.search-field:focus-within,.ef-search:focus-within{outline:2px solid var(--green);outline-offset:-2px}
