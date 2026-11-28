@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
             }
         });
         root = new FrameLayout(this);
-        root.setBackgroundColor(CHROME_COLOR);
+        root.setBackgroundColor(Color.WHITE);
         setContentView(root);
         fitSystemBars(root);
         IntentFilter clockFilter = new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);
@@ -203,21 +203,40 @@ public final class MainActivity extends Activity {
     private void fitSystemBars(FrameLayout root) {
         Window window = getWindow();
         window.setStatusBarColor(CHROME_COLOR);
-        window.setNavigationBarColor(CHROME_COLOR);
+        window.setNavigationBarColor(Color.WHITE);
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
         window.getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
             View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left, top, right, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                left = safe.left;
+                top = safe.top;
+                right = safe.right;
+                bottom = safe.bottom;
             } else {
-                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                    android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                    left = Math.max(left, cutout.getSafeInsetLeft());
+                    top = Math.max(top, cutout.getSafeInsetTop());
+                    right = Math.max(right, cutout.getSafeInsetRight());
+                    bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+                }
             }
-            return insets;
+            view.setPadding(left, top, right, bottom);
+            // The WebView is already inside this rectangle. Forward the remaining
+            // insets, including zero on keyboard dismissal, to its visual viewport.
+            if (Build.VERSION.SDK_INT >= 29) return insets.inset(left, top, right, bottom);
+            WindowInsets remaining = insets.replaceSystemWindowInsets(0, 0, 0, 0).consumeStableInsets();
+            return Build.VERSION.SDK_INT >= 28 ? remaining.consumeDisplayCutout() : remaining;
         });
         root.requestApplyInsets();
     }

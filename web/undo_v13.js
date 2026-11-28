@@ -15,8 +15,6 @@ window.ShijiUndo = (() => {
     // currently open dialog to stay operable even for an AI or meal draft.
     const parent=open.at(-1)||document.body;
     if(element.parentNode!==parent)parent.append(element);
-    const nav=document.getElementById('mobile-nav');
-    if(nav)document.body.style.setProperty('--shiji-undo-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');
   }
   function ensure(){
     if(element){place();return;}

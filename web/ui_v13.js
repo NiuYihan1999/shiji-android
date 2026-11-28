@@ -1,3 +1,12 @@
+// Fixed overlays and the last scrollable row share the actual tab-bar height,
+// including any change in text size or orientation. Android handles the system bars.
+if (typeof ResizeObserver === 'function') {
+  const tabs = document.getElementById('mobile-nav');
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--shiji-nav-height', tabs.offsetHeight + 'px');
+  }).observe(tabs);
+}
+
 const ShijiMealHold=(()=>{
   function bind(host,open){
     let pending=null,suppress=null;

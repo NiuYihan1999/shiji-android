@@ -3,13 +3,17 @@ const ShijiAI = (() => {
   const MAX_TURNS = 6, MODEL_KEY = "shiji.ai.model", EFFORT_KEY = "shiji.ai.efforts";
   const AUTO = "auto";
   const validEffort=e=>typeof e==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(e)&&e!=='auto'&&e!=='null';
-  const effortNames={none:'无推理',minimal:'极低 · Minimal',low:'低 · Low',medium:'中 · Medium',high:'高 · High',xhigh:'超高 · XHigh',max:'最大 · Max',ultra:'极致 · Ultra'};
-  const effortName=e=>validEffort(e)?(Object.prototype.hasOwnProperty.call(effortNames,e)?effortNames[e]:e):'未知';
+  const effortNames={none:'None',minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'XHigh',max:'Max',ultra:'Ultra'};
+  function effortName(value){
+    if(!value)return 'Default';
+    if(!validEffort(value))return 'Unknown';
+    return Object.hasOwn(effortNames,value)?effortNames[value]:value;
+  }
   function savedEfforts(){try{const raw=JSON.parse(localStorage.getItem(EFFORT_KEY)||'{}');return raw&&typeof raw==='object'?raw:{};}catch(_){return {};}}
   function rememberEffort(slug,value){if(!slug)return;const prefs=savedEfforts();prefs[slug]=value;try{localStorage.setItem(EFFORT_KEY,JSON.stringify(prefs));}catch(_){}}
   function responseLabel(m){
     if(!m?.selectedModel)return '服务未提供本次使用的模型信息。';
-    const sent=m.selectedModel+' · '+(m.selectedEffort?effortName(m.selectedEffort):'服务默认档位');
+    const sent=m.selectedModel+' · '+effortName(m.selectedEffort);
     if(m.selectedModel===m.actualModel && m.selectedEffort && m.selectedEffort===m.actualEffort)
       return '本次使用 '+sent;
     if(!m.actualModel&&!m.actualEffort)return '已按 '+sent+' 提交。服务未另行报告实际档位。';
@@ -448,9 +452,9 @@ const ShijiAI = (() => {
       const signature=JSON.stringify([m?.slug,m?.efforts,m?.defaultEffort,selected]);
       if(effort.dataset.signature!==signature){
         effort.dataset.signature=signature;effort.replaceChildren();
-        const o=element('option','',m?.defaultEffort?'自动 · '+effortName(m.defaultEffort):'自动 · 服务默认');o.value=AUTO;effort.append(o);
+        const o=element('option','',m?.defaultEffort?'Auto · '+effortName(m.defaultEffort):'Auto');o.value=AUTO;effort.append(o);
         for(const e of m?.efforts||[]){const option=element('option','',effortName(e));option.value=e;effort.append(option);}
-        if(selected!==AUTO&&!m?.efforts?.includes(selected)){const option=element('option','',effortName(selected)+'（已不可用）');option.value=selected;effort.append(option);}
+        if(selected!==AUTO&&!m?.efforts?.includes(selected)){const option=element('option','',effortName(selected)+' (unavailable)');option.value=selected;effort.append(option);}
         effort.value=selected;
       }
       effort.disabled=!!c.pending||c.loading||!m||c.catalogState!=='ready'||(!m.efforts.length&&selected===AUTO);
@@ -458,10 +462,9 @@ const ShijiAI = (() => {
       effortHint.hidden=!effortHint.textContent;
       resolved.hidden=modelBlocked();
       if(!resolved.hidden){
-        const name=m.name===m.slug?m.slug:m.name+'（'+m.slug+'）';
-        resolved.textContent='预计使用 '+name+' · '+(selected!==AUTO?effortName(selected):m.defaultEffort?effortName(m.defaultEffort):'服务默认档位');
+        resolved.textContent='预计使用 '+m.name+' · '+effortName(selected===AUTO?m.defaultEffort:selected);
       }
-      lastUsed.hidden=!d.metadata&&!d.expectedModel;lastUsed.textContent=d.metadata?responseLabel(d.metadata):d.expectedModel?'已选择 '+d.expectedModel+' · '+(d.effort?effortName(d.effort):'服务默认档位'):'';
+      lastUsed.hidden=!d.metadata&&!d.expectedModel;lastUsed.textContent=d.metadata?responseLabel(d.metadata):d.expectedModel?'已选择 '+d.expectedModel+' · '+effortName(d.effort):'';
     }
     function requestModels(){
       if(!mounted(c)||!connected()||c.modelRequest||typeof native()?.models!=='function')return;

@@ -21,11 +21,12 @@ label:has(input:focus-visible):not(.date-label):not(.ef-search){outline:none}
 .meal-row>summary,.meal-detail .detail-food{-webkit-touch-callout:none;user-select:none;touch-action:pan-y}
 .v13-cart-highlight{box-shadow:inset 0 0 0 2px var(--green);border-radius:10px}
 @media(max-width:700px){
-  #main{padding-bottom:calc(61px + env(safe-area-inset-bottom))}
-  .mobile-nav{padding-top:2px;padding-bottom:calc(2px + env(safe-area-inset-bottom))}
-  .mobile-nav .nav-item{min-height:45px;padding:2px 4px;gap:1px}
-  #food-selection-area{bottom:calc(52px + env(safe-area-inset-bottom,0px))}
-  #toast{bottom:calc(58px + env(safe-area-inset-bottom))}
+  :root{--shiji-nav-height:45px}
+  #main{padding-bottom:var(--shiji-nav-height)}
+  .mobile-nav{padding-top:0;padding-bottom:0;background:#fff}
+  .mobile-nav .nav-item{min-height:44px;padding:0 4px;gap:1px}
+  #food-selection-area{bottom:var(--shiji-nav-height)}
+  #toast{bottom:calc(var(--shiji-nav-height) + 6px)}
 }
 @media(max-width:359px){
   .day-line{font-size:.72rem;gap:4px}

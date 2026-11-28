@@ -14,8 +14,8 @@
 }
 .shiji-undo-action button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:700px){
-  .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+  .shiji-undo-action {bottom:calc(var(--shiji-nav-height,45px) + 10px)}
   /* The AI/entry dialogs occupy the browser top layer, not the app nav. */
-  dialog .shiji-undo-action {bottom:calc(var(--shiji-undo-nav-height,64px) + 10px)}
+  dialog .shiji-undo-action {bottom:calc(var(--shiji-nav-height,45px) + 10px)}
 }
-body.shiji-undo-visible #toast {bottom:calc(var(--shiji-undo-nav-height,0px) + 75px)}
+body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
