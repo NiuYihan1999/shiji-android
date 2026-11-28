@@ -3,6 +3,7 @@ import hashlib
 from pathlib import Path
 import argparse
 import re
+import ssl
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -22,9 +23,11 @@ def verify(apk, manifest, tools):
     expected = f"package: name='{PACKAGE}' versionCode='{code}' versionName='{version}'"
     if not info.startswith(expected + " ") and not info.startswith(expected + "\n"):
         raise ValueError("APK manifest differs from source")
-    certs = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
-    if re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-f0-9]+)$", certs, re.M) != [CERT]:
-        raise ValueError("APK has an unexpected signing identity")
+    certs = subprocess.check_output([tools / "apksigner", "verify", "--print-certs-pem", apk], text=True)
+    certificates = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", certs, re.S)
+    fingerprints = {hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert)).hexdigest() for cert in certificates}
+    if fingerprints != {CERT}:
+        raise ValueError(f"Expected signing certificate {CERT}, found {sorted(fingerprints)}")
     subprocess.run([tools / "zipalign", "-c", "-p", "4", apk], check=True)
     print(hashlib.sha256(apk.read_bytes()).hexdigest(), apk.name)
 
