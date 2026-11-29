@@ -6,7 +6,7 @@ const ShijiUpdates = (() => {
   function refresh() {
     const label = document.getElementById('release-update-status');
     if (!label) return;
-    label.textContent = status || bridge()?.updateStatus?.() || '';
+    label.textContent = status || bridge()?.updateStatus?.() || '当前版本 ' + SHIJI_APP_VERSION;
     const control = document.querySelector('[data-action="check-update"]');
     if (control) control.disabled = busy;
   }

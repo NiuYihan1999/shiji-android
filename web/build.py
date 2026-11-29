@@ -45,7 +45,7 @@ def build(base, output):
     manifest = ET.parse(ROOT.parent / 'app/src/main/AndroidManifest.xml').getroot()
     version = manifest.attrib['{http://schemas.android.com/apk/res/android}versionName']
     entry = 'const DOWNLOADABLE_HTML = true;'
-    h = replace(h, entry, entry + '\nconst SHIJI_APP_VERSION = ' + json.dumps(version) + ';')
+    h = replace(h, entry, 'const SHIJI_APP_VERSION = ' + json.dumps(version) + ';')
     h = replace(h, '</style>', '\n' + (ROOT / 'ai.css').read_text(encoding='utf-8') + '\n</style>')
     h = replace(h, "    const defaultDay = App.day;\n    const body = App.modal('粘贴录入', '可一次粘贴多餐和多种常吃食物。');", "    const direct = options && options.payload;\n    const defaultDay = options?.day || App.day;\n    const body = App.modal(direct ? '核对 AI 估算' : '粘贴录入', direct ? '估算仅供参考；检查日期、食用量和需要保存的项目。' : '可一次粘贴多餐和多种常吃食物。');")
     h = replace(h, '  function open() {\n    const direct =', '  function open(options) {\n    const direct =')
@@ -126,10 +126,6 @@ def build(base, output):
     h = replace(h, "      case 'paste':EstimateInput.open();return;", "      case 'paste':EstimateInput.open();return;\n      case 'ai':ShijiAI.open();return;")
     h = replace(h, "  function closeModal() {\n    pendingImport=null;", "  function closeModal() {\n    ShijiAI.deactivate();\n    pendingImport=null;")
     h = replace(h, "$('#sheet').addEventListener('cancel',()=>{pendingImport=null;", "$('#sheet').addEventListener('cancel',()=>{ShijiAI.deactivate();pendingImport=null;")
-    h = replace(h, "let offlineStatus='首次联网后缓存';", "let offlineStatus='应用内置，日记可离线使用';")
-    h = replace(h, "offlineStatus='独立 HTML 文件';", "offlineStatus='应用内置，日记可离线使用';")
-    h = replace(h, "JournalStore.mode==='idb'?'本机数据库':JournalStore.mode==='local'?'浏览器本地存储':'本次打开期间'", "JournalStore.mode==='idb'?'应用本机私有数据库':JournalStore.mode==='local'?'应用本机私有存储':'本次打开期间'")
-    h = replace(h, "记录保存在当前浏览器。换手机或清除网站数据前，请把完整备份保存到其他设备或网盘。", "记录保存在本机应用中。卸载、清除应用数据或换手机前，请把完整备份保存到其他设备或网盘。")
     h = replace(h, """    const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);
     toast('已发起下载，可在手机的下载目录查看。');""", """    if (typeof window.ShijiNative?.saveFile !== 'function') { toast('当前无法打开手机的保存窗口。'); return; }
     const reader=new FileReader();
@@ -161,6 +157,13 @@ def build(base, output):
     h = enhance_workbook(h)
     h = enhance_backup_data(h)
     h = enhance_backup_ui(h)
+    # Android bundles the journal locally. Storage failures use the journal's
+    # global warning banner, shared by all four tabs.
+    start = h.index("  let offlineStatus=")
+    h = h[:start] + h[h.index("  const clearOptions=", start):]
+    start = h.index("    if (DOWNLOADABLE_HTML) {")
+    last = "    }else offlineStatus='浏览器未启用离线缓存';\n"
+    h = h[:start] + h[h.index(last, start) + len(last):]
     h = replace(h,
         "window.ShijiNative.saveFile(filename,blob.type.split(';')[0]||'application/octet-stream',result.slice(result.indexOf(',')+1));",
         """const mime=blob.type.split(';')[0]||'application/octet-stream', base64=result.slice(result.indexOf(',')+1);

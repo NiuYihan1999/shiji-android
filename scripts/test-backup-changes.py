@@ -25,11 +25,28 @@ with sync_playwright() as playwright:
         overview = page.locator(".data-layout > :first-child")
         menus = page.locator(".data-layout > details")
         assert overview.locator("h2").inner_text() == "本机数据"
+        cards = overview.locator(".local-count button")
+        assert cards.evaluate_all("buttons => buttons.map(button => button.dataset.nav)") == ["diary", "foods", "trend"]
+        for destination in ("diary", "foods", "trend"):
+            overview.locator(f'[data-nav="{destination}"] b').click()
+            assert page.locator(f'#mobile-nav [data-nav="{destination}"][aria-current="page"]').is_visible()
+            data_tab.click()
+        assert overview.locator('[data-action="check-update"]').is_visible()
+        assert "当前版本" in overview.locator('#release-update-status').inner_text()
+        assert "保存位置" not in overview.inner_text() and "离线打开" not in overview.inner_text()
         assert menus.evaluate_all("rows => rows.map(row => row.dataset.dataSection)") == [
-            "export", "import", "settings", "updates", "cleanup"
+            "export", "import", "settings", "cleanup"
         ]
-        assert page.locator(".data-layout > *").count() == 6
+        assert page.locator(".data-layout > *").count() == 5
         assert not page.locator(".data-layout > details[open]").count()
+        saving = page.locator('details[data-data-section="export"]')
+        saving.locator("summary").click()
+        local = saving.locator('article[aria-label="本机"]')
+        local.get_by_role("switch").wait_for()
+        assert local.locator('[data-bk-action="backup"]').is_visible()
+        assert saving.get_by_text("备份频率与保留规则", exact=True).is_visible()
+        settings = page.locator('details[data-data-section="settings"]')
+        assert not settings.locator('[data-bk-action="enable"],[data-bk-action="backup"]').count()
         recovery = page.locator('details[data-data-section="import"]')
         recovery.locator("summary").click()
         page.evaluate("App.render()")
@@ -37,7 +54,7 @@ with sync_playwright() as playwright:
         page.reload()
         page.wait_for_function("() => window.BackupData?.writable()")
         data_tab.click()
-        assert menus.count() == 5 and not page.locator(".data-layout > details[open]").count()
+        assert menus.count() == 4 and not page.locator(".data-layout > details[open]").count()
         page.evaluate("""async () => {
           const add = name => JournalStore.change(s => Model.addFood(s, {
             name, amount:100, unit:'g', nutrients:{protein_g:3}

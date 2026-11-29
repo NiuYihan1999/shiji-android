@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mofPl4AHoX3QqpxcDDm6WKCdLvbU3xFe3znDNd3eD5s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wkSU2rss6wfEMZZ410nze0Tty0KaTnjufIOl+cqlSgg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="application-name" content="食记">
@@ -551,6 +551,17 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 /* Data menu summaries stay readable when a backup requires attention. */
 .data-layout { gap: 10px; }
 .data-layout > .local-box { margin-bottom: 4px; }
+.local-box .local-count > button {
+  display: grid; align-content: center; justify-items: center; gap: 3px; min-width: 0; min-height: 72px;
+  padding: 8px 3px; border: 1px solid #dce7de; border-radius: 12px; background: #f1f5f1;
+}
+.local-count .stat-number { display: flex; align-items: center; gap: 3px; color: var(--ink); }
+.local-count .stat-number .ic { color: var(--green); }
+.local-count > button:is(:hover,:focus-visible) { border-color: var(--green); background: #eaf2ec; }
+.local-count > button:active { background: #dfebe2; }
+.local-updates { padding-top: 12px; border-top: 1px solid var(--line); }
+.local-updates > div { flex: 1 1 120px; min-width: 0; }
+.local-updates .bk-meta { margin: 3px 0 0; }
 .data-layout > details > summary { min-height: 54px; }
 .data-layout > details > summary h2 { flex: 1; }
 .data-menu-attention { color: #815022; font-size: .8rem; font-weight: 600; }
@@ -569,6 +580,15 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 .bk-target-title small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .bk-setting-row > .bk-actions { margin: 0; }
 .data-layout .bk-actions .btn { min-height: 42px; }
+.bk-auto {
+  position: relative; display: inline-flex; align-items: center; align-self: center; min-height: 42px;
+  padding: 4px 41px 4px 2px; color: var(--green); font-size: .84rem; font-weight: 600; border-radius: 8px;
+}
+.bk-auto::before,.bk-auto::after { content: ''; position: absolute; top: 50%; transform: translateY(-50%); border-radius: 20px; }
+.bk-auto::before { right: 2px; width: 32px; height: 18px; background: #718077; }
+.bk-auto::after { right: 18px; width: 14px; height: 14px; background: white; }
+.bk-auto[aria-checked="true"]::before { background: var(--green); }
+.bk-auto[aria-checked="true"]::after { right: 4px; }
 .bk-connect-link { min-height: 42px; }
 .bk-files { display: grid; margin-top: 5px; }
 .bk-file-row { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 6px 1px; text-align: left; color: var(--green); }
@@ -640,8 +660,7 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 <noscript>请使用已启用 JavaScript 的浏览器打开此文件。</noscript>
 <script>
 'use strict';
-const DOWNLOADABLE_HTML = true;
-const SHIJI_APP_VERSION = "1.5.1";
+const SHIJI_APP_VERSION = "1.5.2";
 const foodPinyinSyllable = (() => {
   'use strict';
   /* Modified extract: Unicode 15.1.0 Unihan kMandarin readings, default pronunciations,
@@ -5434,10 +5453,6 @@ const App = (() => {
     return '<div class="trend-layout"><section class="panel graph-panel">'+panelHead(name+'变化','','<span class="hint">'+u+'</span>')+'<div class="trend-figs"><div><span>最近一次</span><b>'+(custom?customNumber(latest?.[k]):fmt(latest?.[k],2))+' <small>'+u+'</small></b></div><div><span>所选时段变化</span><b>'+(num(delta)&&delta>0?'+':'')+(custom?customNumber(delta,12):fmt(delta,2))+' <small>'+u+'</small></b></div></div>'+graph(vals,k,u)+'</section>'+
       '<section class="panel trend-history">'+panelHead('测量明细','','<span class="hint">'+list.length+' 笔</span>')+(list.length?list.map(r=>'<div class="hist-row"><span class="hist-date"><b>'+esc(DietClock.effectiveDay(state(),r)?labelDate(DietClock.effectiveDay(state(),r),true):'日期未记')+'</b><small>'+esc([ShijiTimeUI.clockLabel(state(),r),r.measurement_kind==='baseline_report'?'起始体重':'',typeof r.conditions==='string'?r.conditions:''].filter(Boolean).join(' · ')||'当天记录')+'</small></span><b>'+(custom?customNumber(r[k]):fmt(r[k],2))+' <small>'+u+'</small></b>'+(custom?'<button type="button" class="icon-btn small" data-custom-edit="'+esc(r.record_id)+'" aria-label="编辑测量">'+icon('pencil',16)+'</button>':'')+'<button type="button" class="icon-btn small" data-remove="'+esc(r.record_id)+'" data-record-type="'+(custom?'custom_measurement':trendType)+'" aria-label="撤销此测量">'+icon('trash',16)+'</button></div>').join(''):'<p class="muted inset">暂无测量记录。</p>')+'</section></div>';
   }
-  let offlineStatus='应用内置，日记可离线使用';
-  function storageModeText(){
-    return JournalStore.mode==='idb'?'应用本机私有数据库':JournalStore.mode==='local'?'应用本机私有存储':'本次打开期间';
-  }
   const clearOptions={
     mealDay:{name:'清空当日饮食',info:'清理这个饮食日的餐次和每日汇总。体重和腰围会保留。'},
     food:{name:'删除常吃食物',info:'从常吃食物库中删除。已经记入饮食的食物名称和营养值会保留。'},
@@ -5507,7 +5522,7 @@ const App = (() => {
     }
   }
   function dataSection(key, title, cls = '', description = '') {
-    const attention = key === 'settings'
+    const attention = key === 'export'
       ? '<small class="data-menu-attention" id="backup-menu-attention" aria-live="polite" hidden></small>' : '';
     return '<details class="panel v13-data-section '+cls+'" data-data-section="'+key+'"'+
       (openDataSections.has(key)?' open':'')+'><summary><h2>'+title+'</h2>'+attention+icon('down',18)+
@@ -5527,17 +5542,23 @@ const App = (() => {
     return '<button type="button" class="bk-file-row" data-action="'+action+'">'+icon(symbol,18)+
       '<span>'+title+'</span><small>'+format+'</small></button>';
   }
+  function statCard(page, destination, count, label) {
+    return '<button type="button" data-nav="'+page+'" aria-label="'+count+label+'，打开'+destination+'">'+
+      '<span class="stat-number"><b>'+count+'</b>'+icon('chevron',12)+'</span><span>'+label+'</span></button>';
+  }
   function dataMarkup() {
-    const s = state(), foods = Model.activeFoods(s).length;
-    const measurements = Model.measurements(s,'weight').length + Model.measurements(s,'waist').length;
-    const meals = Model.activeRecords(s).filter(r=>r.type==='meal').length;
+    const s = state(), foods = Model.activeFoods(s).length, records = Model.activeRecords(s);
+    const meals = records.filter(r=>r.type==='meal').length;
+    const measurements = records.filter(r=>r.type==='weight'||r.type==='waist').length;
     const end = '</div></details>';
     const overview = '<section class="panel local-box">'+
-      panelHead('本机数据','','<button type="button" class="text-btn" data-nav="foods">查看食物库</button>')+
-      '<div class="local-count"><div><b>'+foods+'</b><span>种常吃食物</span></div><div><b>'+meals+
-      '</b><span>笔饮食</span></div><div><b>'+measurements+'</b><span>笔身体记录</span></div></div>'+
-      '<div class="tech-line"><span>保存位置</span><strong>'+storageModeText()+'</strong></div>'+
-      '<div class="tech-line"><span>离线打开</span><strong id="offline-status">'+esc(offlineStatus)+'</strong></div></section>';
+      panelHead('本机数据')+'<div class="local-count">'+
+      statCard('diary','日记',meals,'笔饮食')+statCard('foods','食物库',foods,'种常吃食物')+
+      statCard('trend','趋势',measurements,'笔身体记录')+'</div>'+
+      (JournalStore.mode==='local'&&!JournalStore.warning?'<p class="bk-meta">当前使用本机备用存储，记录可在下次打开时继续使用。</p>':'')+
+      '<div class="bk-setting-row local-updates"><div><h3>应用更新</h3>'+
+      '<p id="release-update-status" class="bk-meta" aria-live="polite"></p></div>'+
+      button('check-update','检查更新',null,'btn secondary')+'</div></section>';
 
     const save = dataSection('export','备份与导出')+
       '<section class="bk-group"><h3>保存为历史版本</h3><div id="bk-save-targets" aria-busy="true"></div></section>'+
@@ -5545,7 +5566,11 @@ const App = (() => {
       exportFileRow('backup','导出完整备份','JSON','download')+
       exportFileRow('export-foods','单独导出食物库','JSON','book')+
       exportFileRow('export-log','单独导出饮食与体重日志','JSON','file')+
-      exportFileRow('excel','导出 Excel 表格','XLSX','grid')+'</div></section>'+end;
+      exportFileRow('excel','导出 Excel 表格','XLSX','grid')+'</div></section>'+
+      '<section class="bk-group"><h3>备份频率与保留规则</h3>'+
+      '<p class="bk-meta">每个位置单独计时。开启自动备份后，有数据变化且距上次成功备份满 1 小时，食记会在打开期间保存新版本。</p>'+
+      '<p class="bk-meta">按本机自然日归档。当天的版本全部保留，过去 30 天每天保留最后一版，更早的每月保留一份完整备份。批量删除或覆盖恢复前的保护版本至少保留 30 天，手动锁定的版本保留至解锁。</p>'+
+      '<p class="bk-meta">卸载或清除应用数据会移除本机记录和历史版本。换机前可备份到网盘或导出完整 JSON。</p></section>'+end;
 
     const recover = dataSection('import','恢复与导入')+
       '<section class="bk-group"><h3>从历史版本恢复</h3><div id="bk-restore-targets" aria-busy="true"></div></section>'+
@@ -5556,12 +5581,7 @@ const App = (() => {
       BackupUI.recentGroup()+end;
 
     const settings = dataSection('settings','备份设置')+BackupUI.settingsGroups()+end;
-    const updates = dataSection('updates','应用更新')+
-      '<div class="bk-setting-row"><div><h3>食记 Android</h3><p class="bk-meta">当前版本 '+SHIJI_APP_VERSION+
-      '</p></div>'+button('check-update','检查更新',null,'btn secondary')+'</div>'+
-      '<div id="release-update-status" class="bk-meta" aria-live="polite"></div>'+end;
-
-    return head('数据管理','')+'<div class="data-layout">'+overview+save+recover+settings+updates+cleanupMarkup()+'</div>';
+    return head('数据管理','')+'<div class="data-layout">'+overview+save+recover+settings+cleanupMarkup()+'</div>';
   }
   function doExport(kind){
     if(kind==='backup'){BackupUI.exportCurrent().catch(e=>toast(e.message||'导出失败'));return;}
@@ -5844,17 +5864,6 @@ const App = (() => {
     document.addEventListener('visibilitychange',refreshClock);
     window.addEventListener('focus',refreshClock);
     window.addEventListener('shiji-clock-change',refreshClock);
-    if (DOWNLOADABLE_HTML) {
-      offlineStatus='应用内置，日记可离线使用';
-    } else if ('serviceWorker' in navigator && window.isSecureContext) {
-      const status=txt=>{offlineStatus=txt;const el=$('#offline-status');if(el)el.textContent=txt;};
-      status('正在准备');navigator.serviceWorker.register('./sw.js').then(reg=>{
-        if(reg.active){status('已就绪');return;}
-        const worker=reg.installing||reg.waiting;
-        if(worker)worker.addEventListener('statechange',()=>{if(worker.state==='activated')status('已就绪');if(worker.state==='redundant')status('未启用，可下载独立 HTML');});
-        navigator.serviceWorker.ready.then(()=>status('已就绪'));
-      }).catch(()=>status('未启用，可下载独立 HTML'));
-    }else offlineStatus='浏览器未启用离线缓存';
   }
   return {start,render,mutate,modal,closeModal,saveFile,openDataSection,confirmDeletion,confirmAction,clearData,toast,icon,fmt,unit,esc,get state(){return state();},get day(){return followToday?today():day;},get followingToday(){return followToday;},get page(){return page;}};
 })();
@@ -7044,7 +7053,7 @@ const ShijiUpdates = (() => {
   function refresh() {
     const label = document.getElementById('release-update-status');
     if (!label) return;
-    label.textContent = status || bridge()?.updateStatus?.() || '';
+    label.textContent = status || bridge()?.updateStatus?.() || '当前版本 ' + SHIJI_APP_VERSION;
     const control = document.querySelector('[data-action="check-update"]');
     if (control) control.disabled = busy;
   }
@@ -7414,16 +7423,11 @@ const BackupUI=(()=>{
   }
 
   function settingsGroups(){
-    return '<section class="bk-group" id="backup-local" aria-busy="true"></section>'+
-      '<section class="bk-group"><h3 id="bk-network-heading" tabindex="-1">网盘连接</h3>'+
+    return '<section class="bk-group"><h3 id="bk-network-heading" tabindex="-1">网盘连接</h3>'+
       '<div id="backup-targets" aria-busy="true"></div><div class="bk-add">'+
       btn('＋ 坚果云','setup','nutstore')+btn('＋ 123 云盘','setup','123pan')+
       btn('＋ 自定义 WebDAV','setup','webdav')+'</div>'+
-      '<p class="bk-meta">使用网盘的应用密码连接。可以读取备份目录的人也能读取其中的记录。</p></section>'+
-      '<section class="bk-group"><h3>备份频率与保留规则</h3>'+
-      '<p class="bk-meta">有数据变化，且距上次成功备份满 1 小时，食记会在打开时自动备份。每个目标单独计时。</p>'+
-      '<p class="bk-meta">当天保留每个成功版本，此前 30 天每天留最后一版，更早每月留一份完整备份。批量删除或覆盖恢复前的保护版本至少留 30 天，手动锁定的版本保留至解锁。</p>'+
-      '<p class="bk-meta">卸载或清除应用数据会移除本机记录和历史版本。换机前可备份到网盘或导出完整 JSON。</p></section>';
+      '<p class="bk-meta">使用网盘的应用密码连接。可以读取备份目录的人也能读取其中的记录。</p></section>';
   }
 
   function targetNotice(t){
@@ -7436,9 +7440,7 @@ const BackupUI=(()=>{
     if(t.working)return '处理中';
     if(t.blocked)return '待确认';
     if(t.error)return '备份异常';
-    if(!t.enabled)return t.lastSuccess?'自动备份已暂停':'自动备份未启用';
-    if(t.pending)return '待备份';
-    return t.lastSuccess?'已备份':'自动备份已启用';
+    return t.enabled&&t.pending?'待备份':'';
   }
 
   function targetRow(t,detail,actions,notes=''){
@@ -7450,10 +7452,13 @@ const BackupUI=(()=>{
   }
 
   function saveTarget(t){
-    const status=t.working||t.blocked||t.error||t.pending&&t.enabled?targetStatus(t):'';
-    const detail=[status,t.lastSuccess?'上次成功 '+time(t.lastSuccess):''].filter(Boolean).join(' · ');
+    const detail=[targetStatus(t),t.lastSuccess?'上次成功 '+time(t.lastSuccess):''].filter(Boolean).join(' · ');
+    const automatic='<button type="button" class="bk-auto" role="switch" aria-checked="'+Boolean(t.enabled)+
+      '" aria-label="'+esc(targetLabel(t)+'自动备份')+'" data-bk-action="enable" data-bk-id="'+esc(t.id)+'"'+
+      (busyActions.has('enable|'+t.id)?' disabled aria-busy="true"':'')+'>自动备份</button>';
     const action=t.blocked?btn('查看已有备份','review',t.id):btn('立即备份','backup',t.id);
-    return targetRow(t,detail,action);
+    const decision=t.blocked?'<div class="bk-actions">'+btn('保留当前数据继续','continue',t.id)+'</div>':'';
+    return targetRow(t,detail,automatic+action,targetNotice(t)+decision);
   }
 
   function recoveryTarget(t){
@@ -7461,14 +7466,26 @@ const BackupUI=(()=>{
       btn(t.blocked?'查看已有备份':'历史版本','history',t.id));
   }
 
-  function targetSettings(t){
-    const automatic=btn(t.enabled?'暂停自动备份':'启用自动备份','enable',t.id);
-    if(t.id==='local')return '<div class="bk-setting-row"><div><h3>本机自动备份</h3>'+
-      '<p class="bk-meta">'+esc(targetStatus(t))+'</p></div>'+automatic+'</div>'+targetNotice(t);
-    const connection=btn('测试连接','test',t.id)+btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id);
-    const decision=t.blocked?'<div class="bk-actions bk-decision">'+btn('查看已有备份','review',t.id)+
-      btn('保留当前数据继续','continue',t.id)+'</div>':'';
-    return targetRow(t,targetStatus(t),automatic+connection,targetNotice(t)+decision);
+  async function testConnection(t){
+    const body=App.modal('测试连接',targetLabel(t));
+    body.innerHTML='<p class="bk-meta" role="status">正在测试连接…</p><div class="bk-actions">'+
+      btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id)+'</div>';
+    const report=body.firstElementChild;
+    const active=()=>byId('sheet').open&&report.isConnected;
+    for(const b of body.querySelectorAll('[data-bk-action]')){
+      b.onclick=async()=>{
+        const finish=working(b);
+        try{
+          if(await run(b.dataset.bkAction,t.id)&&active())App.closeModal();
+        }catch(e){error(e);}finally{finish();}
+      };
+    }
+    try{
+      await api().test(t.id);
+      if(active())report.textContent='连接测试通过。';
+    }catch(e){
+      if(active()){report.className='bk-attention';report.textContent=e?.message||'连接测试失败，请检查地址和凭据。';}
+    }
   }
 
   const lastMarkup=new WeakMap();
@@ -7519,16 +7536,17 @@ const BackupUI=(()=>{
       const all=local?[local,...clouds]:clouds;
       const connect=available&&!clouds.length
         ?'<button type="button" class="text-btn bk-connect-link" data-bk-action="settings">连接网盘</button>':'';
-      fillRegion('bk-save-targets',all.map(saveTarget).join('')+connect);
-      fillRegion('bk-restore-targets',all.map(recoveryTarget).join('')+connect);
-      fillRegion('backup-local',local?targetSettings(local):'<p class="bk-meta">本机历史暂不可用。</p>');
-      fillRegion('backup-targets',clouds.map(targetSettings).join('')||'<p class="bk-meta">尚未连接网盘</p>');
+      const localNotice=local?'':'<p class="bk-meta">本机历史暂不可用。</p>';
+      fillRegion('bk-save-targets',localNotice+all.map(saveTarget).join('')+connect);
+      fillRegion('bk-restore-targets',localNotice+all.map(recoveryTarget).join('')+connect);
+      fillRegion('backup-targets',clouds.map(t=>targetRow(t,'',btn('测试连接','test',t.id))).join('')||
+        '<p class="bk-meta">尚未连接网盘</p>');
       const alerts=targets.filter(t=>t.blocked||t.error||t.cleanupHeld).length;
       menuAttention(alerts?alerts+' 项待处理':'');
     }catch(e){
       if(seq!==statusSeq||!el.isConnected)return;
       const warning='<p class="bk-attention">'+esc(e.message||'暂时无法读取备份目标。')+'</p>';
-      for(const id of ['bk-save-targets','bk-restore-targets','backup-local','backup-targets'])fillRegion(id,warning);
+      for(const id of ['bk-save-targets','bk-restore-targets','backup-targets'])fillRegion(id,warning);
       menuAttention('状态待核对');
     }
   }
@@ -7540,30 +7558,33 @@ const BackupUI=(()=>{
       case 'review':
         App.openDataSection('import');
         await history(id);return;
-      case 'setup':{
+      case 'setup':
+      case 'edit':{
+        const provider=action==='edit'?t.provider:id;
         const before=new Set((latest?.targets||[]).map(target=>target.id));
-        const after=await service.setup(id);
-        if(after?.cancelled||after?.canceled)break;
+        const after=await service.setup(provider,action==='edit'?id:undefined);
+        if(after?.cancelled||after?.canceled)return false;
         latest=after;
-        const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===id) ||
-          after.targets.find(target=>target.provider===id&&target.blocked);
+        const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===provider) ||
+          after.targets.find(target=>target.blocked&&(action==='edit'?target.id===id:target.provider===provider));
         if(connected?.blocked){App.openDataSection('import');await history(connected.id);return;}
         App.toast('连接设置已完成');break;
       }
-      case 'edit':{const result=await service.setup(t.provider,id);if(!result?.cancelled&&!result?.canceled)App.toast('连接设置已完成');break;}
-      case 'test':await service.test(id);App.toast('连接测试通过');break;
+      case 'test':await testConnection(t);return;
       case 'enable':if(t.enabled||await confirm({title:'启用自动备份',description:'允许食记在有数据变化且距上次成功满 1 小时时自动备份。',note:id==='local'?'本机版本保存在应用私有空间。':'备份内容将写入所选网盘。',confirmLabel:'启用'}))await service.enable(id,!t.enabled);break;
       case 'backup':{const result=await service.backupNow(id);App.toast(result?.message||'备份操作已完成');break;}
       case 'continue':
         if(await confirm({title:'保留当前数据继续',description:'目标已有历史，确认按本机当前状态开启独立备份？',note:'不会覆盖其他设备的备份。若本机为空，请先确认无需恢复历史。',confirmLabel:'确认继续'}))await service.continueCurrent(id);
         break;
       case 'forget':
-        if(await confirm({title:'断开网络备份',description:'停止此连接的自动备份并移除本机保存的连接凭据。',note:'网盘上的已有备份不会被删除。',confirmLabel:'断开连接',danger:true}))await service.forget(id);
+        if(!await confirm({title:'断开网络备份',description:'停止此连接的自动备份并移除本机保存的连接凭据。',note:'网盘上的已有备份不会被删除。',confirmLabel:'断开连接',danger:true}))return false;
+        await service.forget(id);
         break;
       case 'history':await history(id);return;
       case 'deleted':await deletedList();return;
     }
     await refresh();
+    return true;
   }
   async function history(id,deviceId='',year=''){
     const ticket=++historySeq,ownDevice=latest?.device?.id||latest?.device;

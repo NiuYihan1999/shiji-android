@@ -21,16 +21,11 @@ const BackupUI=(()=>{
   }
 
   function settingsGroups(){
-    return '<section class="bk-group" id="backup-local" aria-busy="true"></section>'+
-      '<section class="bk-group"><h3 id="bk-network-heading" tabindex="-1">网盘连接</h3>'+
+    return '<section class="bk-group"><h3 id="bk-network-heading" tabindex="-1">网盘连接</h3>'+
       '<div id="backup-targets" aria-busy="true"></div><div class="bk-add">'+
       btn('＋ 坚果云','setup','nutstore')+btn('＋ 123 云盘','setup','123pan')+
       btn('＋ 自定义 WebDAV','setup','webdav')+'</div>'+
-      '<p class="bk-meta">使用网盘的应用密码连接。可以读取备份目录的人也能读取其中的记录。</p></section>'+
-      '<section class="bk-group"><h3>备份频率与保留规则</h3>'+
-      '<p class="bk-meta">有数据变化，且距上次成功备份满 1 小时，食记会在打开时自动备份。每个目标单独计时。</p>'+
-      '<p class="bk-meta">当天保留每个成功版本，此前 30 天每天留最后一版，更早每月留一份完整备份。批量删除或覆盖恢复前的保护版本至少留 30 天，手动锁定的版本保留至解锁。</p>'+
-      '<p class="bk-meta">卸载或清除应用数据会移除本机记录和历史版本。换机前可备份到网盘或导出完整 JSON。</p></section>';
+      '<p class="bk-meta">使用网盘的应用密码连接。可以读取备份目录的人也能读取其中的记录。</p></section>';
   }
 
   function targetNotice(t){
@@ -43,9 +38,7 @@ const BackupUI=(()=>{
     if(t.working)return '处理中';
     if(t.blocked)return '待确认';
     if(t.error)return '备份异常';
-    if(!t.enabled)return t.lastSuccess?'自动备份已暂停':'自动备份未启用';
-    if(t.pending)return '待备份';
-    return t.lastSuccess?'已备份':'自动备份已启用';
+    return t.enabled&&t.pending?'待备份':'';
   }
 
   function targetRow(t,detail,actions,notes=''){
@@ -57,10 +50,13 @@ const BackupUI=(()=>{
   }
 
   function saveTarget(t){
-    const status=t.working||t.blocked||t.error||t.pending&&t.enabled?targetStatus(t):'';
-    const detail=[status,t.lastSuccess?'上次成功 '+time(t.lastSuccess):''].filter(Boolean).join(' · ');
+    const detail=[targetStatus(t),t.lastSuccess?'上次成功 '+time(t.lastSuccess):''].filter(Boolean).join(' · ');
+    const automatic='<button type="button" class="bk-auto" role="switch" aria-checked="'+Boolean(t.enabled)+
+      '" aria-label="'+esc(targetLabel(t)+'自动备份')+'" data-bk-action="enable" data-bk-id="'+esc(t.id)+'"'+
+      (busyActions.has('enable|'+t.id)?' disabled aria-busy="true"':'')+'>自动备份</button>';
     const action=t.blocked?btn('查看已有备份','review',t.id):btn('立即备份','backup',t.id);
-    return targetRow(t,detail,action);
+    const decision=t.blocked?'<div class="bk-actions">'+btn('保留当前数据继续','continue',t.id)+'</div>':'';
+    return targetRow(t,detail,automatic+action,targetNotice(t)+decision);
   }
 
   function recoveryTarget(t){
@@ -68,14 +64,26 @@ const BackupUI=(()=>{
       btn(t.blocked?'查看已有备份':'历史版本','history',t.id));
   }
 
-  function targetSettings(t){
-    const automatic=btn(t.enabled?'暂停自动备份':'启用自动备份','enable',t.id);
-    if(t.id==='local')return '<div class="bk-setting-row"><div><h3>本机自动备份</h3>'+
-      '<p class="bk-meta">'+esc(targetStatus(t))+'</p></div>'+automatic+'</div>'+targetNotice(t);
-    const connection=btn('测试连接','test',t.id)+btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id);
-    const decision=t.blocked?'<div class="bk-actions bk-decision">'+btn('查看已有备份','review',t.id)+
-      btn('保留当前数据继续','continue',t.id)+'</div>':'';
-    return targetRow(t,targetStatus(t),automatic+connection,targetNotice(t)+decision);
+  async function testConnection(t){
+    const body=App.modal('测试连接',targetLabel(t));
+    body.innerHTML='<p class="bk-meta" role="status">正在测试连接…</p><div class="bk-actions">'+
+      btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id)+'</div>';
+    const report=body.firstElementChild;
+    const active=()=>byId('sheet').open&&report.isConnected;
+    for(const b of body.querySelectorAll('[data-bk-action]')){
+      b.onclick=async()=>{
+        const finish=working(b);
+        try{
+          if(await run(b.dataset.bkAction,t.id)&&active())App.closeModal();
+        }catch(e){error(e);}finally{finish();}
+      };
+    }
+    try{
+      await api().test(t.id);
+      if(active())report.textContent='连接测试通过。';
+    }catch(e){
+      if(active()){report.className='bk-attention';report.textContent=e?.message||'连接测试失败，请检查地址和凭据。';}
+    }
   }
 
   const lastMarkup=new WeakMap();
@@ -126,16 +134,17 @@ const BackupUI=(()=>{
       const all=local?[local,...clouds]:clouds;
       const connect=available&&!clouds.length
         ?'<button type="button" class="text-btn bk-connect-link" data-bk-action="settings">连接网盘</button>':'';
-      fillRegion('bk-save-targets',all.map(saveTarget).join('')+connect);
-      fillRegion('bk-restore-targets',all.map(recoveryTarget).join('')+connect);
-      fillRegion('backup-local',local?targetSettings(local):'<p class="bk-meta">本机历史暂不可用。</p>');
-      fillRegion('backup-targets',clouds.map(targetSettings).join('')||'<p class="bk-meta">尚未连接网盘</p>');
+      const localNotice=local?'':'<p class="bk-meta">本机历史暂不可用。</p>';
+      fillRegion('bk-save-targets',localNotice+all.map(saveTarget).join('')+connect);
+      fillRegion('bk-restore-targets',localNotice+all.map(recoveryTarget).join('')+connect);
+      fillRegion('backup-targets',clouds.map(t=>targetRow(t,'',btn('测试连接','test',t.id))).join('')||
+        '<p class="bk-meta">尚未连接网盘</p>');
       const alerts=targets.filter(t=>t.blocked||t.error||t.cleanupHeld).length;
       menuAttention(alerts?alerts+' 项待处理':'');
     }catch(e){
       if(seq!==statusSeq||!el.isConnected)return;
       const warning='<p class="bk-attention">'+esc(e.message||'暂时无法读取备份目标。')+'</p>';
-      for(const id of ['bk-save-targets','bk-restore-targets','backup-local','backup-targets'])fillRegion(id,warning);
+      for(const id of ['bk-save-targets','bk-restore-targets','backup-targets'])fillRegion(id,warning);
       menuAttention('状态待核对');
     }
   }
@@ -147,30 +156,33 @@ const BackupUI=(()=>{
       case 'review':
         App.openDataSection('import');
         await history(id);return;
-      case 'setup':{
+      case 'setup':
+      case 'edit':{
+        const provider=action==='edit'?t.provider:id;
         const before=new Set((latest?.targets||[]).map(target=>target.id));
-        const after=await service.setup(id);
-        if(after?.cancelled||after?.canceled)break;
+        const after=await service.setup(provider,action==='edit'?id:undefined);
+        if(after?.cancelled||after?.canceled)return false;
         latest=after;
-        const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===id) ||
-          after.targets.find(target=>target.provider===id&&target.blocked);
+        const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===provider) ||
+          after.targets.find(target=>target.blocked&&(action==='edit'?target.id===id:target.provider===provider));
         if(connected?.blocked){App.openDataSection('import');await history(connected.id);return;}
         App.toast('连接设置已完成');break;
       }
-      case 'edit':{const result=await service.setup(t.provider,id);if(!result?.cancelled&&!result?.canceled)App.toast('连接设置已完成');break;}
-      case 'test':await service.test(id);App.toast('连接测试通过');break;
+      case 'test':await testConnection(t);return;
       case 'enable':if(t.enabled||await confirm({title:'启用自动备份',description:'允许食记在有数据变化且距上次成功满 1 小时时自动备份。',note:id==='local'?'本机版本保存在应用私有空间。':'备份内容将写入所选网盘。',confirmLabel:'启用'}))await service.enable(id,!t.enabled);break;
       case 'backup':{const result=await service.backupNow(id);App.toast(result?.message||'备份操作已完成');break;}
       case 'continue':
         if(await confirm({title:'保留当前数据继续',description:'目标已有历史，确认按本机当前状态开启独立备份？',note:'不会覆盖其他设备的备份。若本机为空，请先确认无需恢复历史。',confirmLabel:'确认继续'}))await service.continueCurrent(id);
         break;
       case 'forget':
-        if(await confirm({title:'断开网络备份',description:'停止此连接的自动备份并移除本机保存的连接凭据。',note:'网盘上的已有备份不会被删除。',confirmLabel:'断开连接',danger:true}))await service.forget(id);
+        if(!await confirm({title:'断开网络备份',description:'停止此连接的自动备份并移除本机保存的连接凭据。',note:'网盘上的已有备份不会被删除。',confirmLabel:'断开连接',danger:true}))return false;
+        await service.forget(id);
         break;
       case 'history':await history(id);return;
       case 'deleted':await deletedList();return;
     }
     await refresh();
+    return true;
   }
   async function history(id,deviceId='',year=''){
     const ticket=++historySeq,ownDevice=latest?.device?.id||latest?.device;

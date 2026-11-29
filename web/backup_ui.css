@@ -1,6 +1,17 @@
 /* Data menu summaries stay readable when a backup requires attention. */
 .data-layout { gap: 10px; }
 .data-layout > .local-box { margin-bottom: 4px; }
+.local-box .local-count > button {
+  display: grid; align-content: center; justify-items: center; gap: 3px; min-width: 0; min-height: 72px;
+  padding: 8px 3px; border: 1px solid #dce7de; border-radius: 12px; background: #f1f5f1;
+}
+.local-count .stat-number { display: flex; align-items: center; gap: 3px; color: var(--ink); }
+.local-count .stat-number .ic { color: var(--green); }
+.local-count > button:is(:hover,:focus-visible) { border-color: var(--green); background: #eaf2ec; }
+.local-count > button:active { background: #dfebe2; }
+.local-updates { padding-top: 12px; border-top: 1px solid var(--line); }
+.local-updates > div { flex: 1 1 120px; min-width: 0; }
+.local-updates .bk-meta { margin: 3px 0 0; }
 .data-layout > details > summary { min-height: 54px; }
 .data-layout > details > summary h2 { flex: 1; }
 .data-menu-attention { color: #815022; font-size: .8rem; font-weight: 600; }
@@ -19,6 +30,15 @@
 .bk-target-title small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .bk-setting-row > .bk-actions { margin: 0; }
 .data-layout .bk-actions .btn { min-height: 42px; }
+.bk-auto {
+  position: relative; display: inline-flex; align-items: center; align-self: center; min-height: 42px;
+  padding: 4px 41px 4px 2px; color: var(--green); font-size: .84rem; font-weight: 600; border-radius: 8px;
+}
+.bk-auto::before,.bk-auto::after { content: ''; position: absolute; top: 50%; transform: translateY(-50%); border-radius: 20px; }
+.bk-auto::before { right: 2px; width: 32px; height: 18px; background: #718077; }
+.bk-auto::after { right: 18px; width: 14px; height: 14px; background: white; }
+.bk-auto[aria-checked="true"]::before { background: var(--green); }
+.bk-auto[aria-checked="true"]::after { right: 4px; }
 .bk-connect-link { min-height: 42px; }
 .bk-files { display: grid; margin-top: 5px; }
 .bk-file-row { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 6px 1px; text-align: left; color: var(--green); }
