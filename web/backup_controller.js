@@ -1,6 +1,6 @@
 window.ShijiBackup = (() => {
   'use strict';
-  const VERSION = '1.5.0';
+  const VERSION = SHIJI_APP_VERSION;
   const HOUR = 3600000, DAY = 24 * HOUR;
   const controlPath = '_app/scheduler.json';
   const histories = new Map(), jobs = new Map(), failedAttempts = new Map();

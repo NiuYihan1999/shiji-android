@@ -28,25 +28,10 @@ def enhance(h):
     rep("""fullRow('all','同时清空食物库、所有日志和记录设置。')+'</section>';""","""fullRow('all','同时清空食物库、所有日志和记录设置。')+'</div></details>';""")
     start=h.index('  function dataMarkup() {')
     end=h.index('  function doExport(kind)',start)
-    h=h[:start]+"""  const openDataSections=new Set();
-  function dataSection(key,title,cls,description){
-    return '<details class="panel v13-data-section '+cls+'" data-data-section="'+key+'"'+(openDataSections.has(key)?' open':'')+'><summary><h2>'+title+'</h2>'+icon('down',18)+'</summary><div class="v13-section-content"><p class="muted v13-section-description">'+description+'</p>';
-  }
-  function dataMarkup() {
-    const foods=Model.activeFoods(state()).length,ms=Model.measurements(state(),'weight').length+Model.measurements(state(),'waist').length;
-    const mealCount=Model.activeRecords(state()).filter(r=>r.type==='meal').length;
-    return head('数据管理','')+'<div class="data-layout"><section class="panel local-box">'+panelHead('本机数据','','<button type="button" class="text-btn" data-nav="foods">查看食物库</button>')+'<div class="local-count"><div><b>'+foods+'</b><span>种常吃食物</span></div><div><b>'+mealCount+'</b><span>笔饮食</span></div><div><b>'+ms+'</b><span>笔身体记录</span></div></div>'+
-    '<div class="tech-line"><span>保存位置</span><strong>'+storageModeText()+'</strong></div><div class="tech-line"><span>离线打开</span><strong id="offline-status">'+esc(offlineStatus)+'</strong></div>'+
-    '<p class="coverage-note">记录保存在本机应用中。卸载、清除应用数据或换手机前，请把完整备份保存到其他设备或网盘。</p>'+
-    '<div class="v13-update-row">'+button('check-update','检查更新',null,'btn secondary')+'<small id="release-update-status" aria-live="polite"></small></div></section>'+
-    dataSection('import','导入备份数据','import-box','选择原食物库、饮食与体重日志，或食记导出的完整备份。')+
-    '<div class="v13-import-row">'+button('choose-import','选择备份文件',null,'btn primary')+'<span>JSON</span></div>'+
-    '<p class="coverage-note">确认导入前会显示合并结果。相同记录自动跳过，同一编号和版本的内容冲突会保留本机版本。</p><div id="import-error" class="inline-error" hidden role="alert"></div></div></details>'+
-    dataSection('export','导出与备份','export-box','完整备份可恢复食物、分组、自定义顺序和日志。')+
-    button('backup','导出完整备份','download','btn primary full')+'<div class="export-list">'+button('export-foods','单独导出食物库','file','row-button')+button('export-log','单独导出饮食与体重日志','file','row-button')+button('excel','导出 Excel 表格','grid','row-button')+'</div></div></details>'+
-    cleanupMarkup()+'</div>';
-  }
-"""+h[end:]
+    h=h[:start]+(ROOT/'data_page.js').read_text(encoding='utf-8')+h[end:]
+    rep('  function render(){\n', '  function render(){\n    rememberDataSections();\n')
+    rep('data-nav="data">去导入', 'data-action="import-tab">去导入')
+    rep("case 'import-tab':navigate('data');return;", "case 'import-tab':openDataSection('import','[data-action=choose-import]');return;")
     start=h.index('    let dragDepth=0;',h.index('  function bindDataImport(){'))
     end=h.index('  function groupImportSummary',start)
     h=h[:start]+"""    // Reject external file drops; the file chooser is the only import entry.
@@ -60,11 +45,6 @@ def enhance(h):
   }
 """+h[end:]
     rep("    bindDataImport();","""    bindDataImport();
-    $('#main').addEventListener('toggle',event=>{
-      const key=event.target.dataset.dataSection;
-      if(!key||!event.target.isConnected)return;
-      if(event.target.open)openDataSections.add(key);else openDataSections.delete(key);
-    },true);
     ShijiMealHold.bind($('#main'),(id,index)=>{
       if(page!=='diary'||syncing||document.querySelector('dialog[open]')||JournalStore.readonly)return false;
       Forms.editMeal(id);

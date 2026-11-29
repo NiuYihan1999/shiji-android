@@ -1,6 +1,6 @@
 const BackupUI=(()=>{
   const esc=x=>App.esc(x??''), api=()=>window.ShijiBackup, db=()=>window.BackupData||BackupData;
-  const version='1.5.0', schema='1.0', byId=id=>document.getElementById(id);
+  const version=SHIJI_APP_VERSION, schema='1.0', byId=id=>document.getElementById(id);
   const providers={local:'本机历史',nutstore:'坚果云','123pan':'123 云盘',webdav:'自定义 WebDAV'};
   const time=x=>{if(!x)return '尚无';const d=new Date(x);return Number.isNaN(+d)?String(x):d.toLocaleString('zh-CN',{hour12:false});};
   const progressLabels={setup:'连接设置中…',edit:'连接设置中…',test:'测试连接中…',backup:'正在备份…',enable:'正在处理…',continue:'正在处理…',forget:'正在断开…',history:'正在读取…',deleted:'正在读取…',restore:'正在恢复…',merge:'正在合并…',lock:'正在设置…',export:'正在导出…',repair:'正在检查并重建…'};
@@ -14,44 +14,139 @@ const BackupUI=(()=>{
   const full=d=>db().isFullBackup?db().isFullBackup(d):d&&typeof d==='object'&&(String(d.format||'').startsWith('shiji-backup')||(d.foodsDoc&&d.logDoc));
   let latest=null, statusSeq=0, historySeq=0;
   const busyActions=new Set();
-  function markup(){
-    return '<div class="backup-area"><section class="panel"><h2>本机历史</h2><span class="bk-subtitle">自动留存备份版本，支持恢复、锁定与导出。</span><div id="backup-local"><p class="bk-list-empty">正在读取备份状态…</p></div></section>'+
-    '<section class="panel"><h2>网络备份</h2><span class="bk-subtitle">备份直接存入自己的网盘，多个目标独立运行。</span><div id="backup-targets"></div><div class="bk-add">'+btn('＋ 坚果云','setup','nutstore')+btn('＋ 123 云盘','setup','123pan')+btn('＋ 自定义 WebDAV','setup','webdav')+'</div><p class="bk-meta">能读取该网盘目录的人也能读取备份内容。凭据不进入备份。</p></section>'+
-    '<section class="panel bk-recent"><div><h2>最近删除</h2><span class="bk-subtitle" id="backup-recent-deleted">普通单项删除可在 30 天内找回。</span></div>'+btn('查看','deleted')+'</section>'+
-    '<section class="panel" style="grid-column:1/-1"><h2>保留规则</h2><p class="bk-meta">有数据变动且距上次成功备份满 1 小时时自动备份。当天留各成功版本；此前 30 天每天留最后一版；更早每月保留一份完整月档。批量删除或覆盖恢复前的保护版本至少保留 30 天，手动锁定版本保留至解除。</p><p class="bk-meta">本机历史随应用卸载而消失。换机前请确认网络备份，或手动导出完整 JSON 到其他设备。</p></section></div>';
+  function recentGroup(){
+    return '<section class="bk-group bk-setting-row"><div><h3>最近删除</h3>'+
+      '<p class="bk-meta" id="backup-recent-deleted">可找回 30 天内删除的单项记录。</p></div>'+
+      btn('查看最近删除','deleted')+'</section>';
   }
-  function targetCard(t){
-    const local=t.id==='local',blocked=!!t.blocked, pending=!!t.pending;
-    const state=t.working?'正在备份':blocked?'待确认':t.error?'备份异常':!t.enabled?(t.lastSuccess?'已暂停':'未启用'):pending?'待备份':t.lastSuccess?'已备份':'等待备份';
-    return '<article class="bk-target"><div class="bk-target-head"><strong>'+esc(targetLabel(t))+'</strong><span class="bk-badge '+(blocked||t.error||pending?'warn':!t.enabled?'off':'')+'">'+state+'</span></div><div class="bk-meta">上次成功：'+esc(time(t.lastSuccess))+'</div>'+
-      (t.error?'<div class="bk-attention">'+esc(t.error.message||t.error)+'</div>':'')+
-      (t.cleanupHeld?'<div class="bk-attention">有备份文件尚待核对，自动清理已暂停。可在历史版本中再次修复索引。</div>':'')+
-      (blocked?'<div class="bk-attention">'+esc(t.blockMessage||'目标已有历史，当前写入已暂停。请先查看已有版本，再决定恢复或保留本机数据继续。')+'</div>':'')+
-      '<div class="bk-actions">'+btn(blocked?'查看已有备份':'历史版本','history',t.id,true)+(!blocked?btn('立即备份','backup',t.id):btn('保留当前数据继续','continue',t.id))+
-      btn(t.enabled?'暂停自动备份':'启用自动备份','enable',t.id)+(!local?btn('测试连接','test',t.id)+btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id):'')+'</div></article>';
+
+  function settingsGroups(){
+    return '<section class="bk-group" id="backup-local" aria-busy="true"></section>'+
+      '<section class="bk-group"><h3 id="bk-network-heading" tabindex="-1">网盘连接</h3>'+
+      '<div id="backup-targets" aria-busy="true"></div><div class="bk-add">'+
+      btn('＋ 坚果云','setup','nutstore')+btn('＋ 123 云盘','setup','123pan')+
+      btn('＋ 自定义 WebDAV','setup','webdav')+'</div>'+
+      '<p class="bk-meta">使用网盘的应用密码连接。可以读取备份目录的人也能读取其中的记录。</p></section>'+
+      '<section class="bk-group"><h3>备份频率与保留规则</h3>'+
+      '<p class="bk-meta">有数据变化，且距上次成功备份满 1 小时，食记会在打开时自动备份。每个目标单独计时。</p>'+
+      '<p class="bk-meta">当天保留每个成功版本，此前 30 天每天留最后一版，更早每月留一份完整备份。批量删除或覆盖恢复前的保护版本至少留 30 天，手动锁定的版本保留至解锁。</p>'+
+      '<p class="bk-meta">卸载或清除应用数据会移除本机记录和历史版本。换机前可备份到网盘或导出完整 JSON。</p></section>';
   }
+
+  function targetNotice(t){
+    const messages=[t.error?.message||t.error,t.blockMessage,
+      t.cleanupHeld?'有备份文件待核对，自动清理已暂停。可在历史版本中检查索引。':''];
+    return messages.filter(Boolean).map(text=>'<p class="bk-attention">'+esc(text)+'</p>').join('');
+  }
+
+  function targetStatus(t){
+    if(t.working)return '处理中';
+    if(t.blocked)return '待确认';
+    if(t.error)return '备份异常';
+    if(!t.enabled)return t.lastSuccess?'自动备份已暂停':'自动备份未启用';
+    if(t.pending)return '待备份';
+    return t.lastSuccess?'已备份':'自动备份已启用';
+  }
+
+  function targetRow(t,detail,actions,notes=''){
+    const name=t.id==='local'?'本机':targetLabel(t);
+    return '<article class="bk-target-row" aria-label="'+esc(name)+'"><div class="bk-setting-row">'+
+      '<div class="bk-target-title"><strong>'+esc(name)+'</strong>'+
+      (detail?'<small>'+esc(detail)+'</small>':'')+'</div>'+
+      '<div class="bk-actions">'+actions+'</div></div>'+notes+'</article>';
+  }
+
+  function saveTarget(t){
+    const status=t.working||t.blocked||t.error||t.pending&&t.enabled?targetStatus(t):'';
+    const detail=[status,t.lastSuccess?'上次成功 '+time(t.lastSuccess):''].filter(Boolean).join(' · ');
+    const action=t.blocked?btn('查看已有备份','review',t.id):btn('立即备份','backup',t.id);
+    return targetRow(t,detail,action);
+  }
+
+  function recoveryTarget(t){
+    return targetRow(t,t.blocked?'已有历史版本待核对':'',
+      btn(t.blocked?'查看已有备份':'历史版本','history',t.id));
+  }
+
+  function targetSettings(t){
+    const automatic=btn(t.enabled?'暂停自动备份':'启用自动备份','enable',t.id);
+    if(t.id==='local')return '<div class="bk-setting-row"><div><h3>本机自动备份</h3>'+
+      '<p class="bk-meta">'+esc(targetStatus(t))+'</p></div>'+automatic+'</div>'+targetNotice(t);
+    const connection=btn('测试连接','test',t.id)+btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id);
+    const decision=t.blocked?'<div class="bk-actions bk-decision">'+btn('查看已有备份','review',t.id)+
+      btn('保留当前数据继续','continue',t.id)+'</div>':'';
+    return targetRow(t,targetStatus(t),automatic+connection,targetNotice(t)+decision);
+  }
+
+  const lastMarkup=new WeakMap();
+  function fillRegion(id,markup){
+    const region=byId(id);
+    if(!region||lastMarkup.get(region)===markup)return;
+    const old=region.contains(document.activeElement)?document.activeElement.closest('[data-bk-action]'):null;
+    region.innerHTML=markup;
+    region.removeAttribute('aria-busy');
+    lastMarkup.set(region,markup);
+    if(old){
+      const replacement=[...region.querySelectorAll('[data-bk-action]')].find(b=>
+        b.dataset.bkAction===old.dataset.bkAction && b.dataset.bkId===old.dataset.bkId && !b.disabled);
+      replacement?.focus({preventScroll:true});
+    }
+  }
+
+  function menuAttention(label){
+    const badge=byId('backup-menu-attention');
+    if(!badge)return;
+    if(badge.textContent!==label)badge.textContent=label;
+    badge.hidden=!label;
+  }
+
   async function refresh(){
-    const el=byId('backup-local');if(!el)return;
+    const el=byId('bk-save-targets');
+    if(!el)return;
     const seq=++statusSeq;
+    const available=typeof window.ShijiNative?.backupRequest==='function';
+    document.querySelectorAll('[data-bk-action="setup"]').forEach(b=>{
+      const busy=busyActions.has('setup|'+b.dataset.bkId);
+      b.disabled=!available||busy;
+      b.textContent=busy?progressLabels.setup:'＋ '+providers[b.dataset.bkId];
+      if(!available)b.title='请在安卓版食记中设置网盘连接';
+    });
+    // Deleted items and file imports remain usable if a target cannot be read.
     try{
-      const s=await api().status();if(seq!==statusSeq||!el.isConnected)return;
+      const deleted=await db().listDeleted();
+      if(seq!==statusSeq||!el.isConnected)return;
+      byId('backup-recent-deleted').textContent=deleted.length
+        ?'可找回 '+deleted.length+' 项 · 保留 30 天':'暂无可找回项目 · 保留 30 天';
+    }catch(_){}
+    try{
+      const s=await api().status();
+      if(seq!==statusSeq||!el.isConnected)return;
       latest=s;
-      const targets=s.targets||[],local=targets.find(x=>x.id==='local');
-      el.innerHTML=local?targetCard(local):'<p class="bk-list-empty">本机历史暂不可用。</p>';
-      byId('backup-targets').innerHTML=targets.filter(x=>x.id!=='local').map(targetCard).join('')||'<p class="bk-meta">尚未连接网盘。</p>';
-      document.querySelectorAll('[data-bk-action="setup"]').forEach(x=>{
-        const busy=busyActions.has('setup|'+x.dataset.bkId);
-        x.disabled=!window.ShijiNative||busy;
-        x.textContent=busy?progressLabels.setup:'＋ '+providers[x.dataset.bkId];
-        if(!window.ShijiNative)x.title='仅 Android 应用内支持网络连接';
-      });
-      const deleted=await db().listDeleted();if(seq===statusSeq&&byId('backup-recent-deleted'))byId('backup-recent-deleted').textContent=deleted.length+' 项可找回 · 保留 30 天';
-    }catch(e){if(seq===statusSeq&&el.isConnected)el.innerHTML='<p class="bk-attention">'+esc(e.message||'暂无法读取备份状态')+'</p>';}
+      const targets=s.targets||[],local=targets.find(t=>t.id==='local'),clouds=targets.filter(t=>t.id!=='local');
+      const all=local?[local,...clouds]:clouds;
+      const connect=available&&!clouds.length
+        ?'<button type="button" class="text-btn bk-connect-link" data-bk-action="settings">连接网盘</button>':'';
+      fillRegion('bk-save-targets',all.map(saveTarget).join('')+connect);
+      fillRegion('bk-restore-targets',all.map(recoveryTarget).join('')+connect);
+      fillRegion('backup-local',local?targetSettings(local):'<p class="bk-meta">本机历史暂不可用。</p>');
+      fillRegion('backup-targets',clouds.map(targetSettings).join('')||'<p class="bk-meta">尚未连接网盘</p>');
+      const alerts=targets.filter(t=>t.blocked||t.error||t.cleanupHeld).length;
+      menuAttention(alerts?alerts+' 项待处理':'');
+    }catch(e){
+      if(seq!==statusSeq||!el.isConnected)return;
+      const warning='<p class="bk-attention">'+esc(e.message||'暂时无法读取备份目标。')+'</p>';
+      for(const id of ['bk-save-targets','bk-restore-targets','backup-local','backup-targets'])fillRegion(id,warning);
+      menuAttention('状态待核对');
+    }
   }
   async function confirm(opts){return App.confirmAction(opts);}
   async function run(action,id){
     const service=api(),t=latest?.targets?.find(x=>x.id===id);
     switch(action){
+      case 'settings':App.openDataSection('settings','#bk-network-heading');return;
+      case 'review':
+        App.openDataSection('import');
+        await history(id);return;
       case 'setup':{
         const before=new Set((latest?.targets||[]).map(target=>target.id));
         const after=await service.setup(id);
@@ -59,7 +154,7 @@ const BackupUI=(()=>{
         latest=after;
         const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===id) ||
           after.targets.find(target=>target.provider===id&&target.blocked);
-        if(connected?.blocked){await history(connected.id);return;}
+        if(connected?.blocked){App.openDataSection('import');await history(connected.id);return;}
         App.toast('连接设置已完成');break;
       }
       case 'edit':{const result=await service.setup(t.provider,id);if(!result?.cancelled&&!result?.canceled)App.toast('连接设置已完成');break;}
@@ -250,6 +345,6 @@ const BackupUI=(()=>{
     byId('sheet').addEventListener('close',()=>{historySeq++;});
     refresh();
   }
-  return {markup,start,refresh,routeImport,exportCurrent,showPreview};
+  return {recentGroup,settingsGroups,start,refresh,routeImport,exportCurrent,showPreview};
 })();
 window.BackupUI=BackupUI;

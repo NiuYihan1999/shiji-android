@@ -13,13 +13,31 @@ args = parser.parse_args()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=args.chromium)
     try:
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 393, "height": 850})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8",
                                                   body=asset.read_bytes()))
         page.goto(url)
         page.wait_for_function("() => window.BackupData?.writable()")
+        data_tab = page.locator('#mobile-nav [data-nav="data"]')
+        data_tab.click()
+        overview = page.locator(".data-layout > :first-child")
+        menus = page.locator(".data-layout > details")
+        assert overview.locator("h2").inner_text() == "本机数据"
+        assert menus.evaluate_all("rows => rows.map(row => row.dataset.dataSection)") == [
+            "export", "import", "settings", "updates", "cleanup"
+        ]
+        assert page.locator(".data-layout > *").count() == 6
+        assert not page.locator(".data-layout > details[open]").count()
+        recovery = page.locator('details[data-data-section="import"]')
+        recovery.locator("summary").click()
+        page.evaluate("App.render()")
+        assert recovery.locator('[data-action="choose-import"]').is_visible()
+        page.reload()
+        page.wait_for_function("() => window.BackupData?.writable()")
+        data_tab.click()
+        assert menus.count() == 5 and not page.locator(".data-layout > details[open]").count()
         page.evaluate("""async () => {
           const add = name => JournalStore.change(s => Model.addFood(s, {
             name, amount:100, unit:'g', nutrients:{protein_g:3}

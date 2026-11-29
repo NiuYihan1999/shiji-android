@@ -5,6 +5,8 @@ silently remove a feature, and the upstream website remains independent.
 """
 from pathlib import Path
 import argparse
+import json
+import xml.etree.ElementTree as ET
 from diary_v11 import enhance as enhance_dates
 from foods_v11 import enhance as enhance_foods
 from journal_ui import enhance as enhance_journal
@@ -40,6 +42,10 @@ def build(base, output):
     h = base.read_text(encoding='utf-8')
     if 'const DOWNLOADABLE_HTML = true;' not in h:
         raise ValueError('Use a canonical standalone HTML build, not PWA index.html')
+    manifest = ET.parse(ROOT.parent / 'app/src/main/AndroidManifest.xml').getroot()
+    version = manifest.attrib['{http://schemas.android.com/apk/res/android}versionName']
+    entry = 'const DOWNLOADABLE_HTML = true;'
+    h = replace(h, entry, entry + '\nconst SHIJI_APP_VERSION = ' + json.dumps(version) + ';')
     h = replace(h, '</style>', '\n' + (ROOT / 'ai.css').read_text(encoding='utf-8') + '\n</style>')
     h = replace(h, "    const defaultDay = App.day;\n    const body = App.modal('粘贴录入', '可一次粘贴多餐和多种常吃食物。');", "    const direct = options && options.payload;\n    const defaultDay = options?.day || App.day;\n    const body = App.modal(direct ? '核对 AI 估算' : '粘贴录入', direct ? '估算仅供参考；检查日期、食用量和需要保存的项目。' : '可一次粘贴多餐和多种常吃食物。');")
     h = replace(h, '  function open() {\n    const direct =', '  function open(options) {\n    const direct =')
