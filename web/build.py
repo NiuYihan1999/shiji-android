@@ -17,6 +17,13 @@ from ui_v13 import enhance as enhance_interface_v13
 from ai_session_v13 import enhance as enhance_ai_session
 from undo_v13 import enhance as enhance_undo
 from updates_v13 import enhance as enhance_updates
+from meal_edit_v14 import enhance as enhance_meal_edit
+from portion_model_v14 import enhance as enhance_portions
+from portion_form_v14 import enhance as enhance_portion_form
+from custom_trends_v14 import enhance as enhance_custom_trends
+from food_names_v14 import enhance as enhance_food_names
+from estimate_portions_v14 import enhance as enhance_estimate_portions
+from export_v14 import enhance as enhance_workbook
 
 ROOT = Path(__file__).resolve().parent
 
@@ -137,6 +144,13 @@ def build(base, output):
     h = enhance_ai_session(h)
     h = enhance_undo(h)
     h = enhance_updates(h)
+    h = enhance_meal_edit(h)
+    h = enhance_portions(h)
+    h = enhance_portion_form(h)
+    h = enhance_custom_trends(h)
+    h = enhance_food_names(h)
+    h = enhance_estimate_portions(h)
+    h = enhance_workbook(h)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(h, encoding='utf-8')
 

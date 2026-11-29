@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l2RbGsP0WBuqvZh8Be216DCnfsUe/2DCpRsYTa6h3gc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o6R/172BMGRfyLlzBNUiySSVu3+zYR2XIfnbdgdJ4R4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="application-name" content="食记">
@@ -513,6 +513,41 @@ label:has(input:focus-visible):not(.date-label):not(.ef-search){outline:none}
 }
 body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 
+.ef-meal-edit-meta{display:grid;gap:8px;padding:12px;border:1px solid var(--border,#d8e2d9);border-radius:12px}
+.ef-meal-edit-meta .ef-hint{margin:0}
+.ef-edit-time-row{grid-column:1/-1;display:flex;align-items:end;gap:12px}
+.ef-edit-time-row .field{flex:1;min-width:0}
+.ef-edit-time-row .text-btn{flex:none;min-height:42px}
+
+
+.ef-chips [data-portion-choice][aria-pressed="true"]{border-color:var(--accent,#1b7f66);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
+/* The portion editor follows existing nutrition/basis cards and button palette. */
+.portion-editor-rows{display:grid;gap:10px}
+.portion-editor-rows:empty{display:none}
+.portion-editor-row{display:grid;gap:9px;min-width:0;padding:10px;border:1px solid var(--line);background:white;border-radius:12px}
+.portion-row-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.portion-row-head strong{font-size:13px;color:var(--ink)}
+.portion-row-actions{display:flex;gap:4px;flex:none}
+.portion-row-actions button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:40px;min-height:44px;padding:5px 7px;border-radius:9px;background:#f4f7f3;color:var(--green);font-size:12px;font-weight:600}
+.portion-row-actions button:focus-visible{outline:2px solid var(--green)}
+.portion-row-actions .portion-rebase svg{width:18px;height:18px}
+.portion-row-actions .portion-remove{color:#9a4939;background:#fbf4f0}
+.portion-equation{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:7px;align-items:start}
+.portion-equation-side{display:grid;gap:5px;min-width:0}
+.portion-equation-side small,.portion-default small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.portion-equation-side .ef-field,.portion-default .ef-field{font-size:12px}
+.portion-editor-row input{min-width:0;width:100%}
+.portion-equals{font-weight:700;color:var(--green);align-self:start;padding-top:34px}
+.portion-default{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:end}
+.portion-default small{padding:0 0 12px}
+.portion-editor-add{width:100%;min-height:44px}
+
+
+.custom-chooser{margin-bottom:12px}.custom-selection{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}.custom-selection .field{flex:1 1 140px;min-width:0}.custom-selection>.btn{white-space:nowrap;flex-shrink:0}.custom-chooser select{display:block;width:100%;max-width:100%;min-height:44px;padding:8px 10px;background:white;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit}.custom-selection .field>span{color:var(--muted);font-size:.86rem;display:block;margin-bottom:4px}.trend-history .hist-row:has([data-custom-edit]){gap:6px}.custom-chooser h2,.trend-history .hist-row b{overflow-wrap:anywhere}.trend-filters .segment button{white-space:nowrap;padding-inline:9px}@media(max-width:600px){.period-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Name conflicts must scroll with the review, not overlay its content. */
+.same-name-choices:not([hidden]){display:grid;gap:12px}
+.same-name-choices select,[data-import-food-conflict]{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;color:inherit;font:inherit}
+[data-import-food-conflict]{margin-top:8px}
 </style>
 </head>
 <body>
@@ -795,7 +830,7 @@ const legacyFoodGrouping=(()=>{
  * The device timezone is only consulted when making a new record. */
 const DietClock=(()=>{
   'use strict';
-  const timedTypes=new Set(['meal','weight','waist']);
+  const timedTypes=new Set(['meal','weight','waist','custom_measurement']);
   const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
   const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
   const validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -915,7 +950,7 @@ const DietClock=(()=>{
     const aw=wall(s,a),bw=wall(s,b);
     const dayOrder=ad.localeCompare(bd);
     if(dayOrder)return dayOrder;
-    const measurements=[a,b].every(r=>r.type==='weight'||r.type==='waist');
+    const measurements=[a,b].every(r=>['weight','waist','custom_measurement'].includes(r.type));
     const ax=aw.time?absoluteTime(a.measured_at):NaN,bx=bw.time?absoluteTime(b.measured_at):NaN;
     // The last measurement of a dietary day is the one that actually
     // occurred last. A trip west or the autumn DST fold can make its
@@ -1012,10 +1047,125 @@ const DietClock=(()=>{
     // Model owns cache maintenance; freeze facts before changing the rule.
     return Model.setDayCutoff(s,hhmm);
   }
-  return {cutoff,setCutoff,today,wall,effectiveDay,nowWall,fromDietSelection,fromWall,
+  function editedMealWall(s,previous,day,time){
+    need(validDay(day),'请选择有效的所属饮食日');
+    need(time===''||time===null||validTime(time),'请选择有效的实际时间');
+    if(!time)return {day,at:null,wall:{day,time:null,timezone:null}};
+    const old=wall(s,previous), civilDay=time<cutoff(s)?shift(day,1):day;
+    // Date-only records have no source clock; a newly supplied clock is
+    // entered in the current zone. Unknown legacy zones remain unknown.
+    const timezone=old.time?old.timezone:deviceZone();
+    let at=null;
+    if(validZone(timezone)){
+      at=instantForWall(civilDay,time,timezone);
+      need(at!==null,'记录时区没有这个时间，请改选时间');
+    }else if(typeof timezone==='string'&&/^(Z|[+-]\d{2}:?\d{2})$/i.test(timezone)){
+      const ms=Date.parse(civilDay+'T'+time+':00'+timezone);
+      if(Number.isFinite(ms))at=new Date(ms).toISOString();
+    }
+    return {day,at,wall:{day:civilDay,time,timezone}};
+  }
+  return {editedMealWall,cutoff,setCutoff,today,wall,effectiveDay,nowWall,fromDietSelection,fromWall,
     defaultMealTime,deviceZone,dayForWall,compare,validTime,validWall,fromInstant,freezeDoc,needsMigration};
 })();
 
+
+// Unit conversion contract: base_amount units of food.basis.unit equals unit_amount units of unit.
+const PortionUnits=(()=>{
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  const positive=x=>typeof x==='number'&&x>0&&Number.isFinite(x);
+  const known=x=>typeof x==='number'&&x>=0&&Number.isFinite(x);
+  const text=x=>typeof x==='string'&&x.trim().length>0;
+  const key=u=>Model.unitLabel(String(u??'').normalize('NFKC').trim()).trim().toLowerCase();
+  const require=(v,m)=>{if(!v)throw Error(m);return v;};
+  function convert(q,from,to){
+    require(positive(q)&&positive(from)&&positive(to),'份量换算需要有效的正数');
+    // Prefer a ratio first; recover from intermediate overflow/underflow where possible.
+    let n=q/from*to;
+    if(!positive(n))n=q*(to/from);
+    if(!positive(n))n=q*to/from;
+    require(positive(n),'换算数量超出支持范围');
+    // Remove binary rounding noise from simple finite decimal conversions.
+    const neat=Number(n.toPrecision(15));
+    return positive(neat)&&Math.abs(neat-n)<=Math.abs(n)*Number.EPSILON*2?neat:n;
+  }
+  function normalize(food,{strict=false}={}){
+    const basis=food?.basis, out=[],seen=new Set([key(basis?.unit)]);
+    if(!basis||!positive(basis.amount)||!text(basis.unit)){
+      if(strict)throw Error('请先填写有效的基准量及单位');
+      return out;
+    }
+    function append(row){
+      try{
+        require(row&&text(row.unit)&&positive(row.base_amount)&&positive(row.unit_amount)&&positive(row.default_amount),'自定义单位及换算、默认数量必须有效且大于 0');
+        const unit=row.unit.trim(),k=key(unit);
+        require(k&&!seen.has(k),'自定义单位「'+unit+'」重复或与基准单位相同');
+        convert(row.default_amount,row.unit_amount,row.base_amount);
+        seen.add(k);
+        out.push({unit,base_amount:row.base_amount,unit_amount:row.unit_amount,default_amount:row.default_amount});
+      }catch(e){if(strict)throw e;}
+    }
+    if(food.portion_units!==undefined){
+      if(!Array.isArray(food.portion_units)){if(strict)throw Error('自定义单位须为数组');return out;}
+      for(const row of food.portion_units)append(row);
+      return out;
+    }
+    // Legacy quantity hints may be migrated only when the old data explicitly establishes a conversion.
+    for(const row of Array.isArray(food.usual_servings)?food.usual_servings:[]){
+      if(!row||!text(row.unit)||!positive(row.amount)||seen.has(key(row.unit)))continue;
+      let baseAmount;
+      if(key(basis.unit)==='g'&&positive(row.weight_g))baseAmount=row.weight_g;
+      else if(key(row.unit)==='个'&&positive(basis.pieces_per_portion||basis.pieces_per_serving)){
+        try{baseAmount=convert(row.amount,basis.pieces_per_portion||basis.pieces_per_serving,basis.amount);}catch(_){continue;}
+      }
+      if(positive(baseAmount))append({unit:row.unit,base_amount:baseAmount,unit_amount:row.amount,default_amount:row.amount});
+    }
+    return out;
+  }
+  function choices(food){
+    return [{unit:food.basis.unit,base_amount:food.basis.amount,unit_amount:food.basis.amount,default_amount:food.basis.amount},...normalize(food)];
+  }
+  function baseAmount(food,q,unit=food.basis.unit){
+    const row=choices(food).find(r=>key(r.unit)===key(unit));
+    require(row,'食用单位不存在，请重新选择');
+    return convert(q,row.unit_amount,row.base_amount);
+  }
+  function ratio(food,q,unit){return convert(baseAmount(food,q,unit),food.basis.amount,1);}
+  function scaled(n,r){if(!known(n))return n;const value=n*r;if(!known(value)||(n>0&&value===0))throw Error('营养换算超出支持范围');return value;}
+  function scaleMap(n,r){return Object.fromEntries(Object.entries(n||{}).map(([k,v])=>[k,scaled(v,r)]));}
+  function rebase(food,unit){
+    const old=food.basis, rows=normalize(food,{strict:true});
+    const selected=rows.find(row=>key(row.unit)===key(unit));
+    require(selected,'请先选择要设为基准的自定义单位');
+    const r=ratio(food,selected.default_amount,selected.unit), next=clone(food);
+    next.basis={...old,unit:selected.unit,amount:selected.default_amount};
+    next.nutrients_per_basis=scaleMap(food.nutrients_per_basis,r);
+    if(food.known_nutrient_subtotals)next.known_nutrient_subtotals=scaleMap(food.known_nutrient_subtotals,r);
+    for(const k of Object.keys(next.basis)){
+      if(k==='edible_weight_g'||/^((meat_)?pieces_per_)/.test(k))next.basis[k]=scaled(next.basis[k],r);
+    }
+    for(const k of ['energy_estimate_range_per_basis_kcal','energy_estimate_range_kcal']){
+      const value=next[k];if(Array.isArray(value))next[k]=value.map(n=>scaled(n,r));
+      else if(value&&typeof value==='object')next[k]={...value,low:scaled(value.low,r),high:scaled(value.high,r)};
+    }
+    // Express each relationship as one complete new basis on the left.
+    // Compute once in the old unit, then convert into each retained unit.
+    const oldQuantity=baseAmount(food,selected.default_amount,selected.unit);
+    next.portion_units=[
+      {unit:old.unit,base_amount:selected.default_amount,unit_amount:oldQuantity,default_amount:old.amount},
+      ...rows.filter(row=>row!==selected).map(row=>({...row,base_amount:selected.default_amount,unit_amount:convert(oldQuantity,row.base_amount,row.unit_amount)}))
+    ];
+    next.portion_units=normalize(next,{strict:true});
+    return next;
+  }
+  function decimal(n){
+    const str=String(n),m=str.match(/^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i);
+    if(!m)return str;
+    const digits=m[1]+(m[2]||''),point=m[1].length+Number(m[3]);
+    return point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point);
+  }
+  return {normalize,choices,baseAmount,ratio,rebase,scaleMap,decimal,key};
+})();
 
 const Model=(()=>{
   'use strict';
@@ -1053,6 +1203,7 @@ const Model=(()=>{
       need(text(x.food_id)&&text(x.name),`${path} 缺失食物 ID 或名称`);
       need(object(x.basis)&&positive(x.basis.amount)&&text(x.basis.unit),`${path} 食物基准无效`);
       validateNutrients(x.nutrients_per_basis,`${path}.nutrients_per_basis`);
+      if(own(x,'portion_units'))PortionUnits.normalize(x,{strict:true});
     }else{
       need(text(x.record_id)&&text(x.type),`${path} 缺失记录 ID 或类型`);
       if(x.type==='meal'){
@@ -1063,6 +1214,10 @@ const Model=(()=>{
         need(validDay(x.diet_date)&&object(x.totals),`${path} 每日汇总无效`);validateNutrients(x.totals,`${path}.totals`);
       }else if(x.type==='weight'||x.type==='waist'){
         const field=x.type==='weight'?'weight_kg':'waist_cm';need((x.diet_date===null||validDay(x.diet_date))&&(x[field]===null||positive(x[field])),`${path} 测量日期或数值无效`);
+      }else if(x.type==='custom_parameter'){
+        need(text(x.name)&&text(x.unit),path+' 参数名称或单位无效');
+      }else if(x.type==='custom_measurement'){
+        need(text(x.parameter_id)&&validDay(x.diet_date)&&typeof x.value==='number'&&Number.isFinite(x.value),path+' 自定义测量日期或数值无效');
       }else if(own(x,'diet_date'))need(x.diet_date===null||validDay(x.diet_date),`${path} 日期无效`);
     }
     if(own(x,'known_nutrient_subtotals'))validateNutrients(x.known_nutrient_subtotals,`${path}.known_nutrient_subtotals`);
@@ -1482,10 +1637,276 @@ const Model=(()=>{
     mergeFoodGrouping(s,{...s.foodsDoc,grouping},local,groupStats(),new Set());
     return groupingVersion(s.foodsDoc.grouping);
   }
-  const foodIdentityName=name=>String(name??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
-  function importFiles(state,docs,{preferFileGroups=false}={}){
-    const flat=[];for(const entry of docs){const wrapped=object(entry)&&(own(entry,'data')||own(entry,'doc'))&&typeof entry.name==='string';const d=wrapped?(entry.data??entry.doc):entry;const name=wrapped?entry.name:undefined;const kind=classify(d);if(kind==='backup'){validateDoc(d.foodsDoc,'foods');validateDoc(d.logDoc,'records');flat.push({doc:d.foodsDoc,kind:'foods',name},{doc:d.logDoc,kind:'records',name});}else{validateDoc(d,kind);flat.push({doc:d,kind,name});}}
+  const foodIdentityName=name=>String(name??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  // Same-name duplicates stay in the raw library as inactive archival revisions.
+  // The original IDs and meal references are deliberately not rewritten.
+  function foodByName(s,name,except=null){
+    return activeFoods(s).find(f=>f.food_id!==except&&foodIdentityName(f.name)===foodIdentityName(name))||null;
+  }
+  function hasDuplicateNames(s){
+    const names=new Set();
+    return activeFoods(s).some(f=>{const name=foodIdentityName(f.name);if(names.has(name))return true;names.add(name);return false;});
+  }
+  function nameContent(f){
+    return [f.basis?.amount,unitLabel(f.basis?.unit),nutrientKeys.map(k=>f.nutrients_per_basis?.[k]??null),nutrientKeys.map(k=>f.known_nutrient_subtotals?.[k]??null),f.portion_units??[]];
+  }
+  function sameNameImportContent(a,b){
+    const compare=f=>{
+      const v=clone(f);
+      for(const key of ['revision','status','created_at','updated_at','food_edit_history','food_edit_note','duplicate_of_food_id','duplicate_name_archive','name_import_origins'])delete v[key];
+      v.name=foodIdentityName(v.name);v.portion_units??=[];
+      return v;
+    };
+    return same(compare(a),compare(b));
+  }
+  function nameUpdateSelected(choice,id){return choice===true||(Array.isArray(choice)&&choice.includes(id))||choice instanceof Set&&choice.has(id);}
+  function archiveDuplicateNames(s,preferred=[],update=false,updateIds=preferred,updatedIds=new Set()){
+    const rank=new Map(preferred.map((id,i)=>[id,i]));
+    const live=orderedFoods(s).slice().sort((a,b)=>(rank.get(a.food_id)??Infinity)-(rank.get(b.food_id)??Infinity));
+    const winners=new Map(), conflicts=[];
+    for(const f of live){
+      const name=foodIdentityName(f.name), winner=winners.get(name);
+      if(!winner){winners.set(name,f);continue;}
+      const different=!same(nameContent(winner),nameContent(f));
+      const archived={...clone(f),revision:rev(f)+1,status:'archived',duplicate_of_food_id:winner.food_id,duplicate_name_archive:true};
+      need(Number.isSafeInteger(archived.revision),'食物版本编号超出支持范围');
+      s.foodsDoc.foods.push(archived);
+      if(nameUpdateSelected(update,winner.food_id)&&different&&updateIds.includes(winner.food_id)&&!updatedIds.has(winner.food_id)){
+        updatedIds.add(winner.food_id);
+        const prior=clone(winner), history=prior.food_edit_history||[];
+        delete prior.food_edit_history;
+        const replacement={...clone(f),food_id:winner.food_id,name:winner.name,revision:rev(winner)+1,status:'active',created_at:winner.created_at??f.created_at,updated_at:stamp(),food_edit_history:[...history,prior]};
+        need(Number.isSafeInteger(replacement.revision),'食物版本编号超出支持范围');
+        delete replacement.duplicate_of_food_id;delete replacement.duplicate_name_archive;
+        s.foodsDoc.foods.push(replacement);winners.set(name,replacement);
+      }
+      conflicts.push({name:f.name,id:f.food_id,kept:winner.food_id,different,batch:!updateIds.includes(winner.food_id),previous:winner,incoming:f});
+    }
+    if(conflicts.length){
+      if(groupingVersion(s.foodsDoc.grouping))writeGrouping(s,groupingData(s),groupHistory(s));
+      else if(Array.isArray(s.foodsDoc.state?.manual_order))s.foodsDoc.state.manual_order=manualFoodIds(s);
+      syncState(s);
+    }
+    return conflicts;
+  }
+
+  // Imported food numbers are local counters, not cross-device identities.
+  // Keep a stable origin on remapped rows so re-importing the same library
+  // does not create another food or change existing references.
+  function foodOriginKey(id,name){return JSON.stringify([id,foodIdentityName(name)]);}
+  function foodImportOrigins(row){return Array.isArray(row?.name_import_origins)?row.name_import_origins.filter(o=>object(o)&&text(o.id)&&text(o.name)):[];}
+  function addFoodOrigin(row,id,name){
+    const origins=foodImportOrigins(row);
+    if(!origins.some(o=>foodOriginKey(o.id,o.name)===foodOriginKey(id,name)))origins.push({id,name});
+    row.name_import_origins=origins;
+  }
+  function remapFoodImports(state,flat){
+    const local=state.foodsDoc.foods,occupied=new Set(local.map(f=>f.food_id)),origins=new Map(),known=new Map(),remapped=[];
+    const tombstones=(Array.isArray(state.foodsDoc.state?.name_import_deleted)?state.foodsDoc.state.name_import_deleted:[]).filter(x=>object(x)&&text(x.food_id)&&text(x.name));
+    const keyOf=(id,name)=>foodOriginKey(id,name);
+    let counter=nextFoodNumber(state);
+    function index(row){
+      const old=known.get(row.food_id);
+      if(!old||rev(row)>rev(old))known.set(row.food_id,row);
+      occupied.add(row.food_id);
+      for(const o of foodImportOrigins(row))if(!origins.has(keyOf(o.id,o.name)))origins.set(keyOf(o.id,o.name),row.food_id);
+    }
+    for(const row of local)index(row);
+    const deleted=new Map();
+    for(const row of tombstones){
+      deleted.set(keyOf(row.food_id,row.name),row);
+      occupied.add(row.food_id);
+      for(const o of foodImportOrigins(row)){origins.set(keyOf(o.id,o.name),row.food_id);deleted.set(keyOf(o.id,o.name),row);}
+    }
+    const referenced=new Map(),detachedOrigins=new Map();
+    for(const meal of state.logDoc.records){
+      if(meal.type!=='meal')continue;
+      for(const item of meal.foods||[]){
+        for(const prior of Array.isArray(item.name_import_food_origins)?item.name_import_food_origins:[]){
+          if(object(prior)&&text(prior.id)&&text(prior.name)&&text(prior.target))detachedOrigins.set(keyOf(prior.id,prior.name),prior.target);
+        }
+        for(const id of [item.food_library_id,item.source?.food_library_id]){
+          if(!text(id))continue;
+          occupied.add(id);
+          if(text(item.name)){
+            if(!referenced.has(id))referenced.set(id,new Set());
+            referenced.get(id).add(foodIdentityName(item.name));
+          }
+        }
+      }
+    }
+    // Reserve source IDs first, so a generated ID cannot collide with a later
+    // row in the same multi-file import.
+    for(const entry of flat)if(entry.kind==='foods')for(const f of entry.doc.foods)occupied.add(f.food_id);
+    for(const entry of flat)if(entry.kind==='records')for(const meal of entry.doc.records)if(meal.type==='meal')for(const item of meal.foods||[])
+      for(const id of [item.food_library_id,item.source?.food_library_id])if(text(id))occupied.add(id);
+    const allocate=()=>{
+      let id;
+      do{
+        need(Number.isSafeInteger(counter)&&Number.isSafeInteger(counter+1),'食物编号超出支持范围');
+        id='F'+String(counter++).padStart(3,'0');
+      }while(occupied.has(id));
+      occupied.add(id);return id;
+    };
+    function evidence(old,rows){
+      // A shared revision with equal content is positive evidence of rename
+      // lineage. Independent F001/creation dates alone are not sufficient.
+      if(!old)return false;
+      const chain=[...local.filter(f=>f.food_id===old.food_id),...local.filter(f=>f.food_id===old.food_id).flatMap(f=>Array.isArray(f.food_edit_history)?f.food_edit_history:[])];
+      const incoming=[...rows,...rows.flatMap(f=>Array.isArray(f.food_edit_history)?f.food_edit_history:[])];
+      return chain.filter(object).some(a=>incoming.filter(object).some(b=>rev(a)===rev(b)&&foodIdentityName(a.name)===foodIdentityName(b.name)&&same(nameContent(a),nameContent(b))&&a.created_at&&a.created_at===b.created_at));
+    }
+    const foodMaps=new Map();
+    for(const entry of flat){
+      if(entry.kind!=='foods')continue;
+      const doc=entry.doc=clone(entry.doc),mapping=new Map(),drop=new Set();
+      const byId=new Map();
+      for(const row of doc.foods){if(!byId.has(row.food_id))byId.set(row.food_id,[]);byId.get(row.food_id).push(row);}
+      for(const [source,rows] of byId){
+        const incoming=project(rows,'foods')[0],name=incoming.name,key=keyOf(source,name),old=known.get(source);
+        const priorMapped=origins.get(key)||detachedOrigins.get(key);
+        let target=source,reason=null;
+        // If a v1.4 remapped backup is itself imported elsewhere, honor its
+        // stored source identity before allocating another ID.
+        const inherited=foodImportOrigins(incoming).map(o=>origins.get(keyOf(o.id,o.name))).find(Boolean);
+        if(priorMapped||inherited){target=priorMapped||inherited;reason='已识别来源';}
+        else if(deleted.has(key)){target=deleted.get(key).food_id;}
+        else if(old&&foodIdentityName(old.name)!==foodIdentityName(name)&&!evidence(old,rows)){target=allocate();reason='编号已被其他食物使用';}
+        else if(!old&&(tombstones.some(x=>x.food_id===source)||referenced.has(source))){
+          if(referenced.get(source)?.has(foodIdentityName(name))&&!tombstones.some(x=>x.food_id===source&&foodIdentityName(x.name)!==foodIdentityName(name))){
+            // A matching historical reference without an explicit deletion
+            // marker can be a separately imported log awaiting its library.
+            // Reuse its number so importing log first then food works.
+            target=source;
+          }else{target=allocate();reason='编号已被历史食物使用';}
+        }
+        const tomb=deleted.get(keyOf(target,name))||deleted.get(key);
+        if(tomb&&!known.has(target)){drop.add(source);reason='食物已删除，保留历史引用';}
+        mapping.set(source,target);
+        if(reason&&target!==source)remapped.push({name,from:source,to:target,reason});
+        if(drop.has(source))continue;
+        for(const row of rows){
+          if(target!==source){row.food_id=target;addFoodOrigin(row,source,name);}
+          // Older inline evidence must not carry a colliding local number.
+          if(target!==source&&Array.isArray(row.food_edit_history))for(const historical of row.food_edit_history)if(object(historical)&&historical.food_id===source)historical.food_id=target;
+          index(row);
+        }
+        if(target!==source)origins.set(key,target);
+      }
+      doc.foods=doc.foods.filter(f=>![...drop].some(id=>mapping.get(id)===f.food_id||f.food_id===id));
+      const mapIds=ids=>Array.isArray(ids)?ids.filter(id=>!drop.has(id)).map(id=>mapping.get(id)||id):ids;
+      if(groupingVersion(doc.grouping)){
+        for(const group of doc.grouping.groups)if(object(group)&&Array.isArray(group.food_ids))group.food_ids=mapIds(group.food_ids);
+        doc.grouping.root_order=doc.grouping.root_order.filter(token=>typeof token!=='string'||!token.startsWith('f:')||!drop.has(token.slice(2))).map(token=>typeof token==='string'&&token.startsWith('f:')?'f:'+(mapping.get(token.slice(2))||token.slice(2)):token);
+      }
+      if(doc.state){
+        if(Array.isArray(doc.state.manual_order))doc.state.manual_order=mapIds(doc.state.manual_order);
+        if(Array.isArray(doc.state.grouping_merge?.known_food_ids))doc.state.grouping_merge.known_food_ids=mapIds(doc.state.grouping_merge.known_food_ids);
+        // A remote tombstone is not proof that an independently numbered
+        // local food was deleted. Only inherit it with a pristine library.
+        if(local.length||tombstones.length)delete doc.state.name_import_deleted;
+      }
+      foodMaps.set(entry.source,{mapping,drop});
+    }
+    // Snapshot meals can use the same counter on two independent devices,
+    // just like the library. If a food-ID collision establishes independent
+    // provenance, do not let a same-number meal be dropped on merge.
+    const mealRows=state.logDoc.records.filter(r=>r.type==='meal');
+    const allMealIds=new Set([...mealRows,...flat.filter(e=>e.kind==='records').flatMap(e=>e.doc.records.filter(r=>r.type==='meal'))].map(r=>r.record_id));
+    const mealById=new Map(project(mealRows,'records').map(r=>[r.record_id,r]));
+    const originMealKey=r=>JSON.stringify([r.record_id,r.created_at||r.reported_at||null,r.diet_date,(r.foods||[]).map(f=>foodIdentityName(f.name))]);
+    const storedMealOrigins=new Map(mealRows.filter(r=>text(r.name_import_meal_origin)).map(r=>[r.name_import_meal_origin,r.record_id]));
+    let mealCounter=nextNumber(state.logDoc,'records','next_meal_id','meal-');
+    const allocateMeal=day=>{
+      let id;
+      do{need(Number.isSafeInteger(mealCounter)&&Number.isSafeInteger(mealCounter+1),'餐次编号超出支持范围');id='meal-'+day.replaceAll('-','')+'-'+String(mealCounter++).padStart(3,'0');}while(allMealIds.has(id));
+      allMealIds.add(id);return id;
+    };
+    for(const entry of flat){
+      if(entry.kind!=='records')continue;
+      const chosen=foodMaps.get(entry.source)||(foodMaps.size===1?[...foodMaps.values()][0]:null);
+      // Without an associated library file, do not attach a historical
+      // snapshot to an existing unrelated same-number item. Retain a stable
+      // detached ID and its origin as historical metadata.
+      const resolveReference=(item,id)=>{
+        if(!text(id))return id;
+        if(chosen?.mapping.has(id))return chosen.mapping.get(id);
+        const name=foodIdentityName(item.name),k=keyOf(id,item.name),old=known.get(id);
+        const historicalNames=referenced.get(id),oldTombs=tombstones.filter(t=>t.food_id===id);
+        const mismatch=old&&foodIdentityName(old.name)!==name||!old&&(historicalNames&&!historicalNames.has(name)||oldTombs.length&&!oldTombs.some(t=>foodIdentityName(t.name)===name));
+        if(!mismatch)return id;
+        const target=origins.get(k)||detachedOrigins.get(k)||allocate();
+        detachedOrigins.set(k,target);
+        const markers=Array.isArray(item.name_import_food_origins)?item.name_import_food_origins:[];
+        if(!markers.some(m=>object(m)&&m.id===id&&foodIdentityName(m.name)===name))markers.push({id,name:item.name,target});
+        item.name_import_food_origins=markers;
+        return target;
+      };
+      const doc=entry.doc=clone(entry.doc), mealMapping=new Map(), byId=new Map();
+      for(const meal of doc.records)if(meal.type==='meal'){
+        if(!byId.has(meal.record_id))byId.set(meal.record_id,[]);
+        byId.get(meal.record_id).push(meal);
+      }
+      for(const [id,rows] of byId){
+        const latest=project(rows,'records')[0],origin=originMealKey(latest);
+        let changed=false;
+        for(const meal of rows)for(const item of meal.foods||[]){
+          if(text(item.food_library_id)){
+            const next=resolveReference(item,item.food_library_id);changed=changed||next!==item.food_library_id;item.food_library_id=next;
+          }
+          if(text(item.source?.food_library_id)){
+            const next=resolveReference(item,item.source.food_library_id);changed=changed||next!==item.source.food_library_id;item.source.food_library_id=next;
+          }
+        }
+        let target=storedMealOrigins.get(origin)||id;
+        const old=mealById.get(id);
+        if(target===id&&changed&&old){
+          // A stable remapped origin or identical library references show
+          // this snapshot was already imported without a meal-number clash.
+          const sameReferences=same((old.foods||[]).map(f=>[f.name,f.food_library_id]),(latest.foods||[]).map(f=>[f.name,f.food_library_id]));
+          const sameCreation=old.created_at&&old.created_at===latest.created_at;
+          if(!sameReferences||!sameCreation)target=allocateMeal(latest.diet_date);
+        }
+        if(target!==id){
+          mealMapping.set(id,target);storedMealOrigins.set(origin,target);
+          for(const row of rows){row.record_id=target;row.name_import_meal_origin=origin;}
+        }
+        mealById.set(target,latest);
+      }
+      for(const record of doc.records)if(record.type==='day_summary'&&Array.isArray(record.source_record_ids))
+        record.source_record_ids=record.source_record_ids.map(id=>mealMapping.get(id)||id);
+    }
+    return remapped;
+  }
+
+  function canonicalImportedGrouping(doc,s){
+    const projected=new Map(project(s.foodsDoc.foods,'foods').map(f=>[f.food_id,f]));
+    const mapped=new Map();
+    for(const incoming of activeFoods({foodsDoc:doc})){
+      const archived=projected.get(incoming.food_id);
+      const winner=archived&&projected.get(archived.duplicate_of_food_id);
+      if(archived?.duplicate_name_archive&&winner&&isActive(winner)&&foodIdentityName(winner.name)===foodIdentityName(incoming.name))mapped.set(incoming.food_id,winner.food_id);
+    }
+    if(!mapped.size)return {doc,mapped};
+    const result=clone(doc),mapIds=ids=>Array.isArray(ids)?ids.map(id=>mapped.get(id)||id):ids;
+    for(const row of result.foods)if(mapped.has(row.food_id))row.food_id=mapped.get(row.food_id);
+    if(groupingVersion(result.grouping)){
+      for(const group of result.grouping.groups)if(object(group)&&Array.isArray(group.food_ids))group.food_ids=mapIds(group.food_ids);
+      result.grouping.root_order=result.grouping.root_order.map(token=>typeof token==='string'&&token.startsWith('f:')?'f:'+(mapped.get(token.slice(2))||token.slice(2)):token);
+    }
+    if(result.state){
+      if(Array.isArray(result.state.manual_order))result.state.manual_order=mapIds(result.state.manual_order);
+      if(Array.isArray(result.state.grouping_merge?.known_food_ids))result.state.grouping_merge.known_food_ids=mapIds(result.state.grouping_merge.known_food_ids);
+    }
+    return {doc:result,mapped};
+  }
+
+  function importFiles(state,docs,{preferFileGroups=false,preferFileFoods=false}={}){
+    const flat=[];for(const [source,entry] of docs.entries()){const wrapped=object(entry)&&(own(entry,'data')||own(entry,'doc'))&&typeof entry.name==='string';const d=wrapped?(entry.data??entry.doc):entry;const name=wrapped?entry.name:undefined;const kind=classify(d);if(kind==='backup'){validateDoc(d.foodsDoc,'foods');validateDoc(d.logDoc,'records');flat.push({doc:d.foodsDoc,kind:'foods',name,source},{doc:d.logDoc,kind:'records',name,source});}else{validateDoc(d,kind);flat.push({doc:d,kind,name,source});}}
     state=clone(state);
+    const initialNameConflicts=archiveDuplicateNames(state);
+    const remappedFoodIds=remapFoodImports(state,flat);
+    const initialFoodIds=activeFoods(state).map(f=>f.food_id),updatedNameIds=new Set();
     const timeMigration=DietClock.freezeDoc(state.logDoc);
     for(const entry of flat)if(entry.kind==='records'){
       entry.doc=clone(entry.doc);
@@ -1515,7 +1936,7 @@ const Model=(()=>{
       grouping.root_order=grouping.root_order.filter(token=>!token.startsWith('g:')||groupRefs.has(token));
       entry.doc={...entry.doc,grouping};entry.inferred=true;
     }
-    const result={state:clone(state),added:0,updated:0,skipped:0,conflicts:0,files:[],groupChanges:groupStats()};
+    const result={state:clone(state),added:0,updated:0,skipped:0,conflicts:0,files:[],groupChanges:groupStats(),nameConflicts:initialNameConflicts,remappedFoodIds};
     let merged=false;
     for(const {doc,kind,name,inferred} of flat){
       const field=kind==='foods'?'foodsDoc':'logDoc';const current=result.state[field], list=current[kind];
@@ -1526,16 +1947,42 @@ const Model=(()=>{
       if(pristine){const header=clone(doc);header[kind]=[];result.state[field]=header;}
       else mergeMeta(current,doc,kind);
       const out=result.state[field][kind], identities=new Map(), latest=new Map(), rejected=new Set();
+      const originalFoodIds=kind==='foods'?activeFoods(result.state).map(f=>f.food_id):[];
+      const fileLatest=kind==='foods'?new Map(project(doc.foods,'foods').map(f=>[f.food_id,f])):null;
       const revisionKey=x=>JSON.stringify([key(x,kind),rev(x,x.type)]);
       for(const x of out){if(!identities.has(revisionKey(x)))identities.set(revisionKey(x),x);const k=key(x,kind);if(!latest.has(k)||rev(latest.get(k),latest.get(k).type)<rev(x,x.type))latest.set(k,x);}
       for(const x of doc[kind]){
         const exact=identities.get(revisionKey(x)), k=key(x,kind), prev=latest.get(k);
+        const owner=kind==='foods'&&isActive(x)?foodByName(result.state,x.name,x.food_id):null;
+        // Crossed ID/name identities cannot overwrite either existing active
+        // food with a mismatched one. Preserve both and explain the conflict.
+        if(owner&&prev&&isActive(prev)&&foodIdentityName(prev.name)!==foodIdentityName(x.name)&&rev(x)>=rev(prev)){
+          result.conflicts++;result.nameConflicts.push({name:x.name,id:x.food_id,kept:owner.food_id,different:true,idConflict:true,previousName:prev.name});rejected.add(x.food_id);continue;
+        }
+        if(kind==='foods'&&prev&&isActive(prev)&&isActive(x)&&initialFoodIds.includes(x.food_id)&&rev(x)>=rev(prev)&&!sameNameImportContent(prev,x)){
+          if(fileLatest.get(x.food_id)!==x){result.skipped++;continue;}
+          const collision={name:x.name,id:x.food_id,kept:x.food_id,different:true,previousName:prev.name,previous:prev,incoming:x};
+          result.nameConflicts.push(collision);result.conflicts++;
+          if(nameUpdateSelected(preferFileFoods,x.food_id)&&!updatedNameIds.has(x.food_id)){
+            updatedNameIds.add(x.food_id);
+            const next={...clone(x),revision:Math.max(rev(x),rev(prev)+1),created_at:prev.created_at??x.created_at};
+            need(Number.isSafeInteger(next.revision),'食物版本编号超出支持范围');
+            out.push(next);latest.set(k,next);identities.set(revisionKey(next),next);
+            result.updated++;merged=true;
+          }else rejected.add(x.food_id);
+          continue;
+        }
         if(exact){if(same(exact,x)){result.skipped++;if(pristine)out.push(clone(x));}else {result.conflicts++;}continue;}
         const next=clone(x);
         if(!prev){out.push(next);result.added++;latest.set(k,next);if(!pristine)merged=true;}
         else if(rev(x,x.type)>rev(prev,prev.type)){if(pristine)out.push(next);else replaceLatest(out,prev,next);result.updated++;latest.set(k,next);if(!pristine)merged=true;}
         else {if(pristine)out.push(next);result.skipped++;}
         identities.set(revisionKey(x),next);
+      }
+      if(kind==='foods'){
+        const duplicates=archiveDuplicateNames(result.state,originalFoodIds,preferFileFoods,initialFoodIds,updatedNameIds);
+        for(const conflict of duplicates){rejected.add(conflict.id);result.nameConflicts.push(conflict);result.conflicts++;}
+        if(duplicates.length)merged=true;
       }
       if(kind==='foods'&&!pristine&&result.state.foodsDoc.state){
         const meta=result.state.foodsDoc.state;
@@ -1557,7 +2004,9 @@ const Model=(()=>{
           const currentFood=latest.get(incomingFood.food_id);
           if(currentFood&&foodIdentityName(currentFood.name)!==foodIdentityName(incomingFood.name))rejected.add(incomingFood.food_id);
         }
-        mergeFoodGrouping(result.state,doc,localGrouping,result.groupChanges,rejected,preferFileGroups,inferred);
+        const canonical=canonicalImportedGrouping(doc,result.state);
+        for(const id of canonical.mapped.keys())rejected.delete(id);
+        mergeFoodGrouping(result.state,canonical.doc,localGrouping,result.groupChanges,rejected,preferFileGroups,inferred);
       }
       result.files.push({type:kind,name:name||null});
     }
@@ -1591,7 +2040,7 @@ const Model=(()=>{
     // Include void and historical versions: a stale summary must not
     // reappear after a source meal moves or is voided.
     for(const r of s.logDoc.records)if(r.type==='meal'){
-      ids.add(r.record_id);if(validDay(r.diet_date))days.add(r.diet_date);
+      ids.add(r.record_id);if(validDay(r.diet_date))days.add(r.diet_date);for(const day of Array.isArray(r.prior_diet_dates)?r.prior_diet_dates:[])if(validDay(day))days.add(day);
     }
     return {ids,days};
   }
@@ -1644,7 +2093,7 @@ const Model=(()=>{
   }
   function recordedDays(s){
     const active=activeRecords(s),days=new Set(dayProjection(s,active).keys());
-    for(const r of active)if(r.type!=='day_summary'){
+    for(const r of active)if(!['day_summary','custom_parameter','custom_measurement'].includes(r.type)){
       const day=DietClock.effectiveDay(s,r);if(validDay(day))days.add(day);
     }
     return days;
@@ -1802,7 +2251,7 @@ const Model=(()=>{
     // Keep the original assignment for audit and older readers; annotate
     // the effective date under the exported cutoff for modern consumers.
     for(const r of copy.logDoc.records)
-      if(['meal','weight','waist'].includes(r.type))r.effective_diet_date=DietClock.effectiveDay(copy,r);
+      if(['meal','weight','waist','custom_measurement'].includes(r.type))r.effective_diet_date=DietClock.effectiveDay(copy,r);
     copy.logDoc.effective_day_summaries={
       day_cutoff:DietClock.cutoff(copy),
       timezone_policy:'recorded_local_time',
@@ -1816,9 +2265,15 @@ const Model=(()=>{
   }
   function addFoods(s,entries){
     need(Array.isArray(entries)&&entries.length>0,'请提供至少一种常吃食物');
+    const names=new Set(activeFoods(s).map(f=>foodIdentityName(f.name)));
+    for(const entry of entries){
+      const k=foodIdentityName(entry.name);
+      need(!names.has(k),'「'+entry.name+'」已存在于常吃食物库，请保留已有或编辑已有食物。');
+      names.add(k);
+    }
     const first=nextFoodNumber(s), now=stamp();
     need(Number.isSafeInteger(first+entries.length),'食物编号超出支持范围');
-    const added=entries.map(({name,amount,unit,nutrients,notes,estimated=false},index)=>{
+    const added=entries.map(({name,amount,unit,nutrients,notes,estimated=false,portion_units},index)=>{
       need(text(name)&&positive(Number(amount))&&text(unit),'请填写食物名称、有效基准量及单位');
       const food={
         food_id:'F'+String(first+index).padStart(3,'0'),name:name.trim(),revision:1,status:'active',
@@ -1828,6 +2283,7 @@ const Model=(()=>{
         micronutrients:[],recipe:null,source:{kind:'user'},is_estimate:false,assumptions:[],
         notes:notes||null,created_at:now,updated_at:now
       };
+      food.portion_units=PortionUnits.normalize({...food,portion_units},{strict:true});
       if(estimated)Object.assign(food,estimateMetadata(notes));
       return food;
     });
@@ -1852,18 +2308,22 @@ const Model=(()=>{
     const food=activeFoods(s).find(f=>f.food_id===id);
     return food?canon([food,foodGroupId(s,id)]):null;
   }
-  function editFood(s,{foodId,expected,name,amount,unit,nutrients,notes,aliases,brand,groupId}){
+  function editFood(s,{foodId,expected,name,amount,unit,nutrients,notes,aliases,brand,groupId,portion_units,rebaseRatio}){
     const previous=activeFoods(s).find(f=>f.food_id===foodId);
     need(previous&&typeof expected==='string'&&foodEditToken(s,foodId)===expected,'食物内容或所属分组已变化，请关闭编辑窗口后重新打开。');
     const next=clone(previous), basis=previous.basis;
     need(text(name)&&positive(Number(amount))&&text(unit),'请填写食物名称、有效基准量及单位');
     need(object(nutrients),'营养数据无效');
     validateNutrients(nutrients,'营养');
+    need(!foodByName(s,name,foodId),'「'+name+'」已存在于常吃食物库；请保留原名称或编辑已有条目。');
     next.name=name===previous.name?previous.name:name.trim();
     let normalizedUnit=unit.trim();
     if(unit===basis.unit||unitLabel(normalizedUnit)===unitLabel(basis.unit))normalizedUnit=basis.unit;
     const changedBasis=Number(amount)!==basis.amount||normalizedUnit!==basis.unit;
     next.basis={...next.basis,amount:Number(amount),unit:normalizedUnit};
+    if(portion_units!==undefined)next.portion_units=PortionUnits.normalize({...next,portion_units},{strict:true});
+    else if(changedBasis&&unitLabel(normalizedUnit)!==unitLabel(basis.unit))next.portion_units=[];
+    else if(previous.portion_units!==undefined)next.portion_units=PortionUnits.normalize(next,{strict:true});
     const changedNutrients=[];
     for(const k of nutrientKeys){
       const value=own(nutrients,k)?nutrients[k]:null;
@@ -1879,7 +2339,7 @@ const Model=(()=>{
       need(Array.isArray(aliases)&&aliases.every(text),'别名格式无效');
       if(!same(aliases,previous.aliases??[]))next.aliases=clone(aliases);
     }
-    if(changedBasis||changedNutrients.length){
+    if(changedBasis||changedNutrients.length||!same(next.portion_units,previous.portion_units)){
       // Keep original evidence, including imported extensions, in a flat
       // revision history. Existing source/recipe fields describe that evidence,
       // not a newly verified nutrient label. Never apply an obsolete estimate
@@ -1889,8 +2349,8 @@ const Model=(()=>{
       next.food_edit_history=[...history,original];
       next.food_edit_note='营养数据或基准经手动修改。food_edit_history 保存了修改前的来源、配方及基准。';
       const sameUnit=unitLabel(normalizedUnit)===unitLabel(basis.unit);
-      const ratio=changedBasis&&sameUnit?next.basis.amount/basis.amount:1;
-      const proportional=sameUnit&&nutrientKeys.every(k=>{
+      const ratio=changedBasis?(positive(rebaseRatio)?rebaseRatio:sameUnit?next.basis.amount/basis.amount:null):1;
+      const proportional=positive(ratio)&&nutrientKeys.every(k=>{
         const a=previous.nutrients_per_basis[k]??null,b=next.nutrients_per_basis[k]??null;
         return a===null?b===null:num(b)&&num(a*ratio)&&Math.abs(a*ratio-b)<=Math.max(Number.MIN_VALUE,Math.abs(a*ratio),Math.abs(b))*1e-9;
       });
@@ -1905,7 +2365,7 @@ const Model=(()=>{
           else if(proportional&&k==='edible_weight_estimated')continue;
           else delete next.basis[k];
         }
-        next.basis.prepared_or_dry='手动修改基准，原基准描述见编辑历史';
+        if(!positive(rebaseRatio)||!proportional)next.basis.prepared_or_dry='手动修改基准，原基准描述见编辑历史';
         if(!sameUnit)next.usual_servings=[];
       }
       if(changedBasis||changedNutrients.includes('energy_kcal')){
@@ -1973,24 +2433,29 @@ const Model=(()=>{
       quantity.unit=unit.trim();
       Object.assign(record,estimateMetadata(note));
       record.source.basis={amount:basisAmount,unit:quantity.unit};
+      if(item.estimate.portion_units!==undefined)record.source.portion_units=PortionUnits.normalize({basis:record.source.basis,portion_units:item.estimate.portion_units},{strict:true});
       record.confidence=null;
     }
     return record;
   }
   function resolveMealItem(s,i){
       if(!i.foodId)return singleMealItem(i);
-      const lib=activeFoods(s).find(x=>x.food_id===i.foodId);
-      need(lib&&positive(Number(i.amount)),'食物或份量无效');
-      const ratio=Number(i.amount)/lib.basis.amount;
+      // The cart owns a copy of the selected revision. Do not resolve it against an edited/deleted library item.
+      const lib=i.foodSnapshot?clone(i.foodSnapshot):activeFoods(s).find(x=>x.food_id===i.foodId);
+      need(lib&&lib.food_id===i.foodId&&positive(Number(i.amount)),'食物或份量无效');
+      const consumedUnit=i.unit||lib.basis.unit;
+      const baseAmount=PortionUnits.baseAmount(lib,Number(i.amount),consumedUnit);
+      const ratio=baseAmount/lib.basis.amount;
       need(positive(ratio),'食物份量超出支持范围');
-      const nutrients=map(k=>scaled(lib.nutrients_per_basis[k],ratio)),known={};
+      const scaledNutrients=PortionUnits.scaleMap(lib.nutrients_per_basis,ratio),scaledKnown=PortionUnits.scaleMap(lib.known_nutrient_subtotals,ratio);
+      const nutrients=map(k=>num(scaledNutrients[k])?scaledNutrients[k]:null),known={};
       for(const k of nutrientKeys){
         if(!num(nutrients[k])){
-          const value=scaled(lib.known_nutrient_subtotals?.[k],ratio);
+          const value=scaledKnown[k];
           if(num(value))known[k]=value;
         }
       }
-      const item={name:lib.name,food_library_id:lib.food_id,food_library_revision:rev(lib),consumed_quantity:{amount:Number(i.amount),unit:lib.basis.unit,raw_or_cooked:lib.basis.raw_or_cooked??'未知',edible_fraction:null},nutrients,known_nutrient_subtotals:known,micronutrients:[],source:{kind:'food_library',food_library_id:lib.food_id},assumptions:clone(lib.assumptions||[]),confidence:'medium',is_estimate:!!lib.is_estimate};
+      const item={name:lib.name,food_library_id:lib.food_id,food_library_revision:rev(lib),consumed_quantity:{amount:Number(i.amount),unit:consumedUnit,raw_or_cooked:lib.basis.raw_or_cooked??'未知',edible_fraction:null},nutrients,known_nutrient_subtotals:known,micronutrients:[],source:{kind:'food_library',food_library_id:lib.food_id,basis:clone(lib.basis),portion_units:PortionUnits.normalize(lib),base_quantity:{amount:baseAmount,unit:lib.basis.unit}},assumptions:clone(lib.assumptions||[]),confidence:'medium',is_estimate:!!lib.is_estimate};
       const basisRange=rangePair(lib.energy_estimate_range_per_basis_kcal)||rangePair(lib.energy_estimate_range_kcal);
       if(basisRange){
         const pair=basisRange.map(value=>scaled(value,ratio));
@@ -2064,7 +2529,7 @@ const Model=(()=>{
     const low=sum(entries.map(x=>x.pair[0])),high=sum(entries.map(x=>x.pair[1]));
     return num(low)&&num(high)?[low,high]:null;
   }
-  function editMeal(s,{recordId,expected,items}){
+  function editMeal(s,{recordId,expected,items,label,day,time,expectedCutoff}){
     const previous=activeRecords(s).find(x=>x.type==='meal'&&x.record_id===recordId);
     need(previous&&typeof expected==='string'&&canon(previous)===expected,'本餐记录已变化，请关闭编辑窗口后重新打开。');
     need(Array.isArray(items)&&items.length>0,'本餐至少需要保留或添加一项食物。如需整餐撤销，请返回记录列表。');
@@ -2080,20 +2545,42 @@ const Model=(()=>{
       retained.push(index);
       return clone(previous.foods[index]);
     });
-    if(same(foods,previous.foods))return previous;
+    const metadata={},oldDay=DietClock.effectiveDay(s,previous),oldWall=DietClock.wall(s,previous);
+    if(label!==undefined){
+      need(typeof label==='string','用餐分类无效');
+      const nextLabel=displayMealLabel(label);
+      if(nextLabel!==displayMealLabel(previous.meal_label))metadata.meal_label=nextLabel;
+    }
+    const nextDay=day===undefined?oldDay:day,nextTime=time===undefined?oldWall.time:time||null;
+    if(nextDay!==oldDay||nextTime!==oldWall.time){
+      need(expectedCutoff===undefined||expectedCutoff===DietClock.cutoff(s),'换日时间已变化，请关闭编辑窗口后重新打开。');
+      const timing=DietClock.editedMealWall(s,previous,nextDay,nextTime);
+      const recorded=recordTime(s,timing.day,timing.at,timing.wall,'user');
+      Object.assign(metadata,{diet_date:recorded.day,occurred_at:recorded.time},recorded.details);
+      if(previous.diet_date!==recorded.day&&validDay(previous.diet_date))
+        metadata.prior_diet_dates=[...new Set([...(Array.isArray(previous.prior_diet_dates)?previous.prior_diet_dates:[]).filter(validDay),previous.diet_date])];
+    }
+    const foodChanged=!same(foods,previous.foods);
+    if(!foodChanged&&!Object.keys(metadata).length)return previous;
     const nextRevision=rev(previous,'meal')+1;
     need(Number.isSafeInteger(nextRevision),'记录版本号超出支持范围');
-    const next={...clone(previous),revision:nextRevision,foods,...editedMealTotals(previous,foods,retained,added),updated_at:stamp(),
-      energy_estimate_range_kcal:rangeAfterEdit(previous,foods,retained)};
-    if(own(next,'energy_kj'))next.energy_kj=num(next.totals.energy_kcal)?next.totals.energy_kcal*4.184:null;
+    const next={...clone(previous),...metadata,revision:nextRevision,updated_at:stamp()};
+    if(foodChanged){
+      Object.assign(next,{foods,...editedMealTotals(previous,foods,retained,added),
+        energy_estimate_range_kcal:rangeAfterEdit(previous,foods,retained)});
+      if(own(next,'energy_kj'))next.energy_kj=num(next.totals.energy_kcal)?next.totals.energy_kcal*4.184:null;
+    }
     replaceLatest(s.logDoc.records,previous,next);
-    updateDay(s,DietClock.effectiveDay(s,next));syncState(s);return next;
+    const effective=DietClock.effectiveDay(s,next);
+    if(oldDay!==effective)updateDay(s,oldDay);
+    if(foodChanged||oldDay!==effective)updateDay(s,effective);
+    syncState(s);return next;
   }
   const mealEditToken=meal=>canon(meal);
   function addMeasurement(s,{day,type,value,at,wall,timeSource,notes}){
     need(['weight','waist'].includes(type)&&positive(Number(value)),'请选择测量类型并输入有效数值');const timing=recordTime(s,day,at,wall,timeSource), {time,now,details}=timing;day=timing.day;const d=s.logDoc, record={type,diet_date:day,record_id:nextId(d,'records',`next_${type}_id`,`${type}-`),[type==='weight'?'weight_kg':'waist_cm']:Number(value),measured_at:time,reported_at:now,conditions:notes||null,source:'user',...details,revision:1,status:'active'};if(type==='weight')record.measurement_kind='weighed';d.records.push(record);syncState(s);return record;
   }
-  function removeRecord(s,id,type){const record=activeRecords(s).find(x=>x.record_id===id&&['meal','weight','waist'].includes(x.type)&&(!type||x.type===type));if(!record)return false;replaceLatest(s.logDoc.records,record,{...clone(record),revision:rev(record,record.type)+1,status:'void',void_reason:'用户删除',updated_at:stamp()});if(record.type==='meal')updateDay(s,DietClock.effectiveDay(s,record));syncState(s);return true;}
+  function removeRecord(s,id,type){const record=activeRecords(s).find(x=>x.record_id===id&&['meal','weight','waist','custom_parameter','custom_measurement'].includes(x.type)&&(!type||x.type===type));if(!record)return false;replaceLatest(s.logDoc.records,record,{...clone(record),revision:rev(record,record.type)+1,status:'void',void_reason:'用户删除',updated_at:stamp()});if(record.type==='meal')updateDay(s,DietClock.effectiveDay(s,record));syncState(s);return true;}
 
   // Physical deletion is separate from the existing single-record void operation.
   const generatedLogState=new Set([
@@ -2259,7 +2746,15 @@ const Model=(()=>{
       ls[field]=nextNumber(s.logDoc,'records',field,type+'-');
     }
 
-    if(plan.removeFoods.size)s.foodsDoc.foods=s.foodsDoc.foods.filter(x=>!plan.removeFoods.has(x));
+    if(plan.removeFoods.size){
+      const fs=s.foodsDoc.state??={},deleted=Array.isArray(fs.name_import_deleted)?fs.name_import_deleted:[];
+      for(const row of project([...plan.removeFoods],'foods')){
+        const mark={food_id:row.food_id,name:row.name,revision:rev(row),name_import_origins:foodImportOrigins(row)};
+        if(!deleted.some(old=>old.food_id===mark.food_id&&foodIdentityName(old.name)===foodIdentityName(mark.name)))deleted.push(mark);
+      }
+      fs.name_import_deleted=deleted;
+      s.foodsDoc.foods=s.foodsDoc.foods.filter(x=>!plan.removeFoods.has(x));
+    }
     if(plan.removeRecords.size)s.logDoc.records=s.logDoc.records.filter(x=>!plan.removeRecords.has(x));
 
     if(kind==='weights'||kind==='waists'){
@@ -2545,7 +3040,39 @@ const Model=(()=>{
     }};
   }
 
-  return {deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
+  const customParameters=s=>activeRecords(s).filter(r=>r.type==='custom_parameter');
+  const customMeasurements=(s,id)=>measurements(s,'custom_measurement').filter(r=>r.parameter_id===id);
+  function customId(s,type){
+    let id;
+    do {id=type+'-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
+    while(s.logDoc.records.some(r=>r.record_id===id));
+    return id;
+  }
+  function saveCustomParameter(s,{id,expected,name,unit}){
+    need(text(name)&&text(unit),'请输入参数名称和单位。');
+    name=name.trim();unit=unit.trim();
+    const rows=customParameters(s),prev=rows.find(r=>r.record_id===id);
+    if(id)need(prev&&canon(prev)===expected,'参数已变化，请重新打开编辑。');
+    need(!rows.some(r=>r.record_id!==id&&r.name.normalize('NFKC').trim().toLowerCase()===name.normalize('NFKC').toLowerCase()),'已有同名参数。');
+    const now=stamp(),next={...prev,type:'custom_parameter',record_id:id||customId(s,'parameter'),revision:prev?rev(prev,prev.type)+1:1,status:'active',name,unit,created_at:prev?.created_at||now,updated_at:now};
+    replaceLatest(s.logDoc.records,prev,next);syncState(s);return next;
+  }
+  function saveCustomMeasurement(s,{id,parameterId,expected,value,day,at,wall,timeSource,notes}){
+    need(customParameters(s).some(r=>r.record_id===parameterId),'参数已删除。');
+    need(typeof value==='number'&&Number.isFinite(value),'请输入有效数值。');
+    const prev=id?customMeasurements(s,parameterId).find(r=>r.record_id===id):null;
+    if(id)need(prev&&canon(prev)===expected,'记录已变化，请重新打开编辑。');
+    const timing=recordTime(s,day,at,wall,timeSource),now=timing.now;
+    const next={...prev,type:'custom_measurement',record_id:id||customId(s,'measurement'),parameter_id:parameterId,revision:prev?rev(prev,prev.type)+1:1,status:'active',value,diet_date:timing.day,measured_at:timing.time,reported_at:prev?.reported_at||now,...timing.details,conditions:notes||null,created_at:prev?.created_at||now,updated_at:now};
+    replaceLatest(s.logDoc.records,prev,next);syncState(s);return next;
+  }
+  function deleteCustomParameter(s,id,expected,recordsExpected){
+    const row=customParameters(s).find(r=>r.record_id===id),records=customMeasurements(s,id);
+    need(row&&canon(row)===expected&&canon(records)===recordsExpected,'参数或记录已变化，请重新确认删除。');
+    for(const r of [row,...records])removeRecord(s,r.record_id,r.type);
+  }
+
+  return {customToken:canon,customParameters,customMeasurements,saveCustomParameter,saveCustomMeasurement,deleteCustomParameter,deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,foodByName,hasDuplicateNames,archiveDuplicateNames,foodIdentityName,nameContent,nameUpdateSelected,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
 })();
 
 const JournalStore = (() => {
@@ -2707,9 +3234,34 @@ const JournalExcel=(()=>{
       {name:'每日汇总',rows:daily,widths:[15,12,38]},
       {name:'餐次明细',rows:mealRows,widths:[15,26,16,31,22,12,32,24,24,14,10,14,12,19,35]},
       {name:'食物库',rows:library,widths:[16,33,10,12,22,12,10,14,12,35]},
-      {name:'身体记录',rows:body,widths:[26,19,15,19,19,31,31,21,35,11,11]}
+      {name:'身体记录',rows:body,widths:[26,19,15,19,19,31,31,21,35,11,11]},
+      ...additionalSheets(state,records,byDate)
     ];
   }
+  function additionalSheets(state,records,byDate){
+    const sheets=[];
+    const portions=[['食物 ID','食物名称','基准单位数量 X','基准单位','等量数量 Y','分量单位','默认食用数量']];
+    for(const food of Model.activeFoods(state)){
+      for(const p of PortionUnits.normalize(food)){
+        portions.push([food.food_id,food.name,p.base_amount,Model.unitLabel(food.basis.unit),p.unit_amount,Model.unitLabel(p.unit),p.default_amount]);
+      }
+    }
+    if(portions.length>1)sheets.push({name:'食物分量换算',rows:portions,widths:[20,30,18,14,14,14,18]});
+    const parameters=Model.customParameters(state);
+    if(parameters.length){
+      const definitions=[['参数 ID','参数名称','单位'],...parameters.map(p=>[p.record_id,p.name,p.unit])];
+      sheets.push({name:'自定义参数',rows:definitions,widths:[46,28,18]});
+      const byId=new Map(parameters.map(p=>[p.record_id,p]));
+      const values=[['参数名称','单位','测量值','所属饮食日','实际当地日期','当地时间','记录时区','测量备注','记录 ID','参数 ID']];
+      for(const row of records.filter(r=>r.type==='custom_measurement'&&byId.has(r.parameter_id)).sort(byDate)){
+        const p=byId.get(row.parameter_id),wall=DietClock.wall(state,row);
+        values.push([p.name,p.unit,row.value,DietClock.effectiveDay(state,row),wall.day,wall.time,wall.timezone,row.conditions,row.record_id,p.record_id]);
+      }
+      sheets.push({name:'自定义测量',rows:values,widths:[28,18,16,18,18,14,25,32,46,46]});
+    }
+    return sheets;
+  }
+
   // XML 1.0 permits tabs/newlines, but not other control characters or isolated surrogates.
   function xml(value){
     const raw=typeof value==='object'?JSON.stringify(value):String(value);
@@ -2779,19 +3331,7 @@ const EstimateText=(()=>{
     ['saturated_fat_g','饱和脂肪','g'],['sodium_mg','钠','mg']
   ];
   const keys=fields.map(([key])=>key);
-  const prompt=`我会提供食物描述、照片、配方或营养标签。请为「食记」估算营养，每次将全部结果放在一个可复制的 JSON 代码块里，format 使用 shiji-estimate-v2。收到这段说明后，请等我发食物。
-
-按我说的用途填写相应字段。
-• 已经吃过的菜品写入 meals。同一餐的菜品放在同一个 items 数组里，多餐、多日分别写。餐别写在 label，饮食日用 diet_date（YYYY-MM-DD），当地时间用 time（24 小时制 HH:mm）。我没说的日期、时间和餐别可省略。遇到凌晨跨日且饮食日不明确，请先问我。
-• 我只要求记住的食物写入 foods。可以一次放入多种，无需实际食用量。
-• 如果一道菜既吃过又要记住，在对应的餐内写一次，设 save_to_library 为 true。只记餐时省略这个标记。只输出本次有内容的数组。如果我没有说明是否吃过或是否要收藏，且无法确定用途，请先问我。
-
-每种食物写 name、basis_amount、unit、nutrients。basis_amount 和 unit 表示营养数据对应的基准量。eaten_amount 表示实际吃下的量，单位与基准相同，未知可省略。比如标签是每 100 g、我吃了 150 g，就分别写 100 和 150。一整份吃一半，就写 1 和 0.5，单位用“份”。同一道菜和它的食材只计一次。
-
-优先采用我给的标签或配方。按常见做法估算时，把用油、可食重量和重要不确定性写进 note。nutrients 只写基准量对应的营养。能量用 energy_kcal，标签仅有千焦时用 energy_kj，两者选一。蛋白质、脂肪、碳水、纤维、糖和饱和脂肪分别用 protein_g、fat_g、carbohydrate_g、fiber_g、sugars_g、saturated_fat_g，单位为 g。钠用 sodium_mg，单位为 mg。数值写成 JSON 数字。未知可省略或填 null，确定为零才填 0。每种食物至少需有一个已知营养值，无法判断基准或单位时请先问我。
-
-下面是混合记录的格式示例，请按我实际提供的菜品和份量填写。
-{"format":"shiji-estimate-v2","meals":[{"label":"午餐","items":[{"name":"示例菜品","basis_amount":100,"unit":"g","eaten_amount":150,"nutrients":{"energy_kcal":205,"protein_g":10,"fat_g":5,"carbohydrate_g":30},"save_to_library":true}]}],"foods":[{"name":"示例常吃食物","basis_amount":100,"unit":"mL","nutrients":{"energy_kj":180}}]}`;
+  const prompt="我会提供食物描述、照片、配方或营养标签。请为「食记」估算营养，每次将全部结果放在一个可复制的 JSON 代码块里，format 使用 shiji-estimate-v2。收到这段说明后，请等我发食物。\n日期、时间和餐别未说明可省略。若凌晨跨日而饮食日不明确，请先问我。\n\n用途：明确已经吃了或喝了，仅记餐；明确仅记住，只写 foods；明确两者，在该餐的 items 中写一次并设 save_to_library:true。没有明确用途且无法从上下文确定时先询问。meals 中同餐菜品放同一个 items 数组，多餐多日分别列出，餐可使用 label、diet_date（YYYY-MM-DD，饮食日）、time（当地 HH:mm）、items。没有内容的数组可以为空；禁止重复计一道菜及其原材料。\n每种食物用 name、basis_amount、unit、nutrients；可另写 eaten_amount、note、portion_units；餐内另可用 save_to_library。name 和 unit 为非空文字。沿用用户指定的名称，同一种食物在本批各餐和收藏中保持同名。将食用数量写在数量字段，避免把“半瓶”“吃了两份”并入名称。basis_amount 是营养对应的基准量（正数），eaten_amount 是本次实际吃下的量，与基准单位一致；未知可省略，仅收藏时省略。\n基准优先用稳定、常用的实际用餐单位：例如整瓶饮品、单个点心、规格稳定的餐厅菜品，优先每 1 瓶、1 个、1 碗、1 盘、1 碟、1 份或 1 包；部分食用用小数（如吃半瓶，基准 1 瓶、食用 0.5）。若标签按每 100 g 或 100 mL、且已知整件净含量或配方可换算，则将营养的所有已知数值按实际规格等比例换算，而非只换算能量。非固定规格、按可食重量变化的食物（如普通烤鸡胸肉）仍优先每 100 g；液体无固定规格时可用每 100 mL。营养基准不能随本次食用量随意改变，按实际稳定规格或称量标准写。\n保留确有依据的常用可转换单位，使用可选 portion_units 数组。每项必须是 {\"unit\":\"g\",\"base_amount\":1,\"unit_amount\":250,\"default_amount\":250} 形式：unit 是备选单位名；base_amount 是以主基准单位计的数量；unit_amount 是与 base_amount 等量的备选单位数量；default_amount 是选择该备选单位时默认输入的备选单位数量。例如主单位为瓶，一瓶 250 mL，备选 mL 为 {\"unit\":\"mL\",\"base_amount\":1,\"unit_amount\":250,\"default_amount\":250}；主单位为 100 g 的食物若已知 150 g 等于 1 份，则可写 {\"unit\":\"份\",\"base_amount\":150,\"unit_amount\":1,\"default_amount\":1}。备选单位名不得重复或与主单位相同；三个数量均须为大于零的有限数字。不得把本次实际食用量、营养标签单位、主基准和备选默认量混为一谈。只有实际可靠的净量、配方、明确规格或用户给出的换算量才可产生备选单位；例如不知道一碗多重仍可用稳定的每碗营养，但不得臆造克数；无法确定营养基准或必要换算时先问。g 和 mL 不可随意等量互换。\nnutrients 仅填基准量对应的营养：energy_kcal 或 energy_kj（只选一种）；protein_g、fat_g、carbohydrate_g、fiber_g、sugars_g、saturated_fat_g 单位为 g；sodium_mg 单位为 mg。全部是非负有限 JSON 数字，未知可省略或填 null，确认是零才填 0。至少有一个已知营养值。优先标签及配方，常见做法估算时在 note 注明用油、可食重量和重要不确定性。\n示例（虚构数据，仅说明格式）：某 250 mL 固定瓶饮品，标签每 100 mL 能量 60 kcal、蛋白质 2 g、脂肪 1 g、碳水 10 g、钠 20 mg；喝一半且要收藏。按每瓶乘 2.5，食用 0.5 瓶；另有一种仅收藏的无固定规格鸡胸肉，每 100 g 记录营养，无明确份量换算就不用 portion_units。\n{\"format\":\"shiji-estimate-v2\",\"meals\":[{\"label\":\"午餐\",\"items\":[{\"name\":\"示例饮品\",\"basis_amount\":1,\"unit\":\"瓶\",\"eaten_amount\":0.5,\"nutrients\":{\"energy_kcal\":150,\"protein_g\":5,\"fat_g\":2.5,\"carbohydrate_g\":25,\"sodium_mg\":50},\"portion_units\":[{\"unit\":\"mL\",\"base_amount\":1,\"unit_amount\":250,\"default_amount\":250}],\"save_to_library\":true}]}],\"foods\":[{\"name\":\"示例烤鸡胸肉\",\"basis_amount\":100,\"unit\":\"g\",\"nutrients\":{\"protein_g\":28}}]}";
 
   const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
@@ -2859,7 +3399,7 @@ const EstimateText=(()=>{
   }
 
   function readItem(item,path,allowSave=false){
-    const allowed=['name','basis_amount','unit','eaten_amount','nutrients','note'];
+    const allowed=['name','basis_amount','unit','eaten_amount','nutrients','note','portion_units'];
     if(allowSave)allowed.push('save_to_library');
     checkKeys(item,allowed,path);
     const name=requiredText(item.name,path+'.name');
@@ -2870,6 +3410,16 @@ const EstimateText=(()=>{
     const nutrients=readNutrients(item.nutrients,path+'.nutrients');
     need(item.note===undefined||item.note===null||typeof item.note==='string',path+'.note 必须是文字或 null');
     const out={name,basisAmount,unit,eatenAmount,nutrients,note:(item.note||'').trim()};
+    if(own(item,'portion_units')){
+      need(Array.isArray(item.portion_units),path+'.portion_units 必须是数组');
+      for (const [index,portion] of item.portion_units.entries()){
+        const portionPath=path+'.portion_units['+(index+1)+']';
+        checkKeys(portion,['unit','base_amount','unit_amount','default_amount'],portionPath);
+        requiredText(portion.unit,portionPath+'.unit');
+        for(const key of ['base_amount','unit_amount','default_amount'])readQuantity(portion[key],portionPath+'.'+key);
+      }
+      out.portion_units=PortionUnits.normalize({basis:{amount:basisAmount,unit},portion_units:item.portion_units},{strict:true});
+    }
     if(allowSave){
       need(item.save_to_library===undefined||typeof item.save_to_library==='boolean',path+'.save_to_library 必须是 true 或 false');
       out.saveToLibrary=item.save_to_library===true;
@@ -3031,7 +3581,7 @@ const EstimateText=(()=>{
 const EstimateBatch = (() => {
   'use strict';
 
-  const normalize = value => String(value).normalize('NFKC').trim().toLowerCase();
+  const normalize = Model.foodIdentityName;
   function foodKey(name, amount, unit, nutrients, partial) {
     const values = obj => Model.nutrientKeys.map(key => {
       const n = obj?.[key];
@@ -3043,27 +3593,40 @@ const EstimateBatch = (() => {
     return foodKey(item.name, item.basisAmount, item.unit, item.nutrients);
   }
   function catalog(state) {
-    const index = new Map();
-    for (const food of Model.activeFoods(state)) {
-      const key = foodKey(food.name, food.basis.amount, food.basis.unit, food.nutrients_per_basis, food.known_nutrient_subtotals);
-      if (!index.has(key)) index.set(key, food);
-    }
-    return index;
+    return new Map(Model.activeFoods(state).map(f=>[normalize(f.name),f]));
   }
-  function planFoods(index, foods) {
-    const selected = new Map(), additions = [];
-    for (const item of foods) {
-      const key = itemKey(item);
-      if (selected.has(key)) continue;
-      selected.set(key, index.get(key));
-      if (!index.has(key)) additions.push(item);
-    }
-    return { selected, additions, existing: selected.size - additions.length };
+  function exact(food,item){
+    return !!food&&JSON.stringify(food.portion_units??[])===JSON.stringify(item.portion_units??[])&&foodKey(food.name,food.basis.amount,food.basis.unit,food.nutrients_per_basis,food.known_nutrient_subtotals)===itemKey(item);
   }
-
+  function planFoods(index,foods) {
+    const selected=new Map(),additions=[],conflicts=[],seen=new Map();
+    for(const item of foods){
+      const key=normalize(item.name),existing=index.get(key),prior=seen.get(key);
+      if(prior){
+        if(itemKey(prior)!==itemKey(item)||JSON.stringify(prior.portion_units??[])!==JSON.stringify(item.portion_units??[]))conflicts.push({name:item.name,batch:true,prior,item});
+        continue;
+      }
+      seen.set(key,item);selected.set(key,existing);
+      if(!existing)additions.push(item);
+      else if(!exact(existing,item)&&!item.libraryMatch)conflicts.push({name:item.name,id:existing.food_id,item,food:existing});
+    }
+    return {selected,additions,conflicts,existing:selected.size-additions.length};
+  }
+  function applyChoices(state,plan,update){
+    if(!update)return;
+    for(const conflict of plan.conflicts){
+      if(!conflict.id||!Model.nameUpdateSelected(update,conflict.id))continue;
+      const item=conflict.item,food=Model.foodByName(state,item.name);
+      if(!food||food.food_id!==conflict.id)throw Error('常吃食物已变化，请重新核对。');
+      const changed=Model.editFood(state,{foodId:food.food_id,expected:Model.foodEditToken(state,food.food_id),
+        name:food.name,amount:item.basisAmount,unit:item.unit,nutrients:item.nutrients,notes:item.note,...(item.portion_units?{portion_units:item.portion_units}:{})});
+      plan.selected.set(normalize(item.name),changed);
+    }
+  }
   // Called within one JournalStore.change transaction, against its current state.
   function save(state, draft) {
     const plan = planFoods(catalog(state), draft.foods);
+    applyChoices(state,plan,draft.preferNewFoods);
     const meals = draft.meals.map(meal => {
       if (!Model.validDay(meal.day)) throw Error('请选择有效的饮食日。');
       const timing = DietClock.fromDietSelection(state, meal.day, meal.time || DietClock.defaultMealTime(state,meal.day));
@@ -3079,16 +3642,16 @@ const EstimateBatch = (() => {
     if (plan.additions.length) {
       const added = Model.addFoods(state, plan.additions.map(item => ({
         name: item.name, amount: item.basisAmount, unit: item.unit,
-        nutrients: item.nutrients, notes: item.note, estimated: true
+        nutrients: item.nutrients, notes: item.note, estimated: true, portion_units:item.portion_units
       })));
-      added.forEach((food, i) => plan.selected.set(itemKey(plan.additions[i]), food));
+      added.forEach((food, i) => plan.selected.set(normalize(plan.additions[i].name), food));
     }
     for (const meal of meals) {
       const saved = Model.addMeal(state, meal);
       // Keep the consumed-quantity snapshot and its own note even when it also has a library entry.
       saved.foods.forEach((row, i) => {
-        const linked = plan.selected.get(itemKey(meal.items[i].estimate));
-        if (linked) {
+        const linked = plan.selected.get(normalize(meal.items[i].estimate.name));
+        if (exact(linked,meal.items[i].estimate)) {
           row.food_library_id = linked.food_id;
           row.food_library_revision = linked.revision ?? 1;
           row.source.food_library_id = linked.food_id;
@@ -3097,7 +3660,7 @@ const EstimateBatch = (() => {
     }
     return { meals: meals.length, added: plan.additions.length, existing: plan.existing };
   }
-  return { catalog, planFoods, save };
+  return { catalog, planFoods, save, exact, applyChoices };
 })();
 
 const EstimateInput = (() => {
@@ -3209,6 +3772,10 @@ const EstimateInput = (() => {
     const note = el('p', 'ei-note', item.note);
     nutrition.append(summary, list);
     if (item.note) nutrition.append(note);
+    if(item.portion_units?.length) {
+      const conversions=item.portion_units.map(p=>fmt(p.base_amount)+' '+unit+' = '+fmt(p.unit_amount)+' '+Model.unitLabel(p.unit));
+      nutrition.append(el('p','ei-note','备选单位：'+conversions.join('；')));
+    }
     const hint = el('p', 'ei-amount-message');
     hint.hidden = true;
     node.append(nutrition, hint);
@@ -3327,7 +3894,9 @@ const EstimateInput = (() => {
     const preview = el('div', 'ei-preview'), footer = el('div', 'ei-footer');
     const count = el('p', 'ei-count'), save = button('确认保存', 'btn primary full');
     count.setAttribute('aria-live', 'polite');
-    footer.append(count, save);
+    const conflictBox=el('section','ei-group same-name-choices'), updateFoods=new Map();
+    conflictBox.hidden=true;
+    footer.append(count,save);
     footer.hidden = preview.hidden = true;
     const labels = el('datalist');
     labels.id = 'ei-meal-labels';
@@ -3344,7 +3913,7 @@ const EstimateInput = (() => {
         '{"format":"shiji-estimate-v2","meals":[],"foods":[{"name":"牛奶","basis_amount":100,"unit":"mL","nutrients":{"energy_kcal":60}}]}'));
       host.append(field('估算结果（JSON 格式）',input), example, guide, previewButton, status, preview, footer, labels);
     }
-    body.append(host);
+    host.insertBefore(conflictBox,footer);body.append(host);
     let source = null, groups = [], rows = [], busy = false, catalog, promotions = [], inferredMeal = null;
 
     function feedback(message, error = false) {
@@ -3361,6 +3930,21 @@ const EstimateInput = (() => {
       if (inferredMeal) inferredMeal.section.hidden = !promotedRows(inferredMeal).length;
       const meals = groups.filter(group => group.rows.some(row => row.log) || promotedRows(group).length).length;
       const plan = LibraryMatch.planFoods(catalog, rows.filter(row => row.remember).map(row => row.item));
+      const choices=new Map([...updateFoods].map(([id,value])=>[id,{signature:value.signature,checked:value.control.value==='update'}]));
+      updateFoods.clear();conflictBox.replaceChildren();conflictBox.hidden=!plan.conflicts.length;
+      const info=item=>item.basisAmount+' '+Model.unitLabel(item.unit)+' / '+(item.nutrients.energy_kcal??'未知')+' kcal';
+      if(plan.conflicts.length)conflictBox.append(el('h3','ei-group-title','同名食物处理'),el('p','ei-hint','本次记餐仍保留各自的营养快照。批内同名只采用首次勾选的内容。'));
+      for(const c of plan.conflicts){
+        if(c.batch){conflictBox.append(el('p','ei-hint',c.name+'：首次 '+info(c.prior)+'；另一个 '+info(c.item)+'（不重复保存）'));continue;}
+        const old=c.food.basis.amount+' '+Model.unitLabel(c.food.basis.unit)+' / '+(c.food.nutrients_per_basis.energy_kcal??'未知')+' kcal';
+        const row=el('label','ei-field'),select=el('select');
+        select.setAttribute('aria-label',c.name+' · 同名食物处理');select.dataset.foodConflict=c.id;
+        select.append(new Option('保留已有（默认）','keep'),new Option('使用本次内容更新','update'));
+        const signature=JSON.stringify([c.id,c.food,c.item.basisAmount,c.item.unit,c.item.nutrients,c.item.portion_units??[]]);
+        if(choices.get(c.id)?.signature===signature&&choices.get(c.id)?.checked)select.value='update';
+        row.append(el('span','ei-label',c.name+'：已有 '+old+'；本次 '+info(c.item)),select);
+        conflictBox.append(row);updateFoods.set(c.id,{signature,control:select});
+      }
       const parts = [];
       if (meals) parts.push('记录 ' + meals + ' 餐');
       if (plan.additions.length) parts.push('新增 ' + plan.additions.length + ' 种常吃食物');
@@ -3409,6 +3993,7 @@ const EstimateInput = (() => {
     preview.addEventListener('change',persistReview);
     function clearPreview() {
       source = null; rows = []; groups = []; promotions = []; inferredMeal = null;
+      updateFoods.clear();conflictBox.replaceChildren();conflictBox.hidden=true;
       preview.replaceChildren(); preview.hidden = footer.hidden = true;
     }
     function review() {
@@ -3481,13 +4066,20 @@ const EstimateInput = (() => {
       try {
         const draft = {
           meals: groups.map(group => group.read(promotedRows(group))).filter(Boolean),
-          foods: rows.filter(row => row.remember).map(row => row.item)
+          foods: rows.filter(row => row.remember).map(row => row.item),preferNewFoods:[...updateFoods].filter(([,v])=>v.control.value==='update').map(([id])=>id),reviewFoodTokens:new Map([...catalog.values()].map(f=>[f.food_id,JSON.stringify(f)]))
         };
         if(options?.sessionId&&!ShijiAI.beginSave(options.sessionId))return;
         busy = true; save.disabled = true;
         if(options?.sessionId&&JournalStore.mode==='memory')throw Error('本机存储不可用；请重试，不会清理本次估算。');
         const ok = await App.mutate(s => {
           if(options?.sessionId&&ShijiAI.hasReceipt(options.sessionId,s))return {alreadySaved:true};
+          if(draft.preferNewFoods.length){
+            const reviewed=LibraryMatch.planFoods(catalog,draft.foods),current=LibraryMatch.planFoods(EstimateBatch.catalog(s),draft.foods);
+            const chosen=c=>draft.preferNewFoods.includes(c.id);
+            const before=JSON.stringify(reviewed.conflicts.filter(chosen).map(c=>[c.name,c.id,c.batch]));
+            const after=JSON.stringify(current.conflicts.filter(chosen).map(c=>[c.name,c.id,c.batch]));
+            if(before!==after||current.conflicts.filter(chosen).some(c=>draft.reviewFoodTokens.get(c.id)!==JSON.stringify(Model.foodByName(s,c.name))))throw Error('同名食物已变化，请关闭后重新核对。');
+          }
           const result=LibraryMatch.save(s,draft);
           if(options?.sessionId){
             if(!Array.isArray(s.shijiAIReceipts))s.shijiAIReceipts=[];
@@ -3573,19 +4165,6 @@ const Forms = (() => {
     finally { btn.disabled = false; }
   }
   function unitLabel(unit) { return unit ? App.unit(unit) : '单位'; }
-  function usualAmounts(food) {
-    const base=food.basis, amounts=new Set();
-    for (const serving of words(food.usual_servings)) {
-      if (!serving || !(serving.amount>0)) continue;
-      let value;
-      if (unitLabel(serving.unit)===unitLabel(base.unit)) value=serving.amount;
-      else if (unitLabel(base.unit)==='g' && serving.weight_g>0) value=serving.weight_g;
-      else if (serving.unit==='piece' && (base.pieces_per_portion || base.pieces_per_serving))
-        value=serving.amount*base.amount/(base.pieces_per_portion || base.pieces_per_serving);
-      if (Number.isFinite(value) && value>0 && value!==base.amount) amounts.add(value);
-    }
-    return [...amounts].map(value=>'<button type="button" data-usual="'+value+'">常用量 · '+round(value)+' '+esc(unitLabel(base.unit))+'</button>').join('');
-  }
   function tabs(label,options) {
     return '<div class="ef-tabs" role="tablist" aria-label="'+label+'">'+options.map(([key,title])=>
       '<button type="button" role="tab" aria-selected="false" data-tab="'+key+'">'+title+'</button>').join('')+'</div>';
@@ -3596,17 +4175,26 @@ const Forms = (() => {
   }
   function entry(foodId, initialTab='foods', original=null) {
     const day = original ? DietClock.effectiveDay(App.state,original) : App.day, followsToday=day===DietClock.today(App.state);
-    const body = App.modal(original?'编辑本餐':'记录饮食', day + ' · '+(original?(displayMealLabel(original.meal_label)):'记录实际摄入'));
+    const originalWall=original?DietClock.wall(App.state,original):null;
+    const originalLabel=original?displayMealLabel(original.meal_label):null;
+    const editCutoff=original?DietClock.cutoff(App.state):null;
+    const body = App.modal(original?'编辑本餐':'记录饮食', original?'修改餐次信息及菜品':day+' · 记录实际摄入');
     const tree = Model.foodTree(App.state), foods = Model.orderedFoods(App.state), openGroups=new Set(), closedSearchGroups=new Set();
     let searchQuery='';
     const expected=original?Model.mealEditToken(original):null;
     const cart = (original?.foods||[]).map((item,index)=>{
       const q=item.consumed_quantity||{};
-      const quantity=[Number.isFinite(q.amount)?round(q.amount):'',q.unit?unitLabel(q.unit):'',item.is_estimate?'估算':''].filter(Boolean).join(' ');
+      const quantity=[Number.isFinite(q.amount)?PortionUnits.decimal(q.amount):'',q.unit?unitLabel(q.unit):'',item.is_estimate?'估算':''].filter(Boolean).join(' ');
       return {payload:{originalIndex:index},name:item.name,quantity,nutrients:item.nutrients||{},known:item.known_nutrient_subtotals||{},original:true};
     });
     let selected = null, tab = initialTab;
-    body.innerHTML = '<form class="ef-form" novalidate>'+(original?'<div class="ef-hint">可从食物库补菜，或手动填写菜品的营养。</div>':'<div class="ef-meal-meta ef-grid2">'+
+    body.innerHTML = '<form class="ef-form" novalidate>'+(original?
+      '<section class="ef-meal-edit-meta"><div class="ef-grid2">'+
+      '<label class="field ef-field"><span>用餐分类</span><select name="label" aria-label="用餐分类">'+
+      [...new Set(['用餐','早餐','午餐','晚餐','加餐','夜宵',originalLabel])].map(label=>'<option value="'+esc(label)+'">'+esc(label)+'</option>').join('')+
+      '</select></label><label class="field ef-field"><span>所属饮食日</span><input type="date" name="editDay" aria-label="所属饮食日" required value="'+esc(day||'')+'"></label>'+
+      '<div class="ef-edit-time-row"><label class="field ef-field"><span>实际时间 <small>选填</small></span><input type="time" name="editTime" aria-label="实际时间" value="'+esc(originalWall.time||'')+'" aria-describedby="edit-meal-time-hint"></label><button type="button" class="text-btn" id="clear-edit-time">移除已填时间</button></div>'+
+      '</div><p class="ef-hint" id="edit-meal-time-hint" aria-live="polite"></p></section>':'<div class="ef-meal-meta ef-grid2">'+
       '<label class="field ef-field"><span>用餐分类 <small>选填</small></span><select name="label"><option value="">用餐</option><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option><option>夜宵</option></select></label>'+
       timeField('用餐时间',followsToday)+
       '</div>')+tabs('记录方式',[['foods','常吃食物'],['manual','手动记餐']])+
@@ -3616,7 +4204,24 @@ const Forms = (() => {
       '<section class="ef-cart"><div class="ef-section-title"><h3>本餐记录</h3><span class="ef-count"></span></div><div class="ef-cart-list"></div></section>'+
       (original?'':noteField())+error+'<button class="btn primary ef-submit" type="submit">'+(original?'保存修改':'保存本餐')+'</button></form>';
     const form = body.querySelector('form'), list = body.querySelector('.ef-food-list'), pick=body.querySelector('.ef-picked');
-    if(original)form.prepend(form.querySelector('.ef-cart'));
+    if(original){
+      const meta=form.querySelector('.ef-meal-edit-meta');
+      meta.after(form.querySelector('.ef-cart'));
+      form.elements.label.value=originalLabel;
+      function editTimeHint(){
+        const d=form.elements.editDay.value,t=form.elements.editTime.value,cut=DietClock.cutoff(App.state);
+        const hint=!t?'时间未指定；仅保留所属饮食日，不推定钟点。':
+          (t<cut?'实际为所选饮食日的次日 '+t+'（早于 '+cut+'）。':'实际为所选饮食日当天 '+t+'（换日 '+cut+'）。');
+        meta.querySelector('#edit-meal-time-hint').textContent=(d?d+' · ':'')+hint;
+        meta.querySelector('#clear-edit-time').hidden=!t;
+      }
+      meta.addEventListener('input',editTimeHint);
+      meta.querySelector('#clear-edit-time').onclick=()=>{
+        form.elements.editTime.value='';
+        form.elements.editTime.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      editTimeHint();
+    }
     else form.elements.time.addEventListener('input',()=>{form.querySelector('#default-time-hint').textContent=ShijiTimeUI.mealHint(App.state,form.elements.time.value);});
     form.addEventListener('input',()=>clearError(body));
     showTab(form,tab);
@@ -3640,20 +4245,31 @@ const Forms = (() => {
       list.innerHTML=rows||'<div class="ef-empty">'+(foods.length?'没有找到匹配食物，可试试其他关键词。':'食物库还是空的，可以用「手动记餐」记一餐。')+'</div>';
       list.scrollTop=before;
     }
+    let pickedUnit=null;
     function choose(o) {
       if(selected?.food_id===o.food_id)return;
-      selected=o;
+      selected=JSON.parse(JSON.stringify(o));
+      const options=PortionUnits.choices(selected);pickedUnit=options[0].unit;
       pick.hidden=false;
       pick.innerHTML='<div class="ef-section-title"><h3>'+esc(o.name)+'</h3><small>基准：'+round(o.basis.amount)+' '+esc(unitLabel(o.basis.unit))+'</small></div>'+
-        '<label class="field ef-field"><span>实际食用量</span><span class="ef-number-wrap"><input name="portion" inputmode="decimal" aria-label="实际食用量" value="'+esc(o.basis.amount)+'"><small class="ef-unit">'+esc(unitLabel(o.basis.unit))+'</small></span></label>'+
-        '<div class="ef-chips"><button type="button" data-factor="0.5">半份基准</button><button type="button" data-factor="1">一份基准</button><button type="button" data-factor="2">两份基准</button>'+usualAmounts(o)+'</div>'+
+        '<label class="field ef-field"><span>实际食用量</span><span class="ef-number-wrap"><input name="portion" inputmode="decimal" aria-label="实际食用量" value="'+esc(PortionUnits.decimal(o.basis.amount))+'"><small class="ef-unit ef-picked-unit">'+esc(unitLabel(o.basis.unit))+'</small></span></label>'+
+        '<div class="ef-chips" role="group" aria-label="食用单位">'+options.map((row,i)=>'<button type="button" data-portion-choice="'+i+'" aria-pressed="'+String(i===0)+'">'+(i===0?'一份基准 · ':'')+esc(PortionUnits.decimal(row.default_amount))+' '+esc(unitLabel(row.unit))+'</button>').join('')+'</div>'+
         '<div class="ef-preview" aria-live="polite"></div><button class="btn secondary ef-add" type="button" data-act="addFood">'+App.icon('plus',18)+' 加入本餐</button>';
-      function update() { const n=Number(form.elements.portion.value); pick.querySelector('.ef-preview').innerHTML=n>0&&Number.isFinite(n)?nutrientSummary(preview(o,n)):'<span class="muted">请输入有效食用量</span>'; }
-      form.elements.portion.addEventListener('input', update);
-      pick.querySelectorAll('[data-factor]').forEach(btn=>btn.addEventListener('click',()=>{form.elements.portion.value=round(o.basis.amount*Number(btn.dataset.factor));update();}));
-      pick.querySelectorAll('[data-usual]').forEach(btn=>btn.addEventListener('click',()=>{form.elements.portion.value=btn.dataset.usual;update();}));
-      update();
-      foodList();
+      function update() {
+        try{
+          const n=amount(form.elements.portion.value,'实际食用量：'),r=PortionUnits.ratio(selected,n,pickedUnit);
+          pick.querySelector('.ef-preview').innerHTML=nutrientSummary(PortionUnits.scaleMap(selected.nutrients_per_basis,r),PortionUnits.scaleMap(selected.known_nutrient_subtotals,r));
+        }catch(e){pick.querySelector('.ef-preview').textContent=e.message;}
+      }
+      form.elements.portion.addEventListener('input',update);
+      pick.querySelectorAll('[data-portion-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+        const row=options[Number(btn.dataset.portionChoice)];
+        pickedUnit=row.unit;form.elements.portion.value=PortionUnits.decimal(row.default_amount);
+        pick.querySelector('.ef-picked-unit').textContent=unitLabel(pickedUnit);
+        pick.querySelectorAll('[data-portion-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        update();
+      }));
+      update();foodList();
     }
     function renderCart() {
       form.querySelector('.ef-count').textContent=cart.length+' 项';
@@ -3662,7 +4278,8 @@ const Forms = (() => {
     function addFood() {
       if (!selected) throw Error('请先选择常吃食物');
       const q=amount(form.elements.portion.value,'实际食用量：');
-      cart.push({payload:{foodId:selected.food_id,amount:q},name:selected.name,quantity:round(q)+' '+unitLabel(selected.basis.unit),nutrients:preview(selected,q)});
+      const r=PortionUnits.ratio(selected,q,pickedUnit);
+      cart.push({payload:{foodId:selected.food_id,foodSnapshot:JSON.parse(JSON.stringify(selected)),amount:q,unit:pickedUnit},name:selected.name,quantity:PortionUnits.decimal(q)+' '+unitLabel(pickedUnit),nutrients:PortionUnits.scaleMap(selected.nutrients_per_basis,r),known:PortionUnits.scaleMap(selected.known_nutrient_subtotals,r)});
       selected=null;pick.hidden=true;pick.innerHTML='';foodList();renderCart();
     }
     function addManual() {
@@ -3721,8 +4338,14 @@ const Forms = (() => {
         if (tab==='manual' && (String(d.manualName||'').trim() || nutrients.some(([k])=>String(d['m'+k]||'').trim()!==''))) addManual();
         const items=cart.map(row=>row.payload);
         if(!items.length) throw Error(original?'本餐至少需要保留或添加一项食物。如需整餐撤销，请返回记录列表。':'请先添加食物。');
-        if(original)await persist(body,form.querySelector('[type=submit]'),s=>Model.editMeal(s,{recordId:original.record_id,expected,items}),'本餐修改已保存',{label:'已移除本餐食物',plan:saved=>Model.mealDeletionUndo(original,saved,items)});
-        else {
+        if(original){
+          if(!Model.validDay(d.editDay))throw Error('请选择有效的所属饮食日');
+          const metadata={expectedCutoff:editCutoff};
+          if(d.label!==originalLabel)metadata.label=d.label;
+          if(d.editDay!==day)metadata.day=d.editDay;
+          if((d.editTime||null)!==originalWall.time)metadata.time=d.editTime;
+          await persist(body,form.querySelector('[type=submit]'),s=>Model.editMeal(s,{recordId:original.record_id,expected,items,...metadata}),'本餐修改已保存',{label:'已移除本餐食物',plan:saved=>Model.mealDeletionUndo(original,saved,items)});
+        }else {
           recordTime(App.state,day,followsToday,d.time);
           await persist(body,form.querySelector('[type=submit]'),s=>Model.addMeal(s,{...recordTime(s,day,followsToday,d.time),label:d.label||'用餐',items,notes:d.notes.trim()}),'本餐已保存');
         }
@@ -3753,6 +4376,7 @@ const Forms = (() => {
       '<label class="field ef-field"><span>食物别名 <small>选填，每行一个</small></span><textarea name="aliases" rows="2" placeholder="其他常用名称"></textarea></label>'+
       '<div class="ef-basis"><div class="ef-section-title"><h3>营养基准量</h3><small>与营养标签一致</small></div><div class="ef-chips"><button type="button" data-q="100" data-u="g">100 g</button><button type="button" data-q="100" data-u="mL">100 mL</button><button type="button" data-q="1" data-u="份">1 份</button></div><div class="ef-grid2">'+
       numeric('基准数量','amount','100')+'<label class="field ef-field"><span>基准单位</span><input name="unit" value="g" maxlength="16" autocomplete="off" placeholder="g、mL、份、个、杯…"></label></div></div>'+
+      '<section class="ef-basis portion-editor" aria-label="自定义分量单位"><div class="ef-section-title"><h3>自定义分量单位</h3><small>选填</small></div><div class="ef-hint">设置和基准单位的等量关系。记餐时选择此单位，将自动带入默认数量。转换为基准后请核对营养数据。</div><div class="portion-editor-rows"></div><button type="button" class="btn secondary portion-editor-add">'+App.icon('plus',18)+' 添加分量单位</button></section>'+
       '<div class="ef-section-title"><h3>每基准量的营养</h3><small class="ef-current-basis"></small></div><div class="ef-hint">标签提供的数值按原值填写，包括 0。其他项目请留空。'+(editing?'更改基准量时，请同时填写对应的营养值。':'')+'</div>'+energyGrid()+noteField()+
       error+'<button class="btn primary ef-submit" type="submit">'+(editing?'保存修改':'保存常吃食物')+'</button></form>';
     const form=body.querySelector('form');
@@ -3779,8 +4403,105 @@ const Forms = (() => {
       form.append(remove);
     }
     const initial=data(form);
+    // All rows belong to this one editor. Neither editing the conversion
+    // equations nor confirming a rebase writes to JournalStore.
+    const portionRows=form.querySelector('.portion-editor-rows');
+    const portionAdd=form.querySelector('.portion-editor-add');
+    let trackedBasis=editing?{amount:original.basis.amount,unit:original.basis.unit}:null;
+    let rebaseRatio=editing?1:null,convertedBasis=false;
+    const sameDraftBasis=(a,b)=>!!a&&!!b&&a.amount===b.amount&&PortionUnits.key(a.unit)===PortionUnits.key(b.unit);
+    const rowControl=(row,key)=>row.querySelector('[data-portion-field="'+key+'"]');
+    function updatePortionLabels(){
+      const label=unitLabel(form.elements.unit.value.trim());
+      for(const el of portionRows.querySelectorAll('[data-portion-base-label]'))el.textContent=label;
+      for(const row of portionRows.children){
+        row.querySelector('[data-portion-default-label]').textContent=rowControl(row,'unit').value.trim()||'自定义单位';
+      }
+    }
+    function portionField(label,key,value,numericField){
+      return '<label class="field ef-field"><span>'+esc(label)+'</span><input data-portion-field="'+key+'" '+(numericField?'inputmode="decimal"':'maxlength="16"')+' autocomplete="off" value="'+esc(value)+'"></label>';
+    }
+    function appendPortionRow(item=null){
+      const row=document.createElement('div');
+      row.className='portion-editor-row';
+      const initialBase=form.elements.amount.value.trim()||'100';
+      row.innerHTML='<div class="portion-row-head"><strong>分量单位</strong><div class="portion-row-actions">'+
+        '<button type="button" class="portion-rebase" title="转换为基准单位" aria-label="转换为基准单位"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg><span>转为基准</span></button>'+
+        '<button type="button" class="portion-remove" title="移除此分量单位" aria-label="移除此分量单位">'+App.icon('trash',18)+'</button></div></div>'+
+        '<div class="portion-equation"><div class="portion-equation-side">'+portionField('基准单位数量','base_amount',item?displayNumber(item.base_amount):initialBase,true)+'<small data-portion-base-label></small></div><span class="portion-equals" aria-hidden="true">=</span>'+
+        '<div class="portion-equation-side">'+portionField('自定义数量','unit_amount',item?displayNumber(item.unit_amount):'1',true)+portionField('自定义单位','unit',item?.unit||'',false)+'</div></div>'+
+        '<div class="portion-default">'+portionField('默认选用数量','default_amount',item?displayNumber(item.default_amount):'1',true)+'<small data-portion-default-label></small></div>';
+      row.querySelector('.portion-remove').onclick=()=>{row.remove();clearError(body);};
+      row.querySelector('.portion-rebase').onclick=()=>convertPortionRow(row);
+      portionRows.append(row);
+      updatePortionLabels();
+      return row;
+    }
+    function readPortionRows(q,unit){
+      const values=[...portionRows.children].map((row,index)=>{
+        const prefix='分量单位 '+(index+1)+'：';
+        return {
+          unit:rowControl(row,'unit').value.trim(),
+          base_amount:amount(rowControl(row,'base_amount').value,prefix+'基准单位数量'),
+          unit_amount:amount(rowControl(row,'unit_amount').value,prefix+'自定义数量'),
+          default_amount:amount(rowControl(row,'default_amount').value,prefix+'默认选用数量')
+        };
+      });
+      return PortionUnits.normalize({basis:{amount:q,unit},portion_units:values},{strict:true});
+    }
+    async function convertPortionRow(row){
+      clearError(body);
+      if(form.querySelector('[type=submit]').disabled)return;
+      try{
+        const d=data(form),q=amount(d.amount,'基准数量：'),unit=d.unit.trim();
+        if(!unit)throw Error('请填写基准单位');
+        const portions=readPortionRows(q,unit),index=[...portionRows.children].indexOf(row);
+        const selected=portions.find(p=>PortionUnits.key(p.unit)===PortionUnits.key(rowControl(row,'unit').value.trim()));
+        if(index<0||!selected)throw Error('请检查自定义分量单位。');
+        const before={basis:{amount:q,unit},nutrients_per_basis:readNutrients(d,'n',true),portion_units:portions};
+        const next=PortionUnits.rebase(before,selected.unit);
+        const factor=PortionUnits.ratio(before,selected.default_amount,selected.unit);
+        const displayedNutrients=nutrients.map(([key])=>{
+          const v=next.nutrients_per_basis[key];
+          const display=key==='energy_kcal'&&d.nenergyUnit==='kJ'&&Number.isFinite(v)?v*4.184:v;
+          if(Number.isFinite(v)&&!Number.isFinite(display))throw Error('营养换算超出支持范围');
+          return [key,displayNumber(display)];
+        });
+        const accepted=await App.confirmAction({
+          title:'转换为基准单位？',
+          description:'将自动换算营养值和其他分量关系，原基准单位会保留为自定义分量单位。',
+          counts:[['原基准',displayNumber(q)+' '+unitLabel(unit)],['新基准',displayNumber(next.basis.amount)+' '+unitLabel(next.basis.unit)]],
+          note:'转换只修改当前窗口的草稿，保存后才生效。',
+          confirmLabel:'确认转换'
+        });
+        if(!accepted||!form.isConnected||!body.closest('dialog')?.hasAttribute('open'))return;
+        rebaseRatio=sameDraftBasis(before.basis,trackedBasis)&&Number.isFinite(rebaseRatio)?rebaseRatio*factor:null;
+        trackedBasis={...next.basis};
+        convertedBasis=true;
+        set('amount',displayNumber(next.basis.amount));set('unit',next.basis.unit);
+        for(const [key,value] of displayedNutrients)set('n'+key,value);
+        portionRows.replaceChildren();
+        for(const item of next.portion_units)appendPortionRow(item);
+        updateBasis();
+        clearError(body);
+        portionAdd.focus({preventScroll:true});
+      }catch(err){
+        showError(body,err);
+        body.querySelector('.ef-error')?.scrollIntoView({block:'nearest'});
+      }
+    }
+    portionAdd.onclick=()=>{
+      const row=appendPortionRow();
+      rowControl(row,'unit').focus();
+      clearError(body);
+    };
+    if(editing){
+      for(const item of PortionUnits.normalize(original))appendPortionRow(item);
+    }
+
     const updateBasis=()=>{
       form.querySelector('.ef-current-basis').textContent=[form.elements.amount.value,unitLabel(form.elements.unit.value)].join(' ');
+      updatePortionLabels();
     };
     updateBasis();
     form.addEventListener('input',()=>{clearError(body);updateBasis();});
@@ -3793,13 +4514,22 @@ const Forms = (() => {
         if(!unit)throw Error('请填写基准单位');
         const q=amount(d.amount,'基准数量：'), n=readNutrients(d,'n',editing);
         const aliases=d.aliases.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-        const entry={name,amount:q,unit,nutrients:n,notes:d.notes.trim(),aliases,brand:d.brand.trim(),groupId:d.groupId||null};
+        const entry={name,amount:q,unit,nutrients:n,notes:d.notes.trim(),aliases,brand:d.brand.trim(),groupId:d.groupId||null,portion_units:readPortionRows(q,unit)};
+        if(editing&&convertedBasis&&sameDraftBasis({amount:q,unit},trackedBasis)&&Number.isFinite(rebaseRatio)&&rebaseRatio>0)entry.rebaseRatio=rebaseRatio;
         // Do not normalize imported strings/arrays when their displayed
         // inputs were not actually changed.
         if(editing){
           if(d.aliases===initial.aliases)delete entry.aliases;
           if(d.brand===initial.brand)delete entry.brand;
           if(d.notes===initial.notes)delete entry.notes;
+        }
+        const collision=Model.foodByName(App.state,entry.name,editing?original.food_id:null);
+        if(collision){
+          if(editing)throw Error('「'+collision.name+'」已经存在，请保留原名或返回编辑该同名食物。');
+          const token=Model.foodEditToken(App.state,collision.food_id);
+          if(!await App.confirmDeletion({title:'已有同名食物「'+collision.name+'」',description:'默认保留已有内容；如确认更新，将用本次填写替换原条目信息，原 ID 和历史餐次不变。',label:'用本次内容更新'}))return;
+          await persist(body,form.querySelector('[type=submit]'),s=>Model.editFood(s,{...entry,foodId:collision.food_id,expected:token}),'已更新已有常吃食物');
+          return;
         }
         await persist(body,form.querySelector('[type=submit]'),s=>editing?Model.editFood(s,{...entry,foodId:original.food_id,expected}):Model.addFood(s,entry),editing?'常吃食物修改已保存':'常吃食物已保存');
       }catch(err){showError(body,err);}
@@ -3881,10 +4611,11 @@ const App = (() => {
   let page='diary',day='',followToday=true,query='',trendType='energy',syncing=false,toastTimer,returnFocus;
   let pendingImport=null;
   const energyPeriods=[
-    ['all','全部日期'],['7','近7日'],['14','近14日'],['month','近1个月'],
+    ['all','全部日期'],['7','近7日'],
     ['days','自定义天数'],['dates','自选日期']
   ];
-  const activePeriod=()=>ShijiTrendPrefs.get(trendType);
+  const trendPeriodKey=()=>trendType==='custom'?'custom:'+selectedCustom()?.record_id:trendType;
+  const activePeriod=()=>ShijiTrendPrefs.get(trendPeriodKey(),today());
   function shift(d,n) {const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
   function labelDate(d,long=false){
     if(!/^\d{4}-\d\d-\d\d$/.test(d||'')) return '';
@@ -3973,8 +4704,9 @@ const App = (() => {
         const before=deletion.plan?null:JournalStore.clone(s);
         const result=fn(s);
         inverse=deletion.plan?deletion.plan(result):Model.deletionUndo(before,s);
+        if(Model.hasDuplicateNames(s))throw Error('无法恢复：已有同名常吃食物。');
         return result;
-      }:fn);
+      }:s=>{const result=fn(s);if(Model.hasDuplicateNames(s))throw Error('已有同名常吃食物，请重新核对。');return result;});
       render();
       if(inverse)window.ShijiUndo.offer({label:deletion.label||'已删除',reserve:inverse.reserve,
         restore:()=>undoCommitted(inverse)});
@@ -3992,7 +4724,7 @@ const App = (() => {
   function dateControl(){
     return '<div class="date-control"><button type="button" class="date-step" data-action="prev" aria-label="前一天">'+icon('back',17)+'</button><label class="date-label">'+icon('calendar',16)+'<span>'+esc(labelDate(day))+'</span><input id="choose-date" type="date" aria-label="选择饮食日" value="'+esc(day)+'" required></label><button type="button" class="date-step" data-action="next" aria-label="后一天">'+icon('chevron',17)+'</button></div>';
   }
-  const amountText=(a,u)=> (num(a)?fmt(a,2):'')+' '+unit(u);
+  const amountText=(a,u)=> (num(a)?PortionUnits.decimal(a):'')+' '+unit(u);
   const val=(summary,k,n=1)=>(num(summary.totals?.[k])&&summary.partial?.[k]?'≥':'')+fmt(summary.totals?.[k],n);
   function hero(s,count) {
     const macros=[['protein_g','蛋白质','p'],['carbohydrate_g','碳水','c'],['fat_g','脂肪','f']];
@@ -4371,17 +5103,19 @@ const App = (() => {
     if(!values.length)return empty(trendType==='weight'?'weight':'waist','这一时段还没有测量记录','可添加测量，或切换到「全部日期」查看历史。');
     const byDay=new Map();for(const r of values)byDay.set(DietClock.effectiveDay(state(),r),r);
     const pts=[...byDay.values()];const vals=pts.map(r=>r[k]);
-    const lo=Math.min(...vals),hi=Math.max(...vals);
-    const pad=Math.max((hi-lo)*0.15,0.25),bottom=lo-pad,top=hi+pad;
+    const lo=vals.reduce((a,v)=>Math.min(a,v),Infinity),hi=vals.reduce((a,v)=>Math.max(a,v),-Infinity);
+    const magnitude=Math.max(Math.abs(lo),Math.abs(hi)),custom=trendType==='custom';
+    const scale=magnitude>1e300||(magnitude>0&&magnitude<1e-250)?magnitude:1;
+    const low=lo/scale,high=hi/scale,span=high-low,pad=custom?(span?span*0.15||span:Math.abs(low)*0.05||0.25):Math.max(span*0.15,0.25/scale),bottom=low-pad,top=high+pad;
     const t=d=>Date.parse(d+'T12:00:00Z');const xMin=t(DietClock.effectiveDay(state(),pts[0])),xMax=t(DietClock.effectiveDay(state(),pts.at(-1)));
     const W=640,H=185,left=59,right=W-24,ty=18,by=147;
     const x=d=>xMax===xMin?(left+right)/2:left+(t(d)-xMin)/(xMax-xMin)*(right-left);
-    const y=v=>by-(v-bottom)/(top-bottom)*(by-ty);
+    const y=v=>by-(v/scale-bottom)/(top-bottom)*(by-ty);
     const fmtPoint=(a,b)=>a.toFixed(2)+','+b.toFixed(2);
     const points=ShijiDatePicker.smoothPath(pts.map(r=>[x(DietClock.effectiveDay(state(),r)),y(r[k])]));
     let lines='';
-    for(let i=0;i<3;i++){const yp=ty+(by-ty)*i/2,v=top-(top-bottom)*i/2;lines+='<line x1="'+left+'" x2="'+right+'" y1="'+yp+'" y2="'+yp+'" stroke="#e0e8e3" stroke-dasharray="3 5"/><text x="'+(left-8)+'" y="'+(yp+5)+'" text-anchor="end">'+fmt(v,2)+'</text>';}
-    return '<figure class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(trendType==='weight'?'体重':'腰围')+'趋势，每个饮食日显示最后一笔，单位 '+u+'">'+lines+(pts.length>1?'<path d="'+points+'" stroke="#23765a" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.5"/>':'')+pts.map(r=>'<circle cx="'+x(DietClock.effectiveDay(state(),r))+'" cy="'+y(r[k])+'" r="4" fill="#fbfaf6" stroke="#257054" stroke-width="2"><title>'+esc(DietClock.effectiveDay(state(),r))+' · '+fmt(r[k],2)+' '+u+'</title></circle>').join('')+'<text x="'+(pts.length===1?(left+right)/2:left)+'" y="177" text-anchor="'+(pts.length===1?'middle':'start')+'">'+esc(DietClock.effectiveDay(state(),pts[0]).slice(5))+'</text>'+(pts.length>1?'<text x="'+right+'" y="177" text-anchor="end">'+esc(DietClock.effectiveDay(state(),pts.at(-1)).slice(5))+'</text>':'')+'</svg><figcaption>同一饮食日显示最后一笔测量。</figcaption></figure>';
+    for(let i=0;i<3;i++){const yp=ty+(by-ty)*i/2,v=top-(top-bottom)*i/2;lines+='<line x1="'+left+'" x2="'+right+'" y1="'+yp+'" y2="'+yp+'" stroke="#e0e8e3" stroke-dasharray="3 5"/><text x="'+(left-8)+'" y="'+(yp+5)+'" text-anchor="end">'+(custom?customNumber(v*scale,4):fmt(v*scale,2))+'</text>';}
+    return '<figure class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(trendSeries()?.name||'测量')+'趋势，每个饮食日显示最后一笔，单位 '+u+'">'+lines+(pts.length>1?'<path d="'+points+'" stroke="#23765a" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.5"/>':'')+pts.map(r=>'<circle cx="'+x(DietClock.effectiveDay(state(),r))+'" cy="'+y(r[k])+'" r="4" fill="#fbfaf6" stroke="#257054" stroke-width="2"><title>'+esc(DietClock.effectiveDay(state(),r))+' · '+(custom?customNumber(r[k]):fmt(r[k],2))+' '+u+'</title></circle>').join('')+'<text x="'+(pts.length===1?(left+right)/2:left)+'" y="177" text-anchor="'+(pts.length===1?'middle':'start')+'">'+esc(DietClock.effectiveDay(state(),pts[0]).slice(5))+'</text>'+(pts.length>1?'<text x="'+right+'" y="177" text-anchor="end">'+esc(DietClock.effectiveDay(state(),pts.at(-1)).slice(5))+'</text>':'')+'</svg><figcaption>同一饮食日显示最后一笔测量。</figcaption></figure>';
   }
   function periodFields(end) {
     const {preset:energyPreset}=activePeriod(),customPeriod=activePeriod();
@@ -4441,7 +5175,7 @@ const App = (() => {
       const btn=e.target.closest('button[data-period]');
       if(!btn||btn.dataset.period===activePeriod().preset)return;
       const end=today();
-      ShijiTrendPrefs.choose(trendType,btn.dataset.period,end,shift);
+      ShijiTrendPrefs.choose(trendPeriodKey(),btn.dataset.period,end,shift);
       fields.closest('.period-panel').dataset.asOf=end;
       for(const option of selector.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===btn));
       fields.innerHTML=periodFields(end);refresh();
@@ -4449,16 +5183,97 @@ const App = (() => {
     function update(e) {
       const key={'energy-days':'count','energy-start':'start','energy-end':'end'}[e.target.id];
       if(!key)return;
-      ShijiTrendPrefs.set(trendType,key,e.target.value);refresh();
+      ShijiTrendPrefs.set(trendPeriodKey(),key,e.target.value);refresh();
     }
     fields.oninput=update;
     fields.onchange=update;
   }
+  // Preserve user-entered finite values exactly in custom readouts; use
+  // significant digits only for derived deltas and graph labels.
+  function customNumber(value,significant){
+    if(!num(value))return '—';
+    return String(significant?Number(value.toPrecision(significant)):value);
+  }
+  let customSelected=null;
+  try{customSelected=localStorage.getItem('shiji.custom-selected.v14');}catch(_){}
+  function selectedCustom(){
+    const rows=Model.customParameters(state());
+    return rows.find(p=>p.record_id===customSelected)||rows[0]||null;
+  }
+  function selectCustom(id){customSelected=id;try{localStorage.setItem('shiji.custom-selected.v14',id||'');}catch(_){}}
+  function trendSeries(){
+    if(trendType==='custom'){
+      const p=selectedCustom();
+      return p?{name:p.name,k:'value',u:p.unit,records:Model.customMeasurements(state(),p.record_id),custom:true}:null;
+    }
+    const isW=trendType==='weight';
+    return {name:isW?'体重':'腰围',k:isW?'weight_kg':'waist_cm',u:isW?'kg':'cm',records:Model.measurements(state(),trendType),custom:false};
+  }
+  function customTrend(tabs){
+    const p=selectedCustom(),rows=Model.customParameters(state()),end=today();
+    const chooser='<section class="panel custom-chooser">'+panelHead('自定义参数','',button('custom-add','添加自定义参数','plus','btn secondary'))+
+      (p?'<div class="custom-selection"><label class="field"><span>当前参数</span><select id="custom-selector">'+rows.map(row=>'<option value="'+esc(row.record_id)+'"'+(row.record_id===p.record_id?' selected':'')+'>'+esc(row.name)+'（'+esc(row.unit)+'）</option>').join('')+'</select></label>'+button('custom-rename','修改参数','pencil','btn secondary')+'</div>':'<p class="muted inset">添加名称与单位，即可记录自定义测量趋势。</p>')+'</section>';
+    const options=p?energyPeriods.map(([key,label])=>'<button type="button" data-period="'+key+'" aria-pressed="'+(key===activePeriod().preset)+'">'+label+'</button>').join(''):'';
+    return head('自定义趋势','',p?button('custom-record','记录'+esc(p.name),'plus','btn primary'):'')+'<div class="trend-filters">'+tabs+'</div>'+chooser+
+      (p?'<section class="panel period-panel v13-body-period" data-as-of="'+esc(end)+'" aria-label="测量统计时段">'+panelHead('统计时段')+'<div class="period-options" role="group" aria-label="统计时段">'+options+'</div><div id="period-fields">'+periodFields(end)+'</div></section><div id="period-result" class="v13-measure-result" aria-live="polite">'+measurementOutput()+'</div>':'');
+  }
+  function customForm(title,fields,save,selectedOnSave=false){
+    const body=modal(title);
+    body.innerHTML='<form class="ef-form">'+fields+'<p class="inline-error" role="alert" hidden></p><button type="submit" class="btn primary ef-submit">保存</button></form>';
+    const form=body.querySelector('form'),error=form.querySelector('.inline-error'),submit=form.querySelector('[type=submit]');
+    form.onsubmit=async e=>{
+      e.preventDefault();if(submit.disabled)return;submit.disabled=true;error.hidden=true;
+      let captured,saveError;
+      try{
+        const d=Object.fromEntries(new FormData(form));
+        const ok=await mutate(s=>{try{captured=save(s,d);return captured;}catch(err){saveError=err;throw err;}},'已保存');
+        if(ok){if(selectedOnSave){selectCustom(captured.record_id);render();}closeModal();}
+        else if(saveError){error.textContent=saveError.message;error.hidden=false;}
+      }catch(err){error.textContent=err.message||'无法保存。';error.hidden=false;}
+      finally{submit.disabled=false;}
+    };
+    return form;
+  }
+  function customParameterForm(p){
+    const form=customForm(p?'修改参数':'添加自定义参数',
+      '<label class="field ef-field"><span>参数名称</span><input name="name" required value="'+esc(p?.name||'')+'" placeholder="例如：静息心率"></label>'+
+      '<label class="field ef-field"><span>单位</span><input name="unit" required value="'+esc(p?.unit||'')+'" placeholder="例如：次/分钟"></label>'+
+      (p?'<p class="ef-hint">修改单位只更改单位名称，历史测量数值不变。</p><button type="button" class="btn clear-outline" data-delete-custom-parameter>删除参数</button>':''),
+      (s,d)=>Model.saveCustomParameter(s,{id:p?.record_id,expected:p?Model.customToken(p):null,name:d.name,unit:d.unit}),true);
+    if(p)form.querySelector('[data-delete-custom-parameter]').onclick=async()=>{if(await deleteCustom(p))closeModal();};
+  }
+  function customRecordForm(p,r){
+    const w=r?DietClock.wall(state(),r):DietClock.nowWall(state());
+    const form=customForm(r?'编辑'+p.name:'记录'+p.name,
+      '<label class="field ef-field"><span>'+esc(p.name)+'</span><span class="ef-number-wrap ef-measure"><input name="value" type="number" step="any" required value="'+esc(r?.value??'')+'"><small class="ef-unit">'+esc(p.unit)+'</small></span></label>'+
+      '<label class="field ef-field"><span>实际日期</span><input type="date" name="day" required value="'+esc(w.day)+'"></label>'+
+      '<label class="field ef-field"><span>实际时间（选填）</span><input type="time" name="time" value="'+esc(w.time||'')+'"><small id="custom-time-hint"></small></label><button type="button" class="text-btn" data-clear-custom-time>仅记录日期（清除时间）</button>'+
+      '<label class="field ef-field"><span>备注（选填）</span><input name="notes" value="'+esc(r?.conditions||'')+'"></label>',
+      (s,d)=>{
+        if(d.value.trim()==='')throw Error('请输入数值。');
+        const timing=r&&d.day===w.day&&d.time===(w.time||'')?{day:DietClock.effectiveDay(s,r),wall:w,at:r.measured_at,timeSource:r.time_source}:DietClock.fromWall(s,d.day,d.time);
+        return Model.saveCustomMeasurement(s,{...timing,id:r?.record_id,expected:r?Model.customToken(r):null,parameterId:p.record_id,value:Number(d.value),notes:d.notes.trim()});
+      });
+    function hint(){try{const t=DietClock.fromWall(state(),form.elements.day.value,form.elements.time.value);form.querySelector('#custom-time-hint').textContent='归入 '+t.day+' 饮食日。';}catch(err){form.querySelector('#custom-time-hint').textContent=err.message;}}
+    form.oninput=hint;form.querySelector('[data-clear-custom-time]').onclick=()=>{form.elements.time.value='';hint();};hint();
+  }
+  async function deleteCustom(p,r){
+    const records=Model.customMeasurements(state(),p.record_id),expected=Model.customToken(p),recordToken=Model.customToken(records);
+    if(!await confirmDeletion({title:r?'删除这笔'+p.name+'记录？':'删除参数「'+p.name+'」？',description:r?customNumber(r.value)+' '+p.unit:'同时删除此参数的全部测量记录。',counts:r?[]:[['测量记录',String(records.length)+' 笔']],note:'删除后 3 秒内可撤销。'}))return;
+    return mutate(s=>{
+      if(r){const live=Model.customMeasurements(s,p.record_id).find(x=>x.record_id===r.record_id);
+        if(!live||Model.customToken(live)!==Model.customToken(r))throw Error('记录已变化，请重新确认。');
+        Model.removeRecord(s,r.record_id,'custom_measurement');
+      }else Model.deleteCustomParameter(s,p.record_id,expected,recordToken);
+    },'已删除',{label:r?'已删除记录':'已删除参数'});
+  }
+
   function trendMarkup() {
     const togg=(action,name,sel)=>'<button type="button" data-action="'+action+'" aria-pressed="'+sel+'" class="'+(sel?'active':'')+'">'+name+'</button>';
     const tabs='<div class="segment" role="group" aria-label="趋势类型">'+
-      togg('type-energy','摄入能量',trendType==='energy')+togg('type-weight','体重',trendType==='weight')+togg('type-waist','腰围',trendType==='waist')+'</div>';
+      togg('type-energy','摄入能量',trendType==='energy')+togg('type-weight','体重',trendType==='weight')+togg('type-waist','腰围',trendType==='waist')+togg('type-custom','自定义',trendType==='custom')+'</div>';
     if(trendType==='energy')return energyTrend(tabs);
+    if(trendType==='custom')return customTrend(tabs);
     const isW=trendType==='weight',k=isW?'weight_kg':'waist_cm',u=isW?'kg':'cm',name=isW?'体重':'腰围';
     const end=today();
     const options=energyPeriods.map(([key,label])=>'<button type="button" data-period="'+key+'" aria-pressed="'+(key===activePeriod().preset)+'">'+label+'</button>').join('');
@@ -4466,8 +5281,9 @@ const App = (() => {
       '<div class="trend-filters">'+tabs+'</div><section class="panel period-panel v13-body-period" data-as-of="'+esc(end)+'" aria-label="测量统计时段">'+panelHead('统计时段')+'<div class="period-options" role="group" aria-label="统计时段">'+options+'</div><div id="period-fields">'+periodFields(end)+'</div></section><div id="period-result" class="v13-measure-result" aria-live="polite">'+measurementOutput()+'</div>';
   }
   function measurementOutput(){
-    const isW=trendType==='weight',k=isW?'weight_kg':'waist_cm',u=isW?'kg':'cm',name=isW?'体重':'腰围';
-    const records=Model.measurements(state(),trendType).filter(r=>num(r[k]));
+    const series=trendSeries();if(!series)return '';
+    const {k,u:unitName,name:seriesName,custom}=series,u=esc(unitName),name=esc(seriesName);
+    const records=series.records.filter(r=>num(r[k]));
     const range=activePeriod().preset;
     const undated=range==='all'?records.filter(r=>!DietClock.effectiveDay(state(),r)):[];
     const all=records.filter(r=>/^\d{4}-\d\d-\d\d$/.test(DietClock.effectiveDay(state(),r))).slice().sort(recordOrder);
@@ -4477,8 +5293,8 @@ const App = (() => {
     const vals=all.filter(r=>!bounds||(DietClock.effectiveDay(state(),r)>=bounds.start&&DietClock.effectiveDay(state(),r)<=bounds.end));
     const list=[...vals].reverse().concat(undated);
     const latest=vals.at(-1),delta=vals.length<2?null:latest[k]-vals[0][k];
-    return '<div class="trend-layout"><section class="panel graph-panel">'+panelHead(name+'变化','','<span class="hint">'+u+'</span>')+'<div class="trend-figs"><div><span>最近一次</span><b>'+fmt(latest?.[k],2)+' <small>'+u+'</small></b></div><div><span>所选时段变化</span><b>'+(num(delta)&&delta>0?'+':'')+fmt(delta,2)+' <small>'+u+'</small></b></div></div>'+graph(vals,k,u)+'</section>'+
-      '<section class="panel trend-history">'+panelHead('测量明细','','<span class="hint">'+list.length+' 笔</span>')+(list.length?list.map(r=>'<div class="hist-row"><span class="hist-date"><b>'+esc(DietClock.effectiveDay(state(),r)?labelDate(DietClock.effectiveDay(state(),r),true):'日期未记')+'</b><small>'+esc([ShijiTimeUI.clockLabel(state(),r),r.measurement_kind==='baseline_report'?'起始体重':'',typeof r.conditions==='string'?r.conditions:''].filter(Boolean).join(' · ')||'当天记录')+'</small></span><b>'+fmt(r[k],2)+' <small>'+u+'</small></b><button type="button" class="icon-btn small" data-remove="'+esc(r.record_id)+'" data-record-type="'+trendType+'" aria-label="撤销此测量">'+icon('trash',16)+'</button></div>').join(''):'<p class="muted inset">暂无测量记录。</p>')+'</section></div>';
+    return '<div class="trend-layout"><section class="panel graph-panel">'+panelHead(name+'变化','','<span class="hint">'+u+'</span>')+'<div class="trend-figs"><div><span>最近一次</span><b>'+(custom?customNumber(latest?.[k]):fmt(latest?.[k],2))+' <small>'+u+'</small></b></div><div><span>所选时段变化</span><b>'+(num(delta)&&delta>0?'+':'')+(custom?customNumber(delta,12):fmt(delta,2))+' <small>'+u+'</small></b></div></div>'+graph(vals,k,u)+'</section>'+
+      '<section class="panel trend-history">'+panelHead('测量明细','','<span class="hint">'+list.length+' 笔</span>')+(list.length?list.map(r=>'<div class="hist-row"><span class="hist-date"><b>'+esc(DietClock.effectiveDay(state(),r)?labelDate(DietClock.effectiveDay(state(),r),true):'日期未记')+'</b><small>'+esc([ShijiTimeUI.clockLabel(state(),r),r.measurement_kind==='baseline_report'?'起始体重':'',typeof r.conditions==='string'?r.conditions:''].filter(Boolean).join(' · ')||'当天记录')+'</small></span><b>'+(custom?customNumber(r[k]):fmt(r[k],2))+' <small>'+u+'</small></b>'+(custom?'<button type="button" class="icon-btn small" data-custom-edit="'+esc(r.record_id)+'" aria-label="编辑测量">'+icon('pencil',16)+'</button>':'')+'<button type="button" class="icon-btn small" data-remove="'+esc(r.record_id)+'" data-record-type="'+(custom?'custom_measurement':trendType)+'" aria-label="撤销此测量">'+icon('trash',16)+'</button></div>').join(''):'<p class="muted inset">暂无测量记录。</p>')+'</section></div>';
   }
   let offlineStatus='应用内置，日记可离线使用';
   function storageModeText(){
@@ -4617,6 +5433,7 @@ const App = (() => {
     return '<div class="import-groups"><strong>导入后共 '+groups.length+' 个分组</strong><p>'+grouped+' 种食物在组内，'+(tree.length-groups.length)+' 种未分组。</p>'+
       (changes?'<p>'+changes+'。</p>':'')+'</div>';
   }
+  function importFoodDescription(f){return f?f.basis.amount+' '+Model.unitLabel(f.basis.unit)+' / '+(f.nutrients_per_basis.energy_kcal??'未知')+' kcal':'—';}
   async function prepareImport(files){
     if(!files.length||pendingImport)return;
     pendingImport=files;
@@ -4636,32 +5453,44 @@ const App = (() => {
       if($('#delete-dialog').open)return;
       const preview=Model.importFiles(state(),docs);
       const reviewedGrouping=preview.groupChanges.retained?Model.groupToken(state()):null;
+      const reviewedFoods=JSON.stringify(state().foodsDoc);
       const body=modal('确认导入','核对文件和数量后，将所选内容合并到本机。');
       const fileInfo=new Map();for(const f of preview.files){const title=f.type==='foods'?'食物库':'日志';fileInfo.set(f.name,[...(fileInfo.get(f.name)||[]),title]);}
       body.innerHTML='<div class="import-preview">'+Array.from(fileInfo,([name,types])=>'<div class="file-summary">'+icon('file',22)+'<span><strong>'+esc(name)+'</strong><small>'+types.join('、')+'</small></span></div>').join('')+
         '<div class="import-numbers">'+[['新增',preview.added],['更新',preview.updated],['跳过',preview.skipped],['冲突',preview.conflicts]].map(([k,v])=>'<div><b>'+fmt(v,0)+'</b><span>'+k+'</span></div>').join('')+'</div>'+
         '<p class="coverage-note">数量包含食物、餐次、每日汇总和身体记录。'+(preview.conflicts?'同一编号与版本的内容存在差异，冲突项保留本机版本。':'')+'</p>'+
+        (preview.remappedFoodIds.length?'<p class="coverage-note">食物编号重分配：'+esc(preview.remappedFoodIds.map(x=>x.name+'（'+x.from+' → '+x.to+'）').join('、'))+'。同编号不同名称分别保存；文件中的食物分组与餐次引用随之调整。</p>':'')+
+        (preview.nameConflicts.length?'<p class="coverage-note">同名食物：'+esc([...new Set(preview.nameConflicts.map(x=>x.name))].join('、'))+'。默认保留已有内容；批内新同名采用首个条目，同名异编号原资料归档，历史餐次不变。</p>':'')+
+        (preview.nameConflicts.some(x=>x.idConflict)?'<p class="coverage-note">编号与名称交叉冲突：'+esc(preview.nameConflicts.filter(x=>x.idConflict).map(x=>x.id+'（'+x.previousName+' → '+x.name+'，已有 '+x.kept+'）').join('、'))+'。不会覆盖任一已有条目，请先在文件中核对编号。</p>':'')+
+        preview.nameConflicts.filter((x,i,a)=>x.different&&!x.idConflict&&!x.batch&&a.findIndex(y=>y.kept===x.kept&&y.different&&!y.idConflict&&!y.batch)===i).map(x=>'<label class="import-group-choice"><span><strong>'+esc(x.name)+' · '+esc(x.kept)+'</strong><small>已有 '+esc(importFoodDescription(x.previous))+'；文件 '+esc(importFoodDescription(x.incoming))+'。原 ID 和历史餐次保留。</small><select data-import-food-conflict="'+esc(x.kept)+'" aria-label="'+esc(x.name)+' · 同名食物处理"><option value="keep">保留已有（默认）</option><option value="update">使用文件内容更新</option></select></span></label>').join('')+
         '<div id="import-groups-result" aria-live="polite">'+importGroupResult(preview)+'</div>'+
         (preview.groupChanges.retained?'<label class="import-group-choice"><input type="checkbox" id="prefer-file-groups"><span><strong>采用文件中的分组归属</strong><small>文件与本机有 '+preview.groupChanges.retained+' 处归属或分组差异。默认保留本机调整。</small></span></label>':'')+
         '<div class="form-actions">'+button('cancel-import','取消',null,'btn ghost')+'<button type="button" class="btn primary" id="confirm-import">'+icon('check',18)+'确认导入</button></div></div>';
       body.querySelector('[data-action="cancel-import"]').onclick=closeModal;
       const confirm=body.querySelector('#confirm-import');
       const prefer=body.querySelector('#prefer-file-groups');
-      if(prefer)prefer.onchange=()=>{
-        const result=prefer.checked?Model.importFiles(state(),docs,{preferFileGroups:true}):preview;
+      const preferFoods=[...body.querySelectorAll('[data-import-food-conflict]')];
+      const chosenFoodIds=()=>preferFoods.filter(x=>x.value==='update').map(x=>x.dataset.importFoodConflict);
+      const refreshPreview=()=>{
+        const result=Model.importFiles(state(),docs,{preferFileGroups:!!prefer?.checked,preferFileFoods:chosenFoodIds()});
         body.querySelector('#import-groups-result').innerHTML=importGroupResult(result);
+        const values=[result.added,result.updated,result.skipped,result.conflicts];
+        body.querySelectorAll('.import-numbers b').forEach((node,i)=>node.textContent=fmt(values[i],0));
       };
+      if(prefer)prefer.onchange=refreshPreview;
+      preferFoods.forEach(x=>x.onchange=refreshPreview);
       confirm.onclick=async()=>{
         if(confirm.disabled)return;confirm.disabled=true;
         const preferFileGroups=!!prefer?.checked;
-        if(prefer)prefer.disabled=true;
+        if(prefer)prefer.disabled=true;preferFoods.forEach(x=>x.disabled=true);
         let stats,reviewChanged=false;
         const ok=await mutate(local=>{
           if(preferFileGroups&&Model.groupToken(local)!==reviewedGrouping){
             reviewChanged=true;
             throw new Error('本机分组刚刚变化，请核对更新后的导入预览。');
           }
-          stats=Model.importFiles(local,docs,{preferFileGroups});
+          if(preferFoods.some(x=>x.value==='update')&&JSON.stringify(local.foodsDoc)!==reviewedFoods){reviewChanged=true;throw Error('本机食物刚刚变化，请重新核对导入预览。');}
+          stats=Model.importFiles(local,docs,{preferFileGroups,preferFileFoods:preferFoods.filter(x=>x.value==='update').map(x=>x.dataset.importFoodConflict)});
           local.foodsDoc=stats.state.foodsDoc;local.logDoc=stats.state.logDoc;
         });
         if(ok){
@@ -4673,12 +5502,16 @@ const App = (() => {
           const summary=groupImportSummary(stats.groupChanges);
           toast('导入完成，'+(summary?summary+'。':'新增 '+stats.added+'，更新 '+stats.updated+'，跳过 '+stats.skipped+'，冲突 '+stats.conflicts+'。')+(JournalStore.mode==='memory'?'请在退出前导出备份。':''));
         }else if(reviewChanged){await prepareImport(files);}
-        else{confirm.disabled=false;if(prefer)prefer.disabled=false;}
+        else{confirm.disabled=false;if(prefer)prefer.disabled=false;preferFoods.forEach(x=>x.disabled=false);}
       };
     }catch(err){if(pendingImport===files)importError(err?.message||'导入失败，请检查文件。');}
     finally{if(pendingImport===files)pendingImport=null;}
   }
   async function undo(id,type){
+    if(type==='custom_measurement'){
+      const p=selectedCustom(),r=p&&Model.customMeasurements(state(),p.record_id).find(r=>r.record_id===id);
+      if(r)await deleteCustom(p,r);return;
+    }
     const lookup=s=>Model.activeRecords(s).find(r=>r.record_id===id&&r.type===type);
     const record=lookup(state());
     if(!record){toast('这笔记录已经移除。');return;}
@@ -4714,9 +5547,14 @@ const App = (() => {
       case 'excel':case 'backup':case 'export-foods':case 'export-log':try{doExport(code);}catch(err){toast(err.message||'导出失败，请重试。');}return;
       case 'last-day':day=lastDay()||today();followToday=day===today();navigate('diary');return;
       case 'type-energy':trendType='energy';navigate('trend');return;
-      case 'body-trends':if(trendType==='energy')trendType='weight';navigate('trend');return;
+      case 'body-trends':if(trendType==='energy'||trendType==='custom')trendType='weight';navigate('trend');return;
       case 'type-weight':trendType='weight';break;
       case 'type-waist':trendType='waist';break;
+      case 'type-custom':trendType='custom';break;
+      case 'custom-add':customParameterForm(null);return;
+      case 'custom-rename':if(selectedCustom())customParameterForm(selectedCustom());return;
+      case 'custom-record':if(selectedCustom())customRecordForm(selectedCustom());return;
+
 
       default:return;
     }
@@ -4729,7 +5567,14 @@ const App = (() => {
     $('#desk-nav').innerHTML=navMarkup();$('#mobile-nav').innerHTML=navMarkup();
     $('#main').innerHTML=({diary:diaryMarkup,foods:foodsMarkup,trend:trendMarkup,data:dataMarkup})[page]();
     if(page==='data')ShijiUpdates.refresh();
-    if(page==='trend')bindPeriod();
+    if(page==='trend'){
+      bindPeriod();
+      const chooser=$('#custom-selector');if(chooser)chooser.onchange=()=>{selectCustom(chooser.value);render();};
+      $('#period-result')?.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-custom-edit]'),p=selectedCustom();
+        if(btn&&trendType==='custom'&&p){const row=Model.customMeasurements(state(),p.record_id).find(r=>r.record_id===btn.dataset.customEdit);if(row)customRecordForm(p,row);}
+      });
+    }
     const date=$('#choose-date');
     if(date){
       date.onchange=()=>{if(/^\d{4}-\d\d-\d\d$/.test(date.value)){day=date.value;followToday=day===today();render();}};
@@ -4785,6 +5630,11 @@ const App = (() => {
     if(!JournalStore.readonly&&legacyFoodGrouping(state().foodsDoc)){
       try{await JournalStore.change(Model.retrofitLegacyFoodGrouping);}
       catch(err){toast(err?.message||'本机食物分组暂未保存，请重新导入食物库。');}
+    }
+    if(!JournalStore.readonly&&Model.hasDuplicateNames(state())){
+      try{const removed=await JournalStore.change(s=>Model.archiveDuplicateNames(s));
+        if(removed.length)toast('已归档 '+removed.length+' 个旧同名食物，历史记录及营养快照保留。');
+      }catch(err){toast(err?.message||'同名食物暂未整理。');}
     }
     day=today();render();ShijiAI.sessionChanged();
     // An open journal following today must also roll over at the imported cutoff.
@@ -4913,8 +5763,9 @@ const LibraryMatch = (() => {
     if (!allItems.some(item => item.libraryMatch)) return EstimateBatch.save(state, draft);
 
     const foods = Model.activeFoods(state);
-    const find = item => {
-      if (!item.libraryMatch) return null;
+    const selectedFoods = new Map();
+    for (const item of allItems) {
+      if (!item.libraryMatch || selectedFoods.has(item)) continue;
       const { id, token } = item.libraryMatch;
       const live = foods.find(f => f.food_id === id);
       if (!live || Model.foodEditToken(state, id) !== token
@@ -4922,15 +5773,16 @@ const LibraryMatch = (() => {
           || unit(live.basis.unit) !== unit(item.unit)) {
         throw Error('「' + item.name + '」的常吃食物信息已变化，请返回后重新核对。');
       }
-      return live;
-    };
-    // Validate all selected matches before the first state mutation.
-    for (const item of allItems) find(item);
+      // A different row in this batch may update the library after review.
+      // The meal still uses the revision that the user actually selected.
+      selectedFoods.set(item, JSON.parse(JSON.stringify(live)));
+    }
     const catalog = EstimateBatch.catalog(state);
     const plan = EstimateBatch.planFoods(catalog, draft.foods.filter(item => !item.libraryMatch));
+    EstimateBatch.applyChoices(state,plan,draft.preferNewFoods);
     const keyFor = item => EstimateBatch.planFoods(new Map(), [item]).selected.keys().next().value;
     const existing = new Set([...plan.selected.values()].filter(Boolean).map(food => food.food_id));
-    for (const item of draft.foods) if (item.libraryMatch) existing.add(find(item).food_id);
+    for (const item of draft.foods) if (item.libraryMatch) existing.add(selectedFoods.get(item).food_id);
 
     const meals = draft.meals.map(meal => {
       if (!Model.validDay(meal.day)) throw Error('请选择有效的饮食日。');
@@ -4938,10 +5790,10 @@ const LibraryMatch = (() => {
       if (!meal.items.length) throw Error('每餐至少需要一道菜品。');
       const items = meal.items.map(item => {
         if (item.libraryMatch) {
-          const saved = find(item);
+          const saved = selectedFoods.get(item);
           const values = EstimateText.scale(item, item.eatenAmount);
           if (!values || !positive(item.eatenAmount)) throw Error('请核对实际食用量。');
-          return {foodId: saved.food_id, amount:item.eatenAmount};
+          return {foodId:saved.food_id, foodSnapshot:saved, amount:item.eatenAmount};
         }
         return { name:item.name, nutrients:EstimateText.scale(item,item.eatenAmount), estimate:item };
       });
@@ -4952,7 +5804,7 @@ const LibraryMatch = (() => {
     if (plan.additions.length) {
       const added = Model.addFoods(state, plan.additions.map(item => ({
         name:item.name, amount:item.basisAmount, unit:item.unit,
-        nutrients:item.nutrients, notes:item.note, estimated:true
+        nutrients:item.nutrients, notes:item.note, estimated:true, portion_units:item.portion_units
       })));
       added.forEach((food, i) => plan.selected.set(keyFor(plan.additions[i]), food));
     }
@@ -4961,7 +5813,7 @@ const LibraryMatch = (() => {
       saved.foods.forEach((row, i) => {
         const item = meal.original[i];
         if (item.libraryMatch) {
-          // Model resolves the exact active entry, including revision, known
+          // Model resolves the reviewed snapshot, including revision, known
           // subtotals, source, uncertainty, and consumed quantity. Attach the
           // user's estimate remark without changing the original library.
           const note = item.note?.trim();
@@ -4971,7 +5823,7 @@ const LibraryMatch = (() => {
           }
         } else {
           const linked = plan.selected.get(keyFor(item));
-          if (linked) {
+          if (EstimateBatch.exact(linked,item)) {
             row.food_library_id = linked.food_id;
             row.food_library_revision = linked.revision ?? 1;
             row.source.food_library_id = linked.food_id;
@@ -5617,7 +6469,7 @@ const ShijiDatePicker = (() => {
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
   function button(txt,cls,action){const b=el('button',cls,txt);b.type='button';b.onclick=action;return b;}
   const validDate=d=>Model.validDay(d);
-  function today(){return ['choose-date','energy-start','energy-end'].includes(target?.id)||target?.closest('.ei-meal-meta,.ai-meta')?DietClock.today(App.state):localParts(App.state).day;}
+  function today(){return ['choose-date','energy-start','energy-end'].includes(target?.id)||target?.closest('.ei-meal-meta,.ai-meta,.ef-meal-edit-meta')?DietClock.today(App.state):localParts(App.state).day;}
   function inRange(d){return validDate(d)&&(!target.min||d>=target.min)&&(!target.max||d<=target.max);}
   function renderCalendar(host){
     const [y,m]=month.split('-').map(Number);
@@ -5747,28 +6599,40 @@ function displayMealLabel(value){
   return !label||label==='未分类'?'用餐':label;
 }
 /* Independent trend range preferences, stored immediately in app WebView storage. */
+/* The v13 key is deliberately retained to migrate old ranges in place. */
 const ShijiTrendPrefs=(()=>{
-  const key='shiji.trend-ranges.v13',types=['energy','weight','waist'],presets=['all','7','14','month','days','dates'];
+  const key='shiji.trend-ranges.v13',presets=['all','7','days','dates'];
   let stored={};
   try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
-  const prefs=Object.fromEntries(types.map(type=>{
-    const state=stored[type]||{};
-    return [type,{preset:presets.includes(state.preset)?state.preset:'all',
-      count:typeof state.count==='string'?state.count:'7',
-      start:typeof state.start==='string'?state.start:null,
-      end:typeof state.end==='string'?state.end:null}];
-  }));
-  const get=type=>prefs[type];
+  const prefs=Object.assign(Object.create(null),stored);
   function save(){try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}}
+  function get(type,day=new Date().toISOString().slice(0,10)){
+    const old=prefs[type]||{};
+    if(old.preset==='14'||old.preset==='month'){
+      const d=new Date(day+'T00:00:00Z'),prior=new Date(d),date=d.getUTCDate();
+      prior.setUTCDate(1);prior.setUTCMonth(prior.getUTCMonth()-1);
+      const last=new Date(prior);last.setUTCMonth(last.getUTCMonth()+1,0);
+      prior.setUTCDate(Math.min(date,last.getUTCDate())+1);
+      const count=old.preset==='14'?14:Math.round((d-prior)/86400000)+1;
+      prefs[type]={...old,preset:'days',count:String(count)};save();
+    }
+    if(!presets.includes(prefs[type]?.preset))prefs[type]={preset:'all',count:'7',start:null,end:null};
+    const p=prefs[type];
+    if(typeof p.count!=='string')p.count='7';
+    if(typeof p.start!=='string')p.start=null;
+    if(typeof p.end!=='string')p.end=null;
+    return p;
+  }
   function choose(type,preset,day,shift){
     if(!presets.includes(preset))return;
-    const p=get(type);p.preset=preset;
+    const p=get(type,day);p.preset=preset;
     if(preset==='dates'){p.start??=shift(day,-6);p.end??=day;}
     save();
   }
   function set(type,field,value){if(['count','start','end'].includes(field)){get(type)[field]=value;save();}}
   return {get,choose,set};
 })();
+
 
 /* One minute-resolution clock wheel for every time input and the cutoff editor.
  * The browser scroll container provides touch momentum and CSS snap; mouse

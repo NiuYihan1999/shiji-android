@@ -31,7 +31,10 @@ for apk in "${assets[@]}"; do
   else
     latest=false
     [[ "$version" == "$current" ]] && latest=true
+    git show -s --format=format:%b "$commit" > "$work/notes"
+    if [[ -s "$work/notes" ]]; then printf '\n\n' >> "$work/notes"; fi
+    printf '下载 %s 后，在安卓设备上打开并按提示覆盖更新。\n' "$name" >> "$work/notes"
     gh release create "$tag" "$apk" --target "$commit" --title "食记 $version" --latest="$latest" \
-      --notes "下载 $name 后，在安卓设备上打开并按提示覆盖更新。"
+      --notes-file "$work/notes"
   fi
 done

@@ -97,8 +97,9 @@ const LibraryMatch = (() => {
     if (!allItems.some(item => item.libraryMatch)) return EstimateBatch.save(state, draft);
 
     const foods = Model.activeFoods(state);
-    const find = item => {
-      if (!item.libraryMatch) return null;
+    const selectedFoods = new Map();
+    for (const item of allItems) {
+      if (!item.libraryMatch || selectedFoods.has(item)) continue;
       const { id, token } = item.libraryMatch;
       const live = foods.find(f => f.food_id === id);
       if (!live || Model.foodEditToken(state, id) !== token
@@ -106,15 +107,15 @@ const LibraryMatch = (() => {
           || unit(live.basis.unit) !== unit(item.unit)) {
         throw Error('「' + item.name + '」的常吃食物信息已变化，请返回后重新核对。');
       }
-      return live;
-    };
-    // Validate all selected matches before the first state mutation.
-    for (const item of allItems) find(item);
+      // A different row in this batch may update the library after review.
+      // The meal still uses the revision that the user actually selected.
+      selectedFoods.set(item, JSON.parse(JSON.stringify(live)));
+    }
     const catalog = EstimateBatch.catalog(state);
     const plan = EstimateBatch.planFoods(catalog, draft.foods.filter(item => !item.libraryMatch));
     const keyFor = item => EstimateBatch.planFoods(new Map(), [item]).selected.keys().next().value;
     const existing = new Set([...plan.selected.values()].filter(Boolean).map(food => food.food_id));
-    for (const item of draft.foods) if (item.libraryMatch) existing.add(find(item).food_id);
+    for (const item of draft.foods) if (item.libraryMatch) existing.add(selectedFoods.get(item).food_id);
 
     const meals = draft.meals.map(meal => {
       if (!Model.validDay(meal.day)) throw Error('请选择有效的饮食日。');
@@ -122,10 +123,10 @@ const LibraryMatch = (() => {
       if (!meal.items.length) throw Error('每餐至少需要一道菜品。');
       const items = meal.items.map(item => {
         if (item.libraryMatch) {
-          const saved = find(item);
+          const saved = selectedFoods.get(item);
           const values = EstimateText.scale(item, item.eatenAmount);
           if (!values || !positive(item.eatenAmount)) throw Error('请核对实际食用量。');
-          return {foodId: saved.food_id, amount:item.eatenAmount};
+          return {foodId:saved.food_id, foodSnapshot:saved, amount:item.eatenAmount};
         }
         return { name:item.name, nutrients:EstimateText.scale(item,item.eatenAmount), estimate:item };
       });
@@ -145,7 +146,7 @@ const LibraryMatch = (() => {
       saved.foods.forEach((row, i) => {
         const item = meal.original[i];
         if (item.libraryMatch) {
-          // Model resolves the exact active entry, including revision, known
+          // Model resolves the reviewed snapshot, including revision, known
           // subtotals, source, uncertainty, and consumed quantity. Attach the
           // user's estimate remark without changing the original library.
           const note = item.note?.trim();

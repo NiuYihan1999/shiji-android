@@ -1,0 +1,74 @@
+"""Custom food units and immutable meal quantity snapshots."""
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+
+def enhance(h):
+    def rep(old,new):
+        nonlocal h
+        if h.count(old)!=1:
+            raise ValueError(f'portion model: expected 1 anchor for {old[:90]!r}, got {h.count(old)}')
+        h=h.replace(old,new,1)
+    def block(start,end,new):
+        rep(h[h.index(start):h.index(end,h.index(start))],new)
+    rep("const Model=(()=>{",(ROOT/'portion_units_v14.js').read_text(encoding='utf-8')+"\nconst Model=(()=>{")
+    rep('validateNutrients(x.nutrients_per_basis,`${path}.nutrients_per_basis`);', '''validateNutrients(x.nutrients_per_basis,`${path}.nutrients_per_basis`);
+      if(own(x,'portion_units'))PortionUnits.normalize(x,{strict:true});''')
+    rep('({name,amount,unit,nutrients,notes,estimated=false},index)', '({name,amount,unit,nutrients,notes,estimated=false,portion_units},index)')
+    rep('      if(estimated)Object.assign(food,estimateMetadata(notes));','''      food.portion_units=PortionUnits.normalize({...food,portion_units},{strict:true});
+      if(estimated)Object.assign(food,estimateMetadata(notes));''')
+    rep('function editFood(s,{foodId,expected,name,amount,unit,nutrients,notes,aliases,brand,groupId})','function editFood(s,{foodId,expected,name,amount,unit,nutrients,notes,aliases,brand,groupId,portion_units,rebaseRatio})')
+    rep('    next.basis={...next.basis,amount:Number(amount),unit:normalizedUnit};','''    next.basis={...next.basis,amount:Number(amount),unit:normalizedUnit};
+    if(portion_units!==undefined)next.portion_units=PortionUnits.normalize({...next,portion_units},{strict:true});
+    else if(changedBasis&&unitLabel(normalizedUnit)!==unitLabel(basis.unit))next.portion_units=[];
+    else if(previous.portion_units!==undefined)next.portion_units=PortionUnits.normalize(next,{strict:true});''')
+    rep('    if(changedBasis||changedNutrients.length){','    if(changedBasis||changedNutrients.length||!same(next.portion_units,previous.portion_units)){')
+    rep('      const ratio=changedBasis&&sameUnit?next.basis.amount/basis.amount:1;\n      const proportional=sameUnit&&nutrientKeys.every(k=>{','''      const ratio=changedBasis?(positive(rebaseRatio)?rebaseRatio:sameUnit?next.basis.amount/basis.amount:null):1;
+      const proportional=positive(ratio)&&nutrientKeys.every(k=>{''')
+    rep("        next.basis.prepared_or_dry='手动修改基准，原基准描述见编辑历史';","        if(!positive(rebaseRatio)||!proportional)next.basis.prepared_or_dry='手动修改基准，原基准描述见编辑历史';")
+    rep('      record.source.basis={amount:basisAmount,unit:quantity.unit};','''      record.source.basis={amount:basisAmount,unit:quantity.unit};
+      if(item.estimate.portion_units!==undefined)record.source.portion_units=PortionUnits.normalize({basis:record.source.basis,portion_units:item.estimate.portion_units},{strict:true});''')
+    rep('      const lib=activeFoods(s).find(x=>x.food_id===i.foodId);','''      // The cart owns a copy of the selected revision. Do not resolve it against an edited/deleted library item.
+      const lib=i.foodSnapshot?clone(i.foodSnapshot):activeFoods(s).find(x=>x.food_id===i.foodId);''')
+    rep("      need(lib&&positive(Number(i.amount)),'食物或份量无效');\n      const ratio=Number(i.amount)/lib.basis.amount;",'''      need(lib&&lib.food_id===i.foodId&&positive(Number(i.amount)),'食物或份量无效');
+      const consumedUnit=i.unit||lib.basis.unit;
+      const baseAmount=PortionUnits.baseAmount(lib,Number(i.amount),consumedUnit);
+      const ratio=baseAmount/lib.basis.amount;''')
+    rep("      const nutrients=map(k=>scaled(lib.nutrients_per_basis[k],ratio)),known={};", '''      const scaledNutrients=PortionUnits.scaleMap(lib.nutrients_per_basis,ratio),scaledKnown=PortionUnits.scaleMap(lib.known_nutrient_subtotals,ratio);
+      const nutrients=map(k=>num(scaledNutrients[k])?scaledNutrients[k]:null),known={};''')
+    rep("const value=scaled(lib.known_nutrient_subtotals?.[k],ratio);","const value=scaledKnown[k];")
+    rep("consumed_quantity:{amount:Number(i.amount),unit:lib.basis.unit,raw_or_cooked:","consumed_quantity:{amount:Number(i.amount),unit:consumedUnit,raw_or_cooked:")
+    rep("source:{kind:'food_library',food_library_id:lib.food_id},assumptions:","source:{kind:'food_library',food_library_id:lib.food_id,basis:clone(lib.basis),portion_units:PortionUnits.normalize(lib),base_quantity:{amount:baseAmount,unit:lib.basis.unit}},assumptions:")
+    block('  function usualAmounts(food) {','  function tabs(label,options)', '')
+    block('    function choose(o) {','    function renderCart()', '''    let pickedUnit=null;
+    function choose(o) {
+      if(selected?.food_id===o.food_id)return;
+      selected=JSON.parse(JSON.stringify(o));
+      const options=PortionUnits.choices(selected);pickedUnit=options[0].unit;
+      pick.hidden=false;
+      pick.innerHTML='<div class="ef-section-title"><h3>'+esc(o.name)+'</h3><small>基准：'+round(o.basis.amount)+' '+esc(unitLabel(o.basis.unit))+'</small></div>'+
+        '<label class="field ef-field"><span>实际食用量</span><span class="ef-number-wrap"><input name="portion" inputmode="decimal" aria-label="实际食用量" value="'+esc(PortionUnits.decimal(o.basis.amount))+'"><small class="ef-unit ef-picked-unit">'+esc(unitLabel(o.basis.unit))+'</small></span></label>'+
+        '<div class="ef-chips" role="group" aria-label="食用单位">'+options.map((row,i)=>'<button type="button" data-portion-choice="'+i+'" aria-pressed="'+String(i===0)+'">'+(i===0?'一份基准 · ':'')+esc(PortionUnits.decimal(row.default_amount))+' '+esc(unitLabel(row.unit))+'</button>').join('')+'</div>'+
+        '<div class="ef-preview" aria-live="polite"></div><button class="btn secondary ef-add" type="button" data-act="addFood">'+App.icon('plus',18)+' 加入本餐</button>';
+      function update() {
+        try{
+          const n=amount(form.elements.portion.value,'实际食用量：'),r=PortionUnits.ratio(selected,n,pickedUnit);
+          pick.querySelector('.ef-preview').innerHTML=nutrientSummary(PortionUnits.scaleMap(selected.nutrients_per_basis,r),PortionUnits.scaleMap(selected.known_nutrient_subtotals,r));
+        }catch(e){pick.querySelector('.ef-preview').textContent=e.message;}
+      }
+      form.elements.portion.addEventListener('input',update);
+      pick.querySelectorAll('[data-portion-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+        const row=options[Number(btn.dataset.portionChoice)];
+        pickedUnit=row.unit;form.elements.portion.value=PortionUnits.decimal(row.default_amount);
+        pick.querySelector('.ef-picked-unit').textContent=unitLabel(pickedUnit);
+        pick.querySelectorAll('[data-portion-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        update();
+      }));
+      update();foodList();
+    }
+''')
+    rep("      cart.push({payload:{foodId:selected.food_id,amount:q},name:selected.name,quantity:round(q)+' '+unitLabel(selected.basis.unit),nutrients:preview(selected,q)});",'''      const r=PortionUnits.ratio(selected,q,pickedUnit);
+      cart.push({payload:{foodId:selected.food_id,foodSnapshot:JSON.parse(JSON.stringify(selected)),amount:q,unit:pickedUnit},name:selected.name,quantity:PortionUnits.decimal(q)+' '+unitLabel(pickedUnit),nutrients:PortionUnits.scaleMap(selected.nutrients_per_basis,r),known:PortionUnits.scaleMap(selected.known_nutrient_subtotals,r)});''')
+    rep("  const amountText=(a,u)=> (num(a)?fmt(a,2):'')+' '+unit(u);", "  const amountText=(a,u)=> (num(a)?PortionUnits.decimal(a):'')+' '+unit(u);")
+    rep("      const quantity=[Number.isFinite(q.amount)?round(q.amount):'',", "      const quantity=[Number.isFinite(q.amount)?PortionUnits.decimal(q.amount):'',")
+    rep('</style>', '\n.ef-chips [data-portion-choice][aria-pressed="true"]{border-color:var(--accent,#1b7f66);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}\n</style>') if h.count('</style>')==1 else None
+    return h
