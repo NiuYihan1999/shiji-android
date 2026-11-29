@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o6R/172BMGRfyLlzBNUiySSVu3+zYR2XIfnbdgdJ4R4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I3DnF/QylsbafGiT8QgA08V762Nk/uPQh9yMs9C8+aA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="application-name" content="食记">
@@ -548,6 +548,41 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 .same-name-choices:not([hidden]){display:grid;gap:12px}
 .same-name-choices select,[data-import-food-conflict]{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;color:inherit;font:inherit}
 [data-import-food-conflict]{margin-top:8px}
+.backup-area{grid-column:1/-1;display:grid;gap:14px;grid-template-columns:1fr 1fr}
+.backup-area .panel{min-width:0}
+.backup-area h2{margin:0}
+.bk-subtitle{display:block;margin:5px 0 12px;color:var(--muted);font-size:.85rem;line-height:1.5}
+.bk-target{padding:12px;border:1px solid #e3ebe5;border-radius:13px;margin:9px 0;min-width:0}
+.bk-target:first-child{margin-top:0}
+.bk-target-head,.bk-version-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.bk-target-head strong{font-size:.97rem;overflow-wrap:anywhere}
+.bk-badge{font-size:.75rem;font-weight:600;padding:4px 8px;border-radius:20px;background:#eaf2eb;color:var(--green);flex-shrink:0}
+.bk-badge.warn{background:#fff0de;color:#8e5625}
+.bk-badge.off{background:#eef0ee;color:#6a736d}
+.bk-meta{font-size:.84rem;color:var(--muted);line-height:1.55;margin:7px 0;overflow-wrap:anywhere}
+.bk-attention{background:#fff4e7;color:#865127;padding:10px;border-radius:10px;font-size:.84rem;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
+.bk-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.bk-actions .btn{min-height:36px;font-size:.84rem;padding:6px 12px}
+.bk-add{display:grid;gap:7px;grid-template-columns:1fr 1fr}
+.bk-add .btn:last-child{grid-column:1/-1}
+.bk-recent{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.bk-recent .bk-subtitle{margin:5px 0 0}
+.bk-version-list{display:grid;gap:9px;margin:15px 0}
+.bk-version{width:100%;text-align:left;padding:12px;background:#f4f7f4;border:1px solid #e3ebe5;border-radius:12px}
+.bk-version small{display:block;color:var(--muted);margin-top:5px;line-height:1.45}
+.bk-badges{display:flex;gap:5px;flex-wrap:wrap}
+.bk-filter{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bk-filter label{display:grid;gap:4px;font-size:.84rem;color:var(--muted)}
+.bk-filter select{width:100%;min-width:0;padding:9px;border:1px solid #d5e0d8;border-radius:10px;background:white;color:var(--ink)}
+.bk-counts{width:100%;border-collapse:collapse;font-size:.88rem;margin:14px 0}
+.bk-counts th,.bk-counts td{padding:8px;text-align:right;border-bottom:1px solid #e4ebe6}
+.bk-counts th:first-child,.bk-counts td:first-child{text-align:left}
+.bk-counts th{color:var(--muted);font-size:.78rem;font-weight:600}
+.bk-choice{display:grid;gap:4px;border:1px solid #dfe9e1;padding:12px;border-radius:12px;margin:10px 0}
+.bk-choice p{font-size:.84rem;color:var(--muted);margin:0;line-height:1.5}
+.bk-list-empty{padding:15px 5px;color:var(--muted);text-align:center;font-size:.9rem}
+@media(max-width:680px){.backup-area{grid-template-columns:1fr;grid-column:auto}.bk-recent{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -1227,7 +1262,7 @@ const Model=(()=>{
   function classify(doc){
     need(object(doc),'备份应为 JSON 对象');
     const format=object(doc.format)?doc.format.schema:doc.format;
-    if(format==='shiji-backup-v1'||(object(doc.foodsDoc)&&object(doc.logDoc))){need(object(doc.foodsDoc)&&object(doc.logDoc),'统一备份缺少所需文档');return 'backup';}
+    if(format==='shiji-backup-v1'||(!own(doc,'format')&&object(doc.foodsDoc)&&object(doc.logDoc))){need(object(doc.foodsDoc)&&object(doc.logDoc),'统一备份缺少所需文档');return 'backup';}
     if(format==='food-library/1.0'||(own(doc,'foods')&&!own(doc,'records')))return 'foods';
     if(format==='diet-log/1.0'||(own(doc,'records')&&!own(doc,'foods')))return 'records';
     throw new Error('无法识别 JSON 文档类型');
@@ -2997,8 +3032,13 @@ const Model=(()=>{
       if(undoGenerated.has(field)&&(field.startsWith('latest_')||field.startsWith('active_')||field==='recent_diet_dates')&&!same(value,after.logDoc.state?.[field]))
         cacheFields[field]=clone(value);
     if(same(before,after))return null;
-    return {reserve,restore(s){
-      if(s.foodsDoc.foods.some(f=>absentFoodIds.has(f.food_id)))throw undoConflict();
+    const descriptor={kind:'deletion',food,records,group,metadata,reserve,absentFoodIds:[...absentFoodIds],cacheFields};
+    return {reserve,descriptor,restore(s){return restoreUndoDescriptor(s,descriptor);}};
+  }
+  function restoreUndoDescriptor(s,descriptor){
+      if(descriptor.kind==='meal-items')return restoreMealItemsDescriptor(s,descriptor);
+      const {food,records,group,metadata,reserve,absentFoodIds,cacheFields}=descriptor;
+      if(s.foodsDoc.foods.some(f=>absentFoodIds.includes(f.food_id)))throw undoConflict();
       const days=new Set(),current=group?groupingData(s):null,history=group?groupHistory(s):null;
       restoreUndoMetadata(s,metadata);
       restoreUndoRows(s,food,days);
@@ -3017,7 +3057,6 @@ const Model=(()=>{
         if(generatedBlank(ls[k])&&!generatedBlank(v))ls[k]=clone(v);
       }
       return true;
-    }};
   }
   function mealDeletionUndo(before,after,items){
     if(!before||!after||same(before,after))return null;
@@ -3026,7 +3065,10 @@ const Model=(()=>{
     const original=clone(before),saved=clone(after),added=saved.foods.filter((_,i)=>!own(items[i],'originalIndex'));
     // The saved cart appends new entries to the existing list. Restore just
     // the deleted originals, retaining those newly added nutrition snapshots.
-    return {restore(s){
+    const descriptor={kind:'meal-items',original,saved,added};
+    return {descriptor,restore(s){return restoreUndoDescriptor(s,descriptor);}};
+  }
+  function restoreMealItemsDescriptor(s,{original,saved,added}){
       const live=activeRecords(s).find(r=>r.type==='meal'&&r.record_id===saved.record_id);
       if(!same(live,saved))throw undoConflict();
       const retained=original.foods.map((_,i)=>i),foods=[...clone(original.foods),...clone(added)];
@@ -3037,7 +3079,6 @@ const Model=(()=>{
       replaceLatest(s.logDoc.records,live,next);
       updateDay(s,DietClock.effectiveDay(s,next));syncState(s);
       return true;
-    }};
   }
 
   const customParameters=s=>activeRecords(s).filter(r=>r.type==='custom_parameter');
@@ -3072,14 +3113,50 @@ const Model=(()=>{
     for(const r of [row,...records])removeRecord(s,r.record_id,r.type);
   }
 
-  return {customToken:canon,customParameters,customMeasurements,saveCustomParameter,saveCustomMeasurement,deleteCustomParameter,deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,foodByName,hasDuplicateNames,archiveDuplicateNames,foodIdentityName,nameContent,nameUpdateSelected,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
+  function validateUndoDescriptor(d){
+    const bad='最近删除数据格式无效。';
+    need(object(d),bad);
+    if(d.kind==='meal-items'){
+      validateRecord(d.original,'records','最近删除原餐');
+      validateRecord(d.saved,'records','最近删除当前餐');
+      need(d.original.type==='meal'&&d.saved.type==='meal'&&d.original.record_id===d.saved.record_id&&
+        Array.isArray(d.added)&&d.added.every(i=>object(i)&&text(i.name)),bad);
+      return;
+    }
+    need(d.kind==='deletion'&&object(d.reserve)&&object(d.cacheFields)&&Array.isArray(d.metadata)&&
+      Array.isArray(d.absentFoodIds)&&d.absentFoodIds.every(text),bad);
+    for(const name of ['next_food_id','next_meal_id','next_weight_id','next_waist_id'])need(Number.isSafeInteger(d.reserve[name])&&d.reserve[name]>=1,bad);
+    for(const [name,kind] of [['food','foods'],['records','records']]){
+      const delta=d[name];
+      need(object(delta)&&delta.kind===kind&&Array.isArray(delta.order)&&delta.order.every(text)&&Array.isArray(delta.changes),bad);
+      const ids=new Set();
+      for(const c of delta.changes){
+        need(object(c)&&text(c.id)&&!ids.has(c.id)&&Array.isArray(c.old)&&Array.isArray(c.now)&&Array.isArray(c.tokens)&&c.tokens.length===c.old.length&&c.tokens.every(text)&&typeof c.cache==='boolean',bad);
+        ids.add(c.id);
+        for(const r of [...c.old,...c.now]){validateRecord(r,kind,'最近删除记录');need(key(r,kind)===c.id,bad);}
+      }
+    }
+    if(d.group!==null){
+      const g=d.group;
+      need(object(g)&&groupingVersion(g.old)&&groupingVersion(g.now)&&[g.oldKnown,g.nowKnown,g.oldDeleted,g.nowDeleted].every(a=>Array.isArray(a)&&a.every(text))&&typeof g.oldGrouped==='boolean'&&typeof g.oldManual==='boolean',bad);
+    }
+    for(const p of d.metadata){
+      need(object(p)&&Array.isArray(p.path)&&p.path.length&&p.path.every(text)&&!['shijiBackupLocal','shijiAIReceipts'].includes(p.path[0]),bad);
+      need(!(p.path.length===1&&['foodsDoc','logDoc'].includes(p.path[0])),bad);
+      need(!(p.path[0]==='foodsDoc'&&['foods','grouping'].includes(p.path[1]))&&!(p.path[0]==='logDoc'&&p.path[1]==='records'),bad);
+    }
+    need(Object.keys(d.cacheFields).every(k=>undoGenerated.has(k)&&(k.startsWith('latest_')||k.startsWith('active_')||k==='recent_diet_dates')),bad);
+  }
+  return {validateDoc,validateUndoDescriptor,restoreUndoDescriptor,customToken:canon,customParameters,customMeasurements,saveCustomParameter,saveCustomMeasurement,deleteCustomParameter,deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,foodByName,hasDuplicateNames,archiveDuplicateNames,foodIdentityName,nameContent,nameUpdateSelected,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
 })();
 
 const JournalStore = (() => {
   const databaseName = 'shiji-journal-v1';
   const fallbackKey = 'shiji-journal-local-v1';
   let db, mode = 'memory', current, noWrite = false, warning = '';
-  let channel, callbacks = [];
+  let channel, callbacks = [], serial=Promise.resolve();
+  let backupPreferenceFailure=false,backupReadFailure=false;
+  function enqueue(fn){const job=serial.then(fn);serial=job.catch(()=>{});return job;}
   const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
   function checked(value) {
     if (value === undefined || value === null) return Model.empty();
@@ -3145,15 +3222,31 @@ const JournalStore = (() => {
         warning='当前打开方式只能临时记录。退出前请在「数据」中导出完整备份。';
       }
     }
+    if(!noWrite&&mode!=='memory'){
+      try{
+        if(!Object.prototype.hasOwnProperty.call(current,BackupData.LOCAL)){
+          const legacy=BackupData.legacyPreferences(current);
+          await change(s=>{if(!Object.prototype.hasOwnProperty.call(s,BackupData.LOCAL))s[BackupData.LOCAL]=legacy;},{reason:'偏好迁移'});
+        }else if(current[BackupData.LOCAL].recentlyDeleted.some(d=>Date.parse(d.expires_at)<=Date.now())){
+          await change(()=>{}, {reason:'最近删除到期'});
+        }
+      }catch(err){backupPreferenceFailure=true;console.warn('Backup preference migration unavailable');}
+    }
     if(!noWrite&&DietClock.needsMigration(current)){
       try{await change(Model.migrateTime);}
       catch(err){
         noWrite=true;warning='时间记录升级暂未保存，已暂停写入以保护原数据。';
       }
     }
-    async function refresh() {
-      if (noWrite || mode==='memory') return;
-      try { current = mode==='idb' ? (await idb()).value : readLocal(); callbacks.forEach(f=>f()); } catch (_) {}
+    function refresh() {
+      return enqueue(async()=>{
+        if(noWrite||mode==='memory')return;
+        try{
+          const old=BackupData.token(current);
+          current=mode==='idb'?(await idb()).value:readLocal();backupReadFailure=false;
+          if(BackupData.token(current)!==old){BackupData.notify('同步本机数据');callbacks.forEach(f=>f());}
+        }catch(_){backupReadFailure=true;}
+      });
     }
     if (typeof BroadcastChannel!=='undefined') {
       try {channel = new BroadcastChannel(databaseName);channel.onmessage=refresh;} catch (_) {}
@@ -3162,25 +3255,58 @@ const JournalStore = (() => {
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') refresh();});
     return current;
   }
-  async function change(fn) {
-    if (noWrite) throw new Error(warning);
-    let out;
-    if (mode==='idb') {
-      out=await idb(fn);
-    } else {
-      const write = () => {
-        const value = mode==='local' ? readLocal() : clone(current);
-        const result=fn(value);
-        if (mode==='local') localStorage.setItem(fallbackKey,JSON.stringify(value));
-        return {value,result};
-      };
-      out = mode==='local' && navigator.locks ? await navigator.locks.request(lockName,write) : write();
-    }
-    current=out.value;
-    if (channel) try{channel.postMessage('saved');}catch(_){}
-    return out.result;
+  function change(fn,options={}) {
+    return enqueue(async()=>{
+      if(noWrite)throw Error(warning);
+      const info={};
+      let expectedToken=options.expectedToken;
+      if(options.protect){
+        if(!BackupData.writable()||typeof window.ShijiBackup?.protect!=='function')throw Error('无法创建本机删前保护版本，原数据未改变。');
+        // Freeze the actual committed snapshot before the asynchronous
+        // backup. The write transaction rechecks it, so even an independent
+        // process changing the journal while protection runs cannot slip in.
+        const prior=current;
+        try{current=mode==='idb'?(await idb()).value:readLocal();backupReadFailure=false;}
+        catch(err){backupReadFailure=true;throw err;}
+        const payload=BackupData.captureState(current), before=BackupData.token(current);
+        if(BackupData.token(prior)!==before)BackupData.notify('同步本机数据');
+        if(expectedToken!==undefined&&before!==expectedToken)throw Error('本机数据已变化，请重新预览。');
+        const protectedVersion=await window.ShijiBackup.protect(options.protect,payload);
+        if(protectedVersion===false)throw Error('无法创建本机保护版本，原数据未改变。');
+        expectedToken=before;
+      }
+      const action=value=>BackupData.mutation(value,fn,{...options,expectedToken},info);
+      let out;
+      try{
+        if(mode==='idb')out=await idb(action);
+        else{
+          const write=()=>{
+            const value=mode==='local'?readLocal():clone(current);
+            const result=action(value);
+            if(mode==='local')localStorage.setItem(fallbackKey,JSON.stringify(value));
+            return {value,result};
+          };
+          out=mode==='local'&&navigator.locks?await navigator.locks.request(lockName,async()=>write()):write();
+        }
+      }catch(err){
+        // Another process may have committed while an asynchronous protection
+        // was pending. Refresh the readable committed state before returning
+        // a stale-preview error so the next preview is genuinely current.
+        if(mode!=='memory')try{
+          const old=current;current=mode==='idb'?(await idb()).value:readLocal();backupReadFailure=false;
+          if(BackupData.token(old)!==BackupData.token(current))BackupData.notify('同步本机数据');
+        }catch(_){backupReadFailure=true;}
+        throw err;
+      }
+      current=out.value;backupReadFailure=false;
+      if(channel)try{channel.postMessage('saved');}catch(_){}
+      if(mode!=='memory')BackupData.notify(options.reason||'业务数据写入');
+      options.onInverse?.(info.inverse,info.deletedId);
+      return out.result;
+    });
   }
-  return {init,change,clone,get state(){return current;},get warning(){return warning;},get mode(){return mode;},get readonly(){return noWrite;}};
+  return {init,change,clone,get state(){return current;},get warning(){return warning;},get mode(){return mode;},get readonly(){return noWrite;},get backupUnavailable(){return backupPreferenceFailure||backupReadFailure;}};
+
 })();
 
 /* Minimal, dependency-free OpenXML workbook export; no formulas or network. */
@@ -4699,17 +4825,12 @@ const App = (() => {
   async function mutate(fn,message,deletion=null) {
     if(syncing)return false;syncing=true;
     try{
-      let inverse=null;
-      const result=await JournalStore.change(deletion?s=>{
-        const before=deletion.plan?null:JournalStore.clone(s);
-        const result=fn(s);
-        inverse=deletion.plan?deletion.plan(result):Model.deletionUndo(before,s);
-        if(Model.hasDuplicateNames(s))throw Error('无法恢复：已有同名常吃食物。');
-        return result;
-      }:s=>{const result=fn(s);if(Model.hasDuplicateNames(s))throw Error('已有同名常吃食物，请重新核对。');return result;});
+      let inverse=null,deletedId=null;
+      const result=await JournalStore.change(fn,{reason:deletion?.label||'业务数据写入',deletion,
+        protect:deletion?.protect,validateNames:true,onInverse:(i,id)=>{inverse=i;deletedId=id;}});
       render();
       if(inverse)window.ShijiUndo.offer({label:deletion.label||'已删除',reserve:inverse.reserve,
-        restore:()=>undoCommitted(inverse)});
+        restore:()=>deletedId?BackupData.restoreDeleted(deletedId):undoCommitted(inverse)});
       if(message&&!inverse)toast((typeof message==='function'?message(result):message)+(JournalStore.mode==='memory'?'（仅本次打开）':''));
       return true;
     }
@@ -4810,7 +4931,7 @@ const App = (() => {
       for(const p of plans)if(Model.deletionPlan(s,{kind:'food',id:p.id}).token!==p.token)throw Error('食物已变化，请重新选择。');
       for(const p of plans)Model.applyDeletion(s,{kind:'food',id:p.id},Model.deletionPlan(s,{kind:'food',id:p.id}).token);
       for(const id of groupIds)Model.removeGroup(s,id,Model.groupToken(s));
-    },'已删除所选内容，历史记录已保留',{label:'已删除所选内容'});
+    },'已删除所选内容，历史记录已保留',{label:'已删除所选内容',protect:'批量删除食物及分组前'});
     if(ok){for(const id of groupIds){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);}resetFoodSelection();if(close)closeModal();render();}
   }
   function manageGroup(id){
@@ -4895,7 +5016,7 @@ const App = (() => {
     const group=Model.foodTree(state()).find(n=>n.type==='group'&&n.id===id);if(!group)return;
     const expected=Model.groupToken(state());
     if(await confirmDeletion({title:'解散分组「'+group.name+'」？',description:'组内的食物会移到分组外。',counts:[['保留食物',group.foods.length]],label:'确认解散'})){
-      if(await mutate(s=>Model.removeGroup(s,id,expected),'已解散分组，食物已保留',{label:'已解散分组'})){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);return true;}
+      if(await mutate(s=>Model.removeGroup(s,id,expected),'已解散分组，食物已保留',{label:'已解散分组',protect:'解散食物分组前'})){expandedFoodGroups.delete(id);collapsedSearchGroups.delete(id);return true;}
     }
   }
   function bindFoodOrder(){
@@ -5171,19 +5292,19 @@ const App = (() => {
     if(!fields)return;
     const selector=$('.period-options');
     const refresh=()=>{$('#period-result').innerHTML=trendType==='energy'?periodOutput(today()):measurementOutput();};
-    selector.onclick=e=>{
+    selector.onclick=async e=>{
       const btn=e.target.closest('button[data-period]');
       if(!btn||btn.dataset.period===activePeriod().preset)return;
       const end=today();
-      ShijiTrendPrefs.choose(trendPeriodKey(),btn.dataset.period,end,shift);
+      if(!await ShijiTrendPrefs.choose(trendPeriodKey(),btn.dataset.period,end,shift)||!fields.isConnected)return;
       fields.closest('.period-panel').dataset.asOf=end;
       for(const option of selector.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===btn));
       fields.innerHTML=periodFields(end);refresh();
     };
-    function update(e) {
+    async function update(e) {
       const key={'energy-days':'count','energy-start':'start','energy-end':'end'}[e.target.id];
       if(!key)return;
-      ShijiTrendPrefs.set(trendPeriodKey(),key,e.target.value);refresh();
+      if(await ShijiTrendPrefs.set(trendPeriodKey(),key,e.target.value)&&fields.isConnected)refresh();
     }
     fields.oninput=update;
     fields.onchange=update;
@@ -5194,13 +5315,11 @@ const App = (() => {
     if(!num(value))return '—';
     return String(significant?Number(value.toPrecision(significant)):value);
   }
-  let customSelected=null;
-  try{customSelected=localStorage.getItem('shiji.custom-selected.v14');}catch(_){}
   function selectedCustom(){
     const rows=Model.customParameters(state());
-    return rows.find(p=>p.record_id===customSelected)||rows[0]||null;
+    return rows.find(p=>p.record_id===BackupData.customSelected())||rows[0]||null;
   }
-  function selectCustom(id){customSelected=id;try{localStorage.setItem('shiji.custom-selected.v14',id||'');}catch(_){}}
+  function selectCustom(id){return BackupData.selectCustom(id);}
   function trendSeries(){
     if(trendType==='custom'){
       const p=selectedCustom();
@@ -5227,7 +5346,7 @@ const App = (() => {
       try{
         const d=Object.fromEntries(new FormData(form));
         const ok=await mutate(s=>{try{captured=save(s,d);return captured;}catch(err){saveError=err;throw err;}},'已保存');
-        if(ok){if(selectedOnSave){selectCustom(captured.record_id);render();}closeModal();}
+        if(ok){if(selectedOnSave){await selectCustom(captured.record_id);render();}closeModal();}
         else if(saveError){error.textContent=saveError.message;error.hidden=false;}
       }catch(err){error.textContent=err.message||'无法保存。';error.hidden=false;}
       finally{submit.disabled=false;}
@@ -5265,7 +5384,7 @@ const App = (() => {
         if(!live||Model.customToken(live)!==Model.customToken(r))throw Error('记录已变化，请重新确认。');
         Model.removeRecord(s,r.record_id,'custom_measurement');
       }else Model.deleteCustomParameter(s,p.record_id,expected,recordToken);
-    },'已删除',{label:r?'已删除记录':'已删除参数'});
+    },'已删除',{label:r?'已删除记录':'已删除参数',protect:r?null:'删除自定义参数及测量前'});
   }
 
   function trendMarkup() {
@@ -5335,7 +5454,7 @@ const App = (() => {
         title='删除常吃食物「'+(food?.name||scope.id)+'」？';
       }
       const counts=countLabels.filter(([key])=>plan.counts[key]>0).map(([key,label])=>[label,fmt(plan.counts[key],0)+' 条']);
-      const note=counts.length?'条数包含历史版本和已撤销的记录。清理后 3 秒内可撤销，或使用之前导出的备份恢复。':'此范围内还有相关的本机保存信息。';
+      const note=counts.length?'条数包含历史版本和已撤销的记录。清理后 3 秒内可撤销；单个食物可从最近删除找回，批量清空前自动生成本机保护版本。':'此范围内还有相关的本机保存信息。';
       if(!await confirmDeletion({
         title,description:plan.available?option.info:'这个范围内没有可清理的数据。',
         counts,note:plan.available?note:'',notice,
@@ -5345,7 +5464,7 @@ const App = (() => {
       const ok=await mutate(s=>{
         try{Model.applyDeletion(s,scope,plan.token);}
         catch(err){if(err.code==='STALE_DELETION')changedState=s;throw err;}
-      },'清理完成',{label:'清理完成'});
+      },'清理完成',{label:'清理完成',protect:scope.kind==='food'?null:'清空'+(clearOptions[scope.kind]?.name||'数据')+'前'});
       if(ok){
         if(scope.kind==='all'){
           followToday=true;query='';render();
@@ -5368,14 +5487,16 @@ const App = (() => {
     '<div class="tech-line"><span>保存位置</span><strong>'+storageModeText()+'</strong></div><div class="tech-line"><span>离线打开</span><strong id="offline-status">'+esc(offlineStatus)+'</strong></div>'+
     '<p class="coverage-note">记录保存在本机应用中。卸载、清除应用数据或换手机前，请把完整备份保存到其他设备或网盘。</p>'+
     '<div class="v13-update-row">'+button('check-update','检查更新',null,'btn secondary')+'<small id="release-update-status" aria-live="polite"></small></div></section>'+
+    BackupUI.markup()+
     dataSection('import','导入备份数据','import-box','选择原食物库、饮食与体重日志，或食记导出的完整备份。')+
     '<div class="v13-import-row">'+button('choose-import','选择备份文件',null,'btn primary')+'<span>JSON</span></div>'+
-    '<p class="coverage-note">确认导入前会显示合并结果。相同记录自动跳过，同一编号和版本的内容冲突会保留本机版本。</p><div id="import-error" class="inline-error" hidden role="alert"></div></div></details>'+
-    dataSection('export','导出与备份','export-box','完整备份可恢复食物、分组、自定义顺序和日志。')+
+    '<p class="coverage-note">完整备份一次选择一份，可精确恢复或合并导入；食物库和日志等单项文件仍可同时选择并合并。</p><div id="import-error" class="inline-error" hidden role="alert"></div></div></details>'+
+    dataSection('export','导出与备份','export-box','完整 JSON 可恢复食物、分组、日志、已纳入备份的偏好与最近删除。')+
     button('backup','导出完整备份','download','btn primary full')+'<div class="export-list">'+button('export-foods','单独导出食物库','file','row-button')+button('export-log','单独导出饮食与体重日志','file','row-button')+button('excel','导出 Excel 表格','grid','row-button')+'</div></div></details>'+
     cleanupMarkup()+'</div>';
   }
   function doExport(kind){
+    if(kind==='backup'){BackupUI.exportCurrent().catch(e=>toast(e.message||'导出失败'));return;}
     const s=state();
     if(kind==='excel') {saveFile(JournalExcel.build(s),'饮食与营养记录_'+today()+'.xlsx');return;}
     const pair=kind==='export-foods'?[s.foodsDoc,'常吃食物营养库']:kind==='export-log'?[Model.exportLog(s),'饮食与体重日志']:[{format:'shiji-backup-v1',exported_at:new Date().toISOString(),foodsDoc:s.foodsDoc,logDoc:Model.exportLog(s)},'食记完整备份'];
@@ -5383,13 +5504,18 @@ const App = (() => {
     saveFile(blob,pair[1]+'_'+today()+'.json');
   }
   function saveFile(blob,filename){
-    if (typeof window.ShijiNative?.saveFile !== 'function') { toast('当前无法打开手机的保存窗口。'); return; }
+    if (typeof window.ShijiNative?.saveFile !== 'function') {
+      const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);return;
+    }
     const reader=new FileReader();
     reader.onerror=()=>toast('无法读取导出文件，请重试。');
     reader.onload=()=>{
       try {
         const result=String(reader.result);
-        window.ShijiNative.saveFile(filename,blob.type.split(';')[0]||'application/octet-stream',result.slice(result.indexOf(',')+1));
+        const mime=blob.type.split(';')[0]||'application/octet-stream', base64=result.slice(result.indexOf(',')+1);
+        if(base64.length>32768 && typeof window.ShijiNative.backupRequestChunk==='function'){
+          BackupTransport.call('exportFile',{name:filename,mime,base64}).catch(err=>toast(err.message||'无法保存导出文件。'));
+        }else window.ShijiNative.saveFile(filename,mime,base64);
       } catch (_) { toast('未能打开手机的保存窗口，请重试。'); }
     };
     reader.readAsDataURL(blob);
@@ -5451,8 +5577,11 @@ const App = (() => {
         docs.push({name:f.name,data});
       }
       if($('#delete-dialog').open)return;
+      if(await BackupUI.routeImport(docs))return;
+      if(pendingImport!==files)return;
       const preview=Model.importFiles(state(),docs);
       const reviewedGrouping=preview.groupChanges.retained?Model.groupToken(state()):null;
+      const reviewedToken=BackupData.token(state());
       const reviewedFoods=JSON.stringify(state().foodsDoc);
       const body=modal('确认导入','核对文件和数量后，将所选内容合并到本机。');
       const fileInfo=new Map();for(const f of preview.files){const title=f.type==='foods'?'食物库':'日志';fileInfo.set(f.name,[...(fileInfo.get(f.name)||[]),title]);}
@@ -5485,13 +5614,14 @@ const App = (() => {
         if(prefer)prefer.disabled=true;preferFoods.forEach(x=>x.disabled=true);
         let stats,reviewChanged=false;
         const ok=await mutate(local=>{
+          if(BackupData.token(local)!==reviewedToken){reviewChanged=true;throw Error('本机数据刚刚变化，请重新核对导入预览。');}
           if(preferFileGroups&&Model.groupToken(local)!==reviewedGrouping){
             reviewChanged=true;
             throw new Error('本机分组刚刚变化，请核对更新后的导入预览。');
           }
           if(preferFoods.some(x=>x.value==='update')&&JSON.stringify(local.foodsDoc)!==reviewedFoods){reviewChanged=true;throw Error('本机食物刚刚变化，请重新核对导入预览。');}
           stats=Model.importFiles(local,docs,{preferFileGroups,preferFileFoods:preferFoods.filter(x=>x.value==='update').map(x=>x.dataset.importFoodConflict)});
-          local.foodsDoc=stats.state.foodsDoc;local.logDoc=stats.state.logDoc;
+          BackupData.assignImported(local,stats);
         });
         if(ok){
           closeModal();
@@ -5566,10 +5696,10 @@ const App = (() => {
     const warning=$('#storage-warning');warning.hidden=!JournalStore.warning;warning.textContent=JournalStore.warning;
     $('#desk-nav').innerHTML=navMarkup();$('#mobile-nav').innerHTML=navMarkup();
     $('#main').innerHTML=({diary:diaryMarkup,foods:foodsMarkup,trend:trendMarkup,data:dataMarkup})[page]();
-    if(page==='data')ShijiUpdates.refresh();
+    if(page==='data'){ShijiUpdates.refresh();BackupUI.refresh();}
     if(page==='trend'){
       bindPeriod();
-      const chooser=$('#custom-selector');if(chooser)chooser.onchange=()=>{selectCustom(chooser.value);render();};
+      const chooser=$('#custom-selector');if(chooser)chooser.onchange=async()=>{await selectCustom(chooser.value);render();};
       $('#period-result')?.addEventListener('click',e=>{
         const btn=e.target.closest('[data-custom-edit]'),p=selectedCustom();
         if(btn&&trendType==='custom'&&p){const row=Model.customMeasurements(state(),p.record_id).find(r=>r.record_id===btn.dataset.customEdit);if(row)customRecordForm(p,row);}
@@ -5662,7 +5792,7 @@ const App = (() => {
       }).catch(()=>status('未启用，可下载独立 HTML'));
     }else offlineStatus='浏览器未启用离线缓存';
   }
-  return {start,render,mutate,modal,closeModal,confirmDeletion,confirmAction,clearData,toast,icon,fmt,unit,esc,get state(){return state();},get day(){return followToday?today():day;},get followingToday(){return followToday;},get page(){return page;}};
+  return {start,render,mutate,modal,closeModal,saveFile,confirmDeletion,confirmAction,clearData,toast,icon,fmt,unit,esc,get state(){return state();},get day(){return followToday?today():day;},get followingToday(){return followToday;},get page(){return page;}};
 })();
 // Explicit, local-only reuse of active catalog entries during AI review.
 const LibraryMatch = (() => {
@@ -6601,35 +6731,17 @@ function displayMealLabel(value){
 /* Independent trend range preferences, stored immediately in app WebView storage. */
 /* The v13 key is deliberately retained to migrate old ranges in place. */
 const ShijiTrendPrefs=(()=>{
-  const key='shiji.trend-ranges.v13',presets=['all','7','days','dates'];
-  let stored={};
-  try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
-  const prefs=Object.assign(Object.create(null),stored);
-  function save(){try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}}
-  function get(type,day=new Date().toISOString().slice(0,10)){
-    const old=prefs[type]||{};
-    if(old.preset==='14'||old.preset==='month'){
-      const d=new Date(day+'T00:00:00Z'),prior=new Date(d),date=d.getUTCDate();
-      prior.setUTCDate(1);prior.setUTCMonth(prior.getUTCMonth()-1);
-      const last=new Date(prior);last.setUTCMonth(last.getUTCMonth()+1,0);
-      prior.setUTCDate(Math.min(date,last.getUTCDate())+1);
-      const count=old.preset==='14'?14:Math.round((d-prior)/86400000)+1;
-      prefs[type]={...old,preset:'days',count:String(count)};save();
-    }
-    if(!presets.includes(prefs[type]?.preset))prefs[type]={preset:'all',count:'7',start:null,end:null};
-    const p=prefs[type];
-    if(typeof p.count!=='string')p.count='7';
-    if(typeof p.start!=='string')p.start=null;
-    if(typeof p.end!=='string')p.end=null;
-    return p;
-  }
+  function get(type,day=new Date().toISOString().slice(0,10)){return BackupData.preference(type,day);}
   function choose(type,preset,day,shift){
-    if(!presets.includes(preset))return;
-    const p=get(type,day);p.preset=preset;
-    if(preset==='dates'){p.start??=shift(day,-6);p.end??=day;}
-    save();
+    if(!['all','7','days','dates'].includes(preset))return Promise.resolve(false);
+    return BackupData.setPreference(type,p=>{
+      p.preset=preset;if(preset==='dates'){p.start??=shift(day,-6);p.end??=day;}
+    },day);
   }
-  function set(type,field,value){if(['count','start','end'].includes(field)){get(type)[field]=value;save();}}
+  function set(type,field,value){
+    if(!['count','start','end'].includes(field))return Promise.resolve(false);
+    return BackupData.setPreference(type,p=>{p[field]=value;},new Date().toISOString().slice(0,10));
+  }
   return {get,choose,set};
 })();
 
@@ -6920,7 +7032,2182 @@ const ShijiUpdates = (() => {
 })();
 window.ShijiUpdates = ShijiUpdates;
 
-App.start().then(()=>ShijiUpdates.start()).catch(error=>{
+/* Backup data boundary. The user data and whitelisted preferences are committed
+ * together in the existing journal record; device-only secrets stay outside it. */
+window.BackupData=(()=>{
+  'use strict';
+  const LOCAL='shijiBackupLocal', DAY=86400000, TTL=30*DAY;
+  const technical=new Set([LOCAL,'shijiAIReceipts']);
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const object=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+  const clone=o=>JournalStore.clone(o);
+  const need=(ok,msg)=>{if(!ok)throw Error(msg);};
+  const canonical=o=>window.BackupHistory.canonical(o);
+  const same=(a,b)=>canonical(a)===canonical(b);
+  const defaultPrefs=()=>({trendRanges:{},customSelected:null});
+  const defaultLocal=()=>({preferences:defaultPrefs(),recentlyDeleted:[]});
+  const validTrendKey=k=>['energy','weight','waist'].includes(k)||(/^custom:.+/.test(k)&&k!=='custom:undefined'&&k!=='custom:null');
+  const presets=['all','7','days','dates'];
+  function range(raw,day){
+    const old=object(raw)?raw:{};
+    let preset=old.preset,count=typeof old.count==='string'?old.count:'7';
+    if(preset==='14'||preset==='month'){
+      const d=new Date(day+'T00:00:00Z'),prior=new Date(d),date=d.getUTCDate();
+      prior.setUTCDate(1);prior.setUTCMonth(prior.getUTCMonth()-1);
+      const last=new Date(prior);last.setUTCMonth(last.getUTCMonth()+1,0);
+      prior.setUTCDate(Math.min(date,last.getUTCDate())+1);
+      count=String(preset==='14'?14:Math.round((d-prior)/DAY)+1);preset='days';
+    }
+    return {preset:presets.includes(preset)?preset:'all',count,start:typeof old.start==='string'?old.start:null,end:typeof old.end==='string'?old.end:null};
+  }
+  function legacyPreferences(s){
+    // Read only the two old v1.4 preference keys, never credentials or AI preferences.
+    const raw=localStorage.getItem('shiji.trend-ranges.v13');
+    const selected=localStorage.getItem('shiji.custom-selected.v14');
+    const stored=raw===null?{}:JSON.parse(raw);
+    need(object(stored),'原有趋势偏好无法读取，备份暂时停用以保护数据。');
+    const trendRanges={},day=DietClock.today(s);
+    for(const [k,v] of Object.entries(stored))if(validTrendKey(k)&&object(v))trendRanges[k]=range(v,day);
+    return {preferences:{trendRanges,customSelected:selected||null},recentlyDeleted:[]};
+  }
+  function local(s){return s[LOCAL]||defaultLocal();}
+  function domain(s){
+    const journal=clone(s);
+    for(const k of technical)delete journal[k];
+    // Document-level updated_at is an implementation write stamp, not a fact
+    // time. Retain record/revision times, raw fields and persisted summaries.
+    if(journal.foodsDoc.state)delete journal.foodsDoc.state.updated_at;
+    if(journal.logDoc.state)delete journal.logDoc.state.updated_at;
+    delete journal.logDoc.effective_day_summaries;
+    for(const r of journal.logDoc.records)delete r.effective_diet_date;
+    return journal;
+  }
+  function captureState(s){
+    const l=local(s);
+    return {journal:domain(s),preferences:clone(l.preferences),recentlyDeleted:clone(l.recentlyDeleted)};
+  }
+  function capture(){need(JournalStore.state,'日记尚未读取完成。');return captureState(JournalStore.state);}
+  function token(s){return canonical(captureState(s));}
+  function stats(payload){
+    const s=payload.journal,active=Model.activeRecords(s),foods=Model.activeFoods(s).length;
+    const meals=active.filter(r=>r.type==='meal').length;
+    const measurements=active.filter(r=>['weight','waist','custom_measurement'].includes(r.type)).length;
+    const cached=['latest_reported_weight_kg','latest_reported_waist_cm','active_bmr_kcal','active_tdee_kcal'].some(k=>s.logDoc.state?.[k]!=null);
+    const visibleEmpty=!(foods||meals||measurements||active.some(r=>['custom_parameter','energy_setting'].includes(r.type))||Model.daySummaries(s).length);
+    const fs=s.foodsDoc.state||{},ls=s.logDoc.state||{};
+    // Empty visible state is deliberately more conservative than empty
+    // business state: trash, void revisions and tombstones remain valuable.
+    const meaningfulState=Object.entries(fs).some(([k,v])=>!['entry_count','next_food_id','manual_order','sort_mode','grouping_merge'].includes(k)&&v!=null&&(!Array.isArray(v)||v.length))||
+      Object.entries(ls).some(([k,v])=>!generatedMergeFields.has(k)&&!['next_meal_id','next_weight_id','next_waist_id'].includes(k)&&v!=null&&(!Array.isArray(v)||v.length));
+    const prefs=payload.preferences||defaultPrefs();
+    const meaningfulPrefs=Object.keys(prefs.trendRanges||{}).length||prefs.customSelected!==null;
+    const empty=!(s.foodsDoc.foods.length||s.logDoc.records.length||s.foodsDoc.grouping?.groups?.length||
+      payload.recentlyDeleted.length||cached||meaningfulState||meaningfulPrefs||fs.sort_mode&&fs.sort_mode!=='manual'||
+      fs.grouping_merge?.deleted_group_ids?.length||fs.grouping_merge?.known_food_ids?.length||
+      DietClock.cutoff(s)!==DietClock.cutoff(Model.empty()));
+    return {meals,foods,measurements,empty,visibleEmpty};
+  }
+  function writable(){return !!JournalStore.state&&!JournalStore.readonly&&JournalStore.mode!=='memory'&&own(JournalStore.state,LOCAL)&&!JournalStore.backupUnavailable;}
+  function isFullBackup(doc){return object(doc)&&(typeof doc.format==='string'&&doc.format.startsWith('shiji-backup')||object(doc.foodsDoc)&&object(doc.logDoc));}
+  function safeKeys(x,depth=0){
+    need(depth<128,'备份对象层级过深。');
+    if(x&&typeof x==='object')for(const k of Object.keys(x)){
+      need(!['__proto__','constructor','prototype'].includes(k),'备份含不安全的字段名称。');
+      safeKeys(x[k],depth+1);
+    }
+  }
+  function validatePreferences(p){
+    need(object(p)&&object(p.trendRanges)&&own(p,'customSelected')&&Object.keys(p).every(k=>['trendRanges','customSelected'].includes(k)),'备份偏好格式不支持。');
+    need(p.customSelected===null||typeof p.customSelected==='string','自定义趋势选择无效。');
+    for(const [k,v] of Object.entries(p.trendRanges)){
+      need(validTrendKey(k)&&object(v)&&Object.keys(v).length===4&&presets.includes(v.preset)&&typeof v.count==='string'&&
+        (v.start===null||typeof v.start==='string')&&(v.end===null||typeof v.end==='string'),'备份趋势偏好格式不支持。');
+    }
+  }
+  function validateDeletion(d){
+    need(object(d)&&typeof d.id==='string'&&d.id&&typeof d.label==='string'&&Number.isFinite(Date.parse(d.deleted_at))&&
+      Number.isFinite(Date.parse(d.expires_at))&&Date.parse(d.expires_at)-Date.parse(d.deleted_at)===TTL&&object(d.descriptor),'最近删除项目无效。');
+    Model.validateUndoDescriptor(d.descriptor);
+  }
+  function validateJournal(s){
+    need(object(s)&&object(s.foodsDoc)&&object(s.logDoc),'完整备份缺少日记数据。');
+    need([...technical].every(k=>!own(s,k)),'备份含有设备专用元数据，无法安全恢复。');
+    Model.validateDoc(s.foodsDoc,'foods');Model.validateDoc(s.logDoc,'records');
+  }
+  function validatePayload(p){
+    safeKeys(p);
+    need(object(p)&&Object.keys(p).length===3&&own(p,'journal')&&own(p,'preferences')&&Array.isArray(p.recentlyDeleted),'备份数据容器不兼容，请升级应用。');
+    validateJournal(p.journal);validatePreferences(p.preferences);
+    need(!Model.hasDuplicateNames(p.journal),'备份包含重复的有效食物名称，无法精确恢复。');
+    need(!DietClock.needsMigration(p.journal),'备份未保存完整本地时间信息，无法按此格式精确恢复。');
+    const ids=new Set();
+    for(const d of p.recentlyDeleted){validateDeletion(d);need(!ids.has(d.id),'最近删除编号重复。');ids.add(d.id);}
+    need(same(domain(p.journal),p.journal),'备份含本版本不支持的技术数据，无法无损恢复。');
+    return p;
+  }
+  function mergePlan(base,payload,options={}){
+    const j=payload.journal;
+    const docs=[{format:'shiji-backup-v1',foodsDoc:j.foodsDoc,logDoc:j.logDoc}];
+    const selected=options.foodResolutions??[];
+    const result=Model.importFiles(base,docs,{preferFileGroups:!!options.preferFileGroups,preferFileFoods:selected});
+    return result;
+  }
+  async function preview(doc,options={}){
+    need(isFullBackup(doc),'无法识别完整备份格式。请使用对应单项导入入口。');
+    const current=capture(),original=clone(doc);
+    safeKeys(original);
+    let payload,legacy=false,losses=[],schemaVersion,appVersion;
+    if(original.format==='shiji-backup'){
+      payload=validatePayload(await window.BackupHistory.decodeFull(original));
+      schemaVersion=original.schema_version;appVersion=original.app_version||'未知';
+    }else{
+      need(original.format==='shiji-backup-v1'||(!own(original,'format')&&object(original.foodsDoc)&&object(original.logDoc)),'不支持的备份格式，请升级食记。');
+      legacy=true;schemaVersion=original.format==='shiji-backup-v1'?'旧格式 shiji-backup-v1':'更早双文档格式';
+      appVersion=original.app_version||'生成版本未知';
+      const j={foodsDoc:clone(original.foodsDoc),logDoc:clone(original.logDoc)};
+      validateJournal(j);
+      if(DietClock.needsMigration(j)){Model.migrateTime(j);losses.push('旧时间记录按其原始默认时区转换；文件本身不修改。');}
+      if(Model.hasDuplicateNames(j)){Model.archiveDuplicateNames(j);losses.push('旧版重复食物名称已按现行规则归档，历史餐次保留。');}
+      losses.push('旧文件不含趋势偏好或最近删除；恢复时保留本机现有的这两项，无法还原旧时点的偏好或已删项目。');
+      losses.push('旧版导出产生的日期投影与文档写入时间不恢复；保存原始记录和当时的业务汇总。');
+      if(Object.keys(original).some(k=>!['format','foodsDoc','logDoc','exported_at','app_version'].includes(k)))losses.push('旧备份附加的外层字段不属于已验证的恢复范围。');
+      payload={journal:domain(j),preferences:current.preferences,recentlyDeleted:current.recentlyDeleted};
+      validatePayload(payload);
+    }
+    const expectedHash=await window.BackupHistory.hash(current);
+    let merge,mergeError=null;
+    try{merge=mergePlan(current.journal,payload,options);}catch(err){mergeError=String(err.message||'无法安全合并该版本。');}
+    // Record the exact reviewed serialization as well as its hash. The
+    // transaction compares this against the value it actually read (sync).
+    return {doc:original,payload,stats:stats(payload),currentStats:stats(current),expectedHash,expectedToken:canonical(current),
+      legacy,losses,appVersion,schemaVersion,merge,mergeError};
+  }
+  const generatedMergeFields=new Set(['updated_at','entry_count','meal_count','food_library_entries','latest_diet_date','recent_diet_dates','latest_reported_weight_kg','latest_reported_waist_cm','latest_weight_measured_at','latest_waist_measured_at','active_bmr_kcal','active_tdee_kcal','active_energy_setting_id']);
+  function mergeCompare(s){
+    const d=domain(s);
+    for(const doc of [d.foodsDoc,d.logDoc])if(object(doc.state))for(const k of generatedMergeFields)delete doc.state[k];
+    return d;
+  }
+  function assignImported(s,result){
+    if(!same(mergeCompare(s),mergeCompare(result.state))){
+      s.foodsDoc=result.state.foodsDoc;s.logDoc=result.state.logDoc;
+    }
+  }
+  function replaceDomain(s,j){
+    for(const k of Object.keys(s))if(!technical.has(k))delete s[k];
+    Object.assign(s,clone(j));
+  }
+  async function apply(review,mode,options={}){
+    need(writable(),'本机持久存储不可用，无法安全恢复。');
+    need(review&&['restore','merge'].includes(mode)&&typeof review.expectedHash==='string'&&typeof review.expectedToken==='string','请先预览备份。');
+    need(!options.expectedHash||options.expectedHash===review.expectedHash,'预览已变化，请重新预览。');
+    // Re-decode the reviewed document so a mutated preview object cannot
+    // bypass the validation/integrity checks on a new-format restore.
+    const reviewed=await preview(review.doc);
+    need(reviewed.expectedHash===review.expectedHash&&reviewed.expectedToken===review.expectedToken&&same(reviewed.payload,review.payload),'本机数据或待恢复内容已变化，请重新预览。');
+    const payload=clone(reviewed.payload);
+    const replacesData=mode==='restore'&&canonical(payload)!==reviewed.expectedToken;
+    let result;
+    await JournalStore.change(s=>{
+      if(mode==='restore'){
+        if(replacesData){
+          replaceDomain(s,payload.journal);
+          s[LOCAL]={preferences:clone(payload.preferences),recentlyDeleted:clone(payload.recentlyDeleted)};
+        }
+        result=stats(payload);
+      }else{
+        need(!reviewed.mergeError,reviewed.mergeError||'无法安全合并。');
+        result=mergePlan(domain(s),payload,options);
+        // The legacy importer refreshes date/count hints even when every
+        // item was a duplicate. Avoid a metadata-only backup in that case.
+        assignImported(s,result);
+        // Merge imports facts using existing conflict choices. Local
+        // preferences/trash and absent rows are not treated as deletions.
+      }
+    },{reason:mode==='restore'?'精确恢复':'合并备份',expectedToken:review.expectedToken,
+      protect:replacesData?'覆盖恢复前':null,validateNames:true,preserveExpiry:mode==='restore'});
+    App.render();return result;
+  }
+  function notify(reason){
+    try{Promise.resolve(window.ShijiBackup?.changed(reason)).catch(()=>{});}catch(_){}
+  }
+  function expires(d,now=Date.now()){return Date.parse(d.expires_at)<=now;}
+  function addDeleted(s,inverse,label){
+    if(!inverse?.descriptor)return null;
+    const t=Date.now(),id=globalThis.crypto?.randomUUID?.()||'deleted-'+t.toString(36)+'-'+Math.random().toString(36).slice(2);
+    const descriptor=JSON.parse(JSON.stringify(inverse.descriptor));
+    // The descriptor contains only affected rows, order anchors and
+    // necessary metadata; it does not duplicate the whole journal.
+    const item={id,label:String(label||'已删除'),deleted_at:new Date(t).toISOString(),expires_at:new Date(t+TTL).toISOString(),descriptor};
+    s[LOCAL].recentlyDeleted.push(item);return id;
+  }
+  function deletionLabel(inverse,label){
+    const desc=inverse?.descriptor;
+    if(!desc)return label;
+    if(desc.kind==='meal-items')return '本餐移除的食物 · '+(desc.original?.meal_label||desc.original?.record_id||'');
+    const foods=desc.food?.changes?.flatMap(x=>x.old||[])||[];
+    if(foods.length)return '常吃食物 · '+foods.at(-1).name;
+    const records=(desc.records?.changes||[]).filter(x=>!x.cache).flatMap(x=>x.old||[]);
+    const r=records.at(-1);if(!r)return label;
+    if(r.type==='meal')return '饮食 · '+(r.meal_label||'用餐')+' · '+(r.diet_date||'');
+    if(r.type==='weight')return '体重 · '+(r.diet_date||'日期未记');
+    if(r.type==='waist')return '腰围 · '+(r.diet_date||'日期未记');
+    if(r.type==='custom_measurement')return '自定义测量 · '+(r.diet_date||'');
+    return label;
+  }
+  function listDeleted(){
+    if(!JournalStore.state)return [];
+    return clone(local(JournalStore.state).recentlyDeleted.filter(d=>!expires(d))).sort((a,b)=>Date.parse(b.deleted_at)-Date.parse(a.deleted_at));
+  }
+  function restoreDescriptor(s,descriptor){
+    Model.restoreUndoDescriptor(s,descriptor);
+    if(Model.hasDuplicateNames(s)){
+      const groups=new Map();
+      for(const f of Model.activeFoods(s)){const k=Model.foodIdentityName(f.name);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f);}
+      const conflicts=[...groups.values()].filter(g=>g.length>1);
+      const error=Error('无法找回：已有同名常吃食物（'+conflicts.map(g=>g.map(f=>f.name+' / '+f.food_id).join('、')).join('；')+'）。请先核对或改名，原数据未变化。');
+      error.code='FOOD_NAME_CONFLICT';error.conflicts=conflicts;throw error;
+    }
+  }
+  async function restoreDeleted(id){
+    need(writable(),'本机持久存储不可用，无法找回。');
+    await JournalStore.change(s=>{
+      const l=local(s),item=l.recentlyDeleted.find(d=>d.id===id);
+      need(item&&!expires(item),'该最近删除项目已到期或已找回。');
+      restoreDescriptor(s,item.descriptor);
+      validateJournal(domain(s));
+      // A measurement's definition may have been removed independently
+      // since this deletion. Never restore an invisible orphan.
+      const parents=new Set(Model.customParameters(s).map(p=>p.record_id));
+      for(const c of item.descriptor.records?.changes||[])for(const r of c.old||[])
+        if(r.type==='custom_measurement'&&!parents.has(r.parameter_id))throw Error('对应的自定义参数已删除，请先恢复该参数或整份保护版本。');
+      l.recentlyDeleted=l.recentlyDeleted.filter(d=>d.id!==id);
+    },{reason:'找回最近删除',validateNames:true});
+    App.render();return true;
+  }
+  // Wrap every persisted JournalStore mutation in one synchronous write
+  // function, including bulk clears and the existing immediate undo.
+  function mutation(s,fn,options,info){
+    if(options.expectedToken!==undefined)need(token(s)===options.expectedToken,'本机数据已变化，请重新预览或确认。');
+    const oldLocal=own(s,LOCAL)?s[LOCAL]:null;
+    const oldReceipts=own(s,'shijiAIReceipts')?s.shijiAIReceipts:undefined;
+    const before=options.deletion&&!options.deletion.plan?domain(s):null;
+    const result=fn(s);
+    if(!own(s,LOCAL)&&oldLocal)s[LOCAL]=oldLocal;
+    if(!own(s,'shijiAIReceipts')&&oldReceipts!==undefined)s.shijiAIReceipts=oldReceipts;
+    if(options.validateNames&&Model.hasDuplicateNames(s))throw Error('已有同名常吃食物，请重新核对。');
+    if(own(s,LOCAL)&&!options.preserveExpiry)s[LOCAL].recentlyDeleted=s[LOCAL].recentlyDeleted.filter(d=>!expires(d));
+    if(options.deletion){
+      const inverse=options.deletion.plan?options.deletion.plan(result):Model.deletionUndo(before,domain(s));
+      info.inverse=inverse;
+      if(inverse&&own(s,LOCAL)&&!options.protect){
+        info.deletedId=addDeleted(s,inverse,deletionLabel(inverse,options.deletion.label));
+      }
+    }
+    return result;
+  }
+  function preference(type,day){return range(local(JournalStore.state||{}).preferences.trendRanges[type],day);}
+  async function setPreference(type,fn,day){
+    if(!validTrendKey(type))return false;
+    try{
+      await JournalStore.change(s=>{
+        s[LOCAL]??=defaultLocal();
+        const p=range(s[LOCAL].preferences.trendRanges[type],day),before=clone(p);fn(p);
+        if(!same(p,before))s[LOCAL].preferences.trendRanges[type]=p;
+      },{reason:'趋势范围'});return true;
+    }catch(err){App.toast(err.message||'趋势偏好保存失败。');return false;}
+  }
+  function customSelected(){return local(JournalStore.state||{}).preferences.customSelected;}
+  async function selectCustom(id){
+    try{await JournalStore.change(s=>{s[LOCAL]??=defaultLocal();s[LOCAL].preferences.customSelected=id||null;},{reason:'自定义趋势选择'});return true;}
+    catch(err){App.toast(err.message||'偏好保存失败。');return false;}
+  }
+  return {capture,captureState,domain,token,stats,writable,isFullBackup,preview,apply,listDeleted,restoreDeleted,notify,
+    mutation,legacyPreferences,LOCAL,preference,setPreference,customSelected,selectCustom,assignImported};
+})();
+
+
+const BackupUI=(()=>{
+  const esc=x=>App.esc(x??''), api=()=>window.ShijiBackup, db=()=>window.BackupData||BackupData;
+  const version='1.5.0', schema='1.0', byId=id=>document.getElementById(id);
+  const providers={local:'本机历史',nutstore:'坚果云','123pan':'123 云盘',webdav:'自定义 WebDAV'};
+  const time=x=>{if(!x)return '尚无';const d=new Date(x);return Number.isNaN(+d)?String(x):d.toLocaleString('zh-CN',{hour12:false});};
+  const progressLabels={setup:'连接设置中…',edit:'连接设置中…',test:'测试连接中…',backup:'正在备份…',enable:'正在处理…',continue:'正在处理…',forget:'正在断开…',history:'正在读取…',deleted:'正在读取…',restore:'正在恢复…',merge:'正在合并…',lock:'正在设置…',export:'正在导出…',repair:'正在检查并重建…'};
+  const btn=(label,action,id='',primary=false)=>{
+    const busy=busyActions.has(action+'|'+id);
+    return '<button type="button" class="btn '+(primary?'primary':'secondary')+'" data-bk-action="'+esc(action)+'" data-bk-id="'+esc(id)+'"'+(busy?' disabled aria-busy="true"':'')+'>'+esc(busy?progressLabels[action]||'正在处理…':label)+'</button>';
+  };
+  function working(b,label){b.disabled=true;b.setAttribute('aria-busy','true');const old=b.textContent;b.textContent=label||progressLabels[b.dataset.bkAction]||'正在处理…';return()=>{b.textContent=old;b.disabled=false;b.removeAttribute('aria-busy');};}
+  const targetLabel=t=>t?.label||providers[t?.provider]||'网络备份';
+  const error=e=>App.toast(e?.message||String(e)||'操作失败，请重试。');
+  const full=d=>db().isFullBackup?db().isFullBackup(d):d&&typeof d==='object'&&(String(d.format||'').startsWith('shiji-backup')||(d.foodsDoc&&d.logDoc));
+  let latest=null, statusSeq=0, historySeq=0;
+  const busyActions=new Set();
+  function markup(){
+    return '<div class="backup-area"><section class="panel"><h2>本机历史</h2><span class="bk-subtitle">自动留存备份版本，支持恢复、锁定与导出。</span><div id="backup-local"><p class="bk-list-empty">正在读取备份状态…</p></div></section>'+
+    '<section class="panel"><h2>网络备份</h2><span class="bk-subtitle">备份直接存入自己的网盘，多个目标独立运行。</span><div id="backup-targets"></div><div class="bk-add">'+btn('＋ 坚果云','setup','nutstore')+btn('＋ 123 云盘','setup','123pan')+btn('＋ 自定义 WebDAV','setup','webdav')+'</div><p class="bk-meta">能读取该网盘目录的人也能读取备份内容。凭据不进入备份。</p></section>'+
+    '<section class="panel bk-recent"><div><h2>最近删除</h2><span class="bk-subtitle" id="backup-recent-deleted">普通单项删除可在 30 天内找回。</span></div>'+btn('查看','deleted')+'</section>'+
+    '<section class="panel" style="grid-column:1/-1"><h2>保留规则</h2><p class="bk-meta">有数据变动且距上次成功备份满 1 小时时自动备份。当天留各成功版本；此前 30 天每天留最后一版；更早每月保留一份完整月档。批量删除或覆盖恢复前的保护版本至少保留 30 天，手动锁定版本保留至解除。</p><p class="bk-meta">本机历史随应用卸载而消失。换机前请确认网络备份，或手动导出完整 JSON 到其他设备。</p></section></div>';
+  }
+  function targetCard(t){
+    const local=t.id==='local',blocked=!!t.blocked, pending=!!t.pending;
+    const state=t.working?'正在备份':blocked?'待确认':t.error?'备份异常':!t.enabled?(t.lastSuccess?'已暂停':'未启用'):pending?'待备份':t.lastSuccess?'已备份':'等待备份';
+    return '<article class="bk-target"><div class="bk-target-head"><strong>'+esc(targetLabel(t))+'</strong><span class="bk-badge '+(blocked||t.error||pending?'warn':!t.enabled?'off':'')+'">'+state+'</span></div><div class="bk-meta">上次成功：'+esc(time(t.lastSuccess))+'</div>'+
+      (t.error?'<div class="bk-attention">'+esc(t.error.message||t.error)+'</div>':'')+
+      (t.cleanupHeld?'<div class="bk-attention">有备份文件尚待核对，自动清理已暂停。可在历史版本中再次修复索引。</div>':'')+
+      (blocked?'<div class="bk-attention">'+esc(t.blockMessage||'目标已有历史，当前写入已暂停。请先查看已有版本，再决定恢复或保留本机数据继续。')+'</div>':'')+
+      '<div class="bk-actions">'+btn(blocked?'查看已有备份':'历史版本','history',t.id,true)+(!blocked?btn('立即备份','backup',t.id):btn('保留当前数据继续','continue',t.id))+
+      btn(t.enabled?'暂停自动备份':'启用自动备份','enable',t.id)+(!local?btn('测试连接','test',t.id)+btn('修改连接','edit',t.id)+btn('断开连接','forget',t.id):'')+'</div></article>';
+  }
+  async function refresh(){
+    const el=byId('backup-local');if(!el)return;
+    const seq=++statusSeq;
+    try{
+      const s=await api().status();if(seq!==statusSeq||!el.isConnected)return;
+      latest=s;
+      const targets=s.targets||[],local=targets.find(x=>x.id==='local');
+      el.innerHTML=local?targetCard(local):'<p class="bk-list-empty">本机历史暂不可用。</p>';
+      byId('backup-targets').innerHTML=targets.filter(x=>x.id!=='local').map(targetCard).join('')||'<p class="bk-meta">尚未连接网盘。</p>';
+      document.querySelectorAll('[data-bk-action="setup"]').forEach(x=>{
+        const busy=busyActions.has('setup|'+x.dataset.bkId);
+        x.disabled=!window.ShijiNative||busy;
+        x.textContent=busy?progressLabels.setup:'＋ '+providers[x.dataset.bkId];
+        if(!window.ShijiNative)x.title='仅 Android 应用内支持网络连接';
+      });
+      const deleted=await db().listDeleted();if(seq===statusSeq&&byId('backup-recent-deleted'))byId('backup-recent-deleted').textContent=deleted.length+' 项可找回 · 保留 30 天';
+    }catch(e){if(seq===statusSeq&&el.isConnected)el.innerHTML='<p class="bk-attention">'+esc(e.message||'暂无法读取备份状态')+'</p>';}
+  }
+  async function confirm(opts){return App.confirmAction(opts);}
+  async function run(action,id){
+    const service=api(),t=latest?.targets?.find(x=>x.id===id);
+    switch(action){
+      case 'setup':{
+        const before=new Set((latest?.targets||[]).map(target=>target.id));
+        const after=await service.setup(id);
+        if(after?.cancelled||after?.canceled)break;
+        latest=after;
+        const connected=after.targets.find(target=>!before.has(target.id)&&target.provider===id) ||
+          after.targets.find(target=>target.provider===id&&target.blocked);
+        if(connected?.blocked){await history(connected.id);return;}
+        App.toast('连接设置已完成');break;
+      }
+      case 'edit':{const result=await service.setup(t.provider,id);if(!result?.cancelled&&!result?.canceled)App.toast('连接设置已完成');break;}
+      case 'test':await service.test(id);App.toast('连接测试通过');break;
+      case 'enable':if(t.enabled||await confirm({title:'启用自动备份',description:'允许食记在有数据变化且距上次成功满 1 小时时自动备份。',note:id==='local'?'本机版本保存在应用私有空间。':'备份内容将写入所选网盘。',confirmLabel:'启用'}))await service.enable(id,!t.enabled);break;
+      case 'backup':{const result=await service.backupNow(id);App.toast(result?.message||'备份操作已完成');break;}
+      case 'continue':
+        if(await confirm({title:'保留当前数据继续',description:'目标已有历史，确认按本机当前状态开启独立备份？',note:'不会覆盖其他设备的备份。若本机为空，请先确认无需恢复历史。',confirmLabel:'确认继续'}))await service.continueCurrent(id);
+        break;
+      case 'forget':
+        if(await confirm({title:'断开网络备份',description:'停止此连接的自动备份并移除本机保存的连接凭据。',note:'网盘上的已有备份不会被删除。',confirmLabel:'断开连接',danger:true}))await service.forget(id);
+        break;
+      case 'history':await history(id);return;
+      case 'deleted':await deletedList();return;
+    }
+    await refresh();
+  }
+  async function history(id,deviceId='',year=''){
+    const ticket=++historySeq,ownDevice=latest?.device?.id||latest?.device;
+    function repairButton(){
+      return ownDevice&&(!deviceId||deviceId===ownDevice)?btn('修复本设备索引','repair'):'';
+    }
+    function bindRepair(body){
+      const repair=body.querySelector('[data-bk-action="repair"]');
+      if(!repair)return;
+      repair.onclick=async()=>{
+        if(!await confirm({title:'修复本设备的备份索引',description:'检查已有备份文件和有效索引，尝试重建本设备的历史。',note:'会校验相关数据并保留无法确认锁定或保护状态的项目；不会删除其他设备的备份。检查可能需要下载备份正文并耗费时间。',confirmLabel:'开始修复'}))return;
+        const clear=working(repair);
+        try{const result=await api().repair(id,ownDevice);
+          App.toast(result.held?'已保留可恢复版本。'+result.skipped+' 个文件待核对，自动清理已暂停。':
+            result.unchanged?'索引和可恢复文件已通过校验。':'已恢复 '+result.recovered+' 个版本。');
+          await refresh();if(ticket===historySeq&&byId('sheet').open)await history(id,ownDevice,year);}
+        catch(e){error(e);}finally{clear();}
+      };
+    }
+    const body=App.modal('历史版本',targetLabel(latest?.targets?.find(t=>t.id===id)));body.innerHTML='<p class="bk-list-empty">正在读取历史…</p>';
+    try {
+    const devices=await api().devices(id);
+    if(ticket!==historySeq||!body.isConnected||!byId('sheet').open)return;
+    if(!devices.length){body.innerHTML='<p class="bk-list-empty">尚无备份版本。</p>'+repairButton();bindRepair(body);return;}
+    const target=latest?.targets?.find(t=>t.id===id);
+    const preferred=deviceId||(target?.blocked?target.referenceDevice:null);
+    const device=devices.find(x=>x.id===preferred)||devices[0];deviceId=device.id;
+    const years=await api().years(id,deviceId);
+    if(year&& !years.map(String).includes(String(year)))year='';
+    const versions=await api().versions(id,deviceId,year||undefined);
+    if(ticket!==historySeq||!byId('sheet').open)return;
+    const recovering=versions.some(v=>v.recoveryOnly)||(deviceId===ownDevice&&target?.cleanupHeld);
+    body.innerHTML='<div class="bk-filter"><label>来源设备<select id="bk-device">'+devices.map(x=>'<option value="'+esc(x.id)+'" '+(deviceId===x.id?'selected':'')+'>'+esc(x.label||x.id)+'</option>').join('')+'</select></label><label>时间范围<select id="bk-year"><option value="">滚动历史</option>'+years.map(x=>'<option value="'+esc(x)+'" '+(String(x)===String(year)?'selected':'')+'>'+esc(x)+' 年月档</option>').join('')+'</select></label></div>'+
+      '<div class="bk-version-list">'+(versions.map(v=>{
+        const badges=[v.kind==='monthly'||year?'月档':v.kind==='full'?'完整':'累计差异',v.locked?'已锁定':null,v.protectedUntil?'保护版本':null,v.recoveryOnly||v.recoveredUncertain?'待核对':null].filter(Boolean);
+        return '<button type="button" class="bk-version" data-bk-version="'+esc(v.id)+'"><div class="bk-version-head"><strong>'+esc(time(v.createdAt||v.created_at))+'</strong></div><div class="bk-badges">'+badges.map(b=>'<span class="bk-badge">'+esc(b)+'</span>').join('')+'</div><small>'+esc(v.reason||'')+(v.protectedUntil?' · 保护至 '+esc(time(v.protectedUntil)):'')+'</small></button>';
+      }).join('')||'<p class="bk-list-empty">此范围暂无版本。</p>')+'</div>';
+    if(recovering||(!year&&!versions.length)){
+      body.insertAdjacentHTML('beforeend',(recovering?'<p class="bk-attention">已找回的版本可以查看、导出和恢复。请核对带有「待核对」标记的版本。</p>':'')+repairButton());
+      bindRepair(body);
+    }
+    body.querySelector('#bk-device').onchange=e=>history(id,e.target.value,'').catch(error);
+    body.querySelector('#bk-year').onchange=e=>history(id,deviceId,e.target.value).catch(error);
+    body.querySelectorAll('[data-bk-version]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;const previous=b.innerHTML;b.innerHTML='<strong>正在校验备份…</strong>';try{
+        const v=versions.find(x=>x.id===b.dataset.bkVersion);
+        const doc=await api().openVersion(id,deviceId,v.id);
+        if(ticket!==historySeq||!byId('sheet').open)return;
+        await showPreview(doc,{source:(device.label||device.id)+' · '+time(v.createdAt||v.created_at),back:()=>history(id,deviceId,year),targetId:id,guard:()=>ticket===historySeq&&byId('sheet').open,lock:year||v.recoveryOnly||deviceId!==ownDevice?null:async()=>{await api().lock(id,deviceId,v.id,!v.locked);await history(id,deviceId,year);},locked:v.locked,exportable:true});
+      }catch(e){error(e);}finally{b.disabled=false;b.innerHTML=previous;}
+    });
+    }catch(e){
+      if(ticket===historySeq&&byId('sheet').open){
+        body.innerHTML='<p class="bk-attention">'+esc(e.message||'无法读取历史，请稍后重试。')+'</p><div class="bk-actions">'+btn('重试','retry-history')+repairButton()+(deviceId&&deviceId!==ownDevice?btn('返回本设备','return-own'):'')+'</div>';
+        bindRepair(body);
+        const own=body.querySelector('[data-bk-action="return-own"]');if(own)own.onclick=()=>history(id,ownDevice,'');
+        body.querySelector('[data-bk-action="retry-history"]').onclick=()=>history(id,deviceId,year);
+      }
+    }
+  }
+  function metadata(doc){return {app:doc.app_version||doc.appVersion||'',schema:String(doc.schema_version||doc.schemaVersion||'旧式备份')};}
+  async function inspect(doc,guard){
+    const m=metadata(doc);
+    let p;
+    try{p=await db().preview(doc);}
+    catch(e){if(guard&&!guard())return null;await confirm({title:'无法恢复此版本',description:'生成 App：'+(m.app||'未知')+'；当前 App：'+version+'。格式：'+m.schema+'；当前格式：'+schema+'。',note:e.message||'格式不受支持或数据校验失败。原数据未被修改。',available:false});return null;}
+    if(guard&&!guard())return null;
+    const a=p.appVersion||m.app,s=String(p.schemaVersion||m.schema);
+    if(a!==version||s!==schema||p.legacy){
+      if(!await confirm({title:'备份版本与当前版本不同',description:'生成 App：'+(a||'版本未知')+'；当前 App：'+version+'。备份格式：'+s+'；当前格式：'+schema+'。',note:(p.legacy?'已识别旧格式，将使用兼容转换；旧文件未包含的偏好及最近删除保留本机现状。':'格式兼容，已校验，可继续预览。')+(p.losses?.length?' '+p.losses.join('；'):'')+' 原文件不会被修改。',confirmLabel:'继续预览'}))return null;
+    }
+    return p;
+  }
+  function exportDoc(doc,filename='食记完整备份'){
+    App.saveFile(new Blob([JSON.stringify(doc,null,2)],{type:'application/json;charset=utf-8'}),filename+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json');
+  }
+  async function exportCurrent(){App.toast('正在生成完整备份…');exportDoc(await api().makeFull());}
+  function statsTable(p){
+    const keys=[['食物','foods'],['饮食','meals'],['测量','measurements']];
+    return '<table class="bk-counts"><thead><tr><th>记录类别</th><th>当前本机</th><th>所选版本</th><th>精确恢复变化</th></tr></thead><tbody>'+keys.map(([name,key])=>{const a=p.currentStats[key]||0,b=p.stats[key]||0,d=b-a;return '<tr><th>'+name+'</th><td>'+a+'</td><td>'+b+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';}).join('')+'</tbody></table>';
+  }
+  function mergeSummary(p){
+    if(p.mergeError)return String(p.mergeError.message||p.mergeError);
+    const m=p.merge||{},after=m.state?db().stats({...p.payload,journal:m.state}):null;
+    return '新增 '+(m.added??0)+' · 更新 '+(m.updated??0)+' · 跳过 '+(m.skipped??0)+' · 冲突 '+(m.conflicts??0)+'。'+(after?' 合并后：食物 '+after.foods+' · 饮食 '+after.meals+' · 测量 '+after.measurements+'。':'');
+  }
+  async function showPreview(doc,options={},verified){
+    const p=verified||await inspect(doc,options.guard);if(!p||options.guard&&!options.guard())return false;
+    const body=App.modal('备份预览',options.source||'核对数据后选择恢复方式');
+    const m=p.merge||{};
+    const conflicts=(m.nameConflicts||[]).filter((x,i,a)=>x.different&&!x.idConflict&&!x.batch&&a.findIndex(y=>y.kept===x.kept&&y.different&&!y.idConflict&&!y.batch)===i);
+    const foodDescription=f=>f?((f.basis?.amount??'')+' '+(f.basis?.unit??'')+' / '+(f.nutrients_per_basis?.energy_kcal??'未知')+' kcal'):'—';
+    body.innerHTML='<p class="bk-meta">生成 App：'+esc(p.appVersion||'未知')+' · 格式：'+esc(p.schemaVersion||'旧式备份')+'</p>'+statsTable(p)+
+    (p.losses?.length?'<p class="bk-attention">'+esc(p.losses.join('；'))+'</p>':'')+
+    '<div class="bk-choice"><strong>恢复到这个时刻</strong><p>完整替换本机业务数据与备份中的偏好；当前新增内容不会保留。操作前自动留下本机保护版本。</p>'+btn('精确恢复','restore','',true)+'</div>'+
+    '<div class="bk-choice"><strong>合并到当前数据</strong><p>保留本机已有内容、趋势偏好及最近删除列表；备份中的偏好及最近删除仅随精确恢复采用。</p><p id="bk-merge-counts" aria-live="polite">'+esc(mergeSummary(p))+'</p>'+
+    (m.remappedFoodIds?.length?'<p>食物编号重分配：'+esc(m.remappedFoodIds.map(x=>x.name+'（'+x.from+' → '+x.to+'）').join('、'))+'</p>':'')+
+    (m.nameConflicts?.length?'<p>同名食物：'+esc([...new Set(m.nameConflicts.map(x=>x.name))].join('、'))+'。默认保留已有内容。</p>':'')+
+    conflicts.map(x=>'<label class="import-group-choice"><span><strong>'+esc(x.name)+' · '+esc(x.kept)+'</strong><small>已有 '+esc(foodDescription(x.previous))+'；备份 '+esc(foodDescription(x.incoming))+'。原编号和历史餐次保留。</small><select data-bk-food="'+esc(x.kept)+'"><option value="keep">保留已有（默认）</option><option value="update">使用备份内容更新</option></select></span></label>').join('')+
+    (m.groupChanges?.retained?'<label class="import-group-choice"><input type="checkbox" id="bk-prefer-groups"><span><strong>采用备份中的分组归属</strong><small>默认保留本机调整。</small></span></label>':'')+
+    (p.mergeError?'<p class="bk-attention">此版本无法使用合并导入。可选择已经通过校验的精确恢复。</p>':btn('确认合并','merge','',true))+'</div><div class="bk-actions">'+(options.back?btn('返回版本列表','back'):'')+(options.exportable?btn('导出完整 JSON','export'):'')+(options.lock?btn(options.locked?'解除锁定':'锁定版本','lock'):'')+'</div>';
+    const marker=body.firstElementChild;
+    options={...options,guard:()=>byId('sheet').open&&marker.isConnected};
+    const mergeChoices=()=>({preferFileGroups:!!body.querySelector('#bk-prefer-groups')?.checked,foodResolutions:[...body.querySelectorAll('[data-bk-food]')].filter(x=>x.value==='update').map(x=>x.dataset.bkFood)});
+    let mergeSequence=0;
+    const refreshMerge=async()=>{
+      const seq=++mergeSequence,el=body.querySelector('#bk-merge-counts');
+      if(!el)return;
+      const commit=body.querySelector('[data-bk-action="merge"]');
+      commit.disabled=true;el.textContent='正在重新计算合并结果…';
+      try{
+        const updated=await db().preview(doc,mergeChoices());
+        if(seq===mergeSequence&&el.isConnected){el.textContent=mergeSummary(updated);commit.disabled=!!updated.mergeError;}
+      }catch(e){if(seq===mergeSequence&&el.isConnected)el.textContent=e.message||'无法计算，请重新预览。';}
+    };
+    body.querySelectorAll('[data-bk-food],#bk-prefer-groups').forEach(el=>el.onchange=refreshMerge);
+    body.querySelectorAll('[data-bk-action]').forEach(b=>b.onclick=async()=>{
+      const action=b.dataset.bkAction;
+      const clearWorking=working(b);
+      try{
+        if(action==='back'){await options.back();return;}
+        if(action==='lock'){if(await confirm({title:options.locked?'解除锁定':'锁定版本',description:options.locked?'解除后该版本恢复普通保留规则。':'锁定后，直到手动解除前都不会被自动清理。',confirmLabel:options.locked?'解除锁定':'锁定'}))await options.lock();return;}
+        if(action==='export'){exportDoc(p.doc||doc,'食记历史完整备份');return;}
+        if(action==='restore'||action==='merge'){
+          if(!await confirm({title:action==='restore'?'确认精确恢复':'确认合并导入',description:action==='restore'?'将本机业务数据替换为所选时刻的完整状态。':'将备份与当前数据合并，保留本机内容及所选冲突处理方式。',note:action==='restore'?'覆盖前必须成功写入本机保护版本；若失败则不替换。':'远端没有的记录不会被当作删除命令。本机偏好与最近删除保持不变。',danger:action==='restore',confirmLabel:action==='restore'?'确认恢复':'确认合并'}))return;
+          try{await db().apply(p,action,{expectedHash:p.expectedHash,...mergeChoices()});}
+          catch(e){error(e);if(/变[化更]|重新.*预览|changed/i.test(e.message||'')){if(byId('sheet').open)await showPreview(doc,options);}return;}
+          let reconnectError='';
+          if(options.targetId&&options.targetId!=='local'&&api().acceptRestored){try{await api().acceptRestored(options.targetId);}catch(e){reconnectError='；网络备份仍需确认：'+(e.message||'请重试');}}
+          App.closeModal();App.render();App.toast((action==='restore'?'精确恢复已完成':'合并导入已完成')+reconnectError);
+        }
+      }catch(e){error(e);}finally{clearWorking();}
+    });
+    return true;
+  }
+  async function routeImport(docs){
+    const selected=docs.filter(x=>full(x.data));if(!selected.length)return false;
+    if(docs.length===1){
+      const body=App.modal('检查完整备份',selected[0].name);
+      body.innerHTML='<p class="bk-list-empty" aria-live="polite">正在验证格式与数据，请稍候…</p>';
+      const marker=body.firstElementChild,guard=()=>byId('sheet').open&&marker.isConnected;
+      // The marker is replaced after successful preview; the close check is
+      // enough for subsequent re-preview when the reviewed journal changes.
+      const shown=await showPreview(selected[0].data,{source:selected[0].name,guard});
+      if(!shown&&guard())App.closeModal();
+      return true;
+    }
+    // A full document includes information outside foods/log and has its own
+    // exact-restore vs merge decision. Don't reinterpret it as two partial files.
+    await confirm({title:'请单独导入完整备份',description:'本次选择了 '+docs.length+' 个文件，其中含 '+selected.length+' 份完整备份。',note:'完整备份包含独立恢复时点，并可能包含偏好和最近删除。为避免丢失数据，请每次选择一份完整备份并决定精确恢复或合并；食物库、饮食与体重日志等单项文件仍可同时选择。本次没有导入或修改任何数据。',available:false});
+    const el=byId('import-error');if(el){el.hidden=false;el.textContent='请重新选择：完整备份一次只导入一份；可同时选择多个单项文件。';}
+    return true;
+  }
+  async function deletedList(){
+    const body=App.modal('最近删除','普通删除项目保留 30 天。');
+    body.innerHTML='<p class="bk-list-empty">正在读取最近删除…</p>';
+    const marker=body.firstElementChild,items=await db().listDeleted();
+    if(!marker.isConnected||!byId('sheet').open)return;
+    body.innerHTML='<div class="bk-version-list">'+(items.map(x=>'<article class="bk-target"><strong>'+esc(x.label||'已删除项目')+'</strong><div class="bk-meta">删除时间：'+esc(time(x.deleted_at))+'<br>保留至：'+esc(time(x.expires_at))+'</div><button type="button" class="btn secondary" data-bk-restore-deleted="'+esc(x.id)+'">找回</button></article>').join('')||'<p class="bk-list-empty">暂无可找回项目。</p>')+'</div>';
+    body.querySelectorAll('[data-bk-restore-deleted]').forEach(b=>b.onclick=async()=>{
+      const stop=working(b,'正在找回…');try{if(!await confirm({title:'找回此项目',description:'将所选项目恢复到当前本机数据，不会覆盖新同名食物。',confirmLabel:'找回'}))return;await db().restoreDeleted(b.dataset.bkRestoreDeleted);App.render();App.toast('已找回');await deletedList();}catch(e){error(e);}finally{stop();}
+    });
+  }
+  function start(){
+    document.addEventListener('click',e=>{
+      if(e.target.closest('dialog'))return;
+      const b=e.target.closest('[data-bk-action]');if(!b||b.disabled)return;
+      const key=b.dataset.bkAction+'|'+b.dataset.bkId;if(busyActions.has(key))return;
+      busyActions.add(key);const clearWorking=working(b);run(b.dataset.bkAction,b.dataset.bkId).catch(error).finally(()=>{busyActions.delete(key);clearWorking();refresh();});
+    });
+    window.addEventListener('shiji-backup-status',refresh);
+    byId('sheet').addEventListener('close',()=>{historySeq++;});
+    refresh();
+  }
+  return {markup,start,refresh,routeImport,exportCurrent,showPreview};
+})();
+window.BackupUI=BackupUI;
+
+/* All cloud requests originate in the Android app. The offline HTML can keep its
+   own history in a separate IndexedDB using the same file interface. */
+const BackupTransport = (() => {
+  'use strict';
+  const pending = new Map();
+  // UTF-16 offsets mirror Android's String length; individual calls remain
+  // small even when a full history or a manual export is many MiB.
+  const CHUNK = 32 * 1024, MAX_WIRE = 128 * 1024 * 1024;
+  const AGGREGATE = 24 * 1024 * 1024, MAX_PENDING = 12, TRANSFER_MS = 120000;
+  let receivingChars = 0, queuedChars = 0, uploadTail = Promise.resolve();
+  const local = {id: 'local', provider: 'local', label: '本机历史'};
+  let database;
+  let requestNumber = 0;
+  const session = crypto.getRandomValues(new Uint32Array(2)).join('-');
+  const hasNative = () => typeof window.ShijiNative?.backupRequest === 'function';
+  const error = (message, status = 0) => Object.assign(new Error(message), {status});
+
+  function cleanup(wait) {
+    clearTimeout(wait.sendTimer);
+    releaseSend(wait);
+    if (wait.receive) {
+      clearTimeout(wait.receive.timer);
+      receivingChars -= wait.receive.total;
+      wait.receive = null;
+    }
+  }
+  function releaseSend(wait) {
+    if (wait.sendReserved) queuedChars -= wait.sendReserved;
+    wait.sendReserved = 0;
+    wait.sendText = null;
+  }
+  window.ShijiBackupReply = (id, ok, value) => {
+    const wait = pending.get(String(id));
+    if (!wait) return;
+    pending.delete(String(id));
+    cleanup(wait);
+    if (ok) wait.resolve(value);
+    else wait.reject(error(value?.message || '备份操作未成功。', Number(value?.status) || 0));
+  };
+  function abort(id, wait, message, status = 409, cancelNative = false) {
+    if (pending.get(id) !== wait) return;
+    pending.delete(id); cleanup(wait);
+    if (cancelNative) try { window.ShijiNative?.backupCancelTransfer?.(id); } catch (_) {}
+    wait.reject(error(message, status));
+  }
+  const high = code => code >= 0xd800 && code <= 0xdbff;
+  const low = code => code >= 0xdc00 && code <= 0xdfff;
+  function validPiece(offset, total, piece) {
+    if (!Number.isInteger(offset) || !Number.isInteger(total) || total <= CHUNK ||
+        total > MAX_WIRE || offset < 0 || offset >= total || typeof piece !== 'string' ||
+        !piece || piece.length > CHUNK || piece.length > total - offset ||
+        (offset + piece.length < total && piece.length < CHUNK - 1)) return false;
+    for (let i = 0; i < piece.length; i++) {
+      const code = piece.charCodeAt(i);
+      if (high(code)) {
+        if (++i >= piece.length || !low(piece.charCodeAt(i))) return false;
+      } else if (low(code)) return false;
+    }
+    return true;
+  }
+  const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
+  // Native only sends the next part after evaluateJavascript returns true.
+  // Reassemble inert JSON, never execute the contents received from disk.
+  window.ShijiBackupChunk = (rawId, ok, offset, total, piece) => {
+    const id = String(rawId), wait = pending.get(id);
+    if (!wait) return false;
+    const invalid = () => {
+      abort(id, wait, '备份传输顺序或字符有误，请重试。');
+      return false;
+    };
+    if (typeof ok !== 'boolean' || !validPiece(offset, total, piece)) return invalid();
+    let receive = wait.receive;
+    if (offset === 0) {
+      if (receive || (total > AGGREGATE ? receivingChars !== 0 : receivingChars + total > AGGREGATE)) return invalid();
+      receive = {ok, total, offset:0, parts:[], expires:now() + TRANSFER_MS};
+      receivingChars += total;
+      wait.receive = receive;
+      receive.timer = setTimeout(() => abort(id, wait, '备份文件接收超时，请重试。', 503, true), TRANSFER_MS);
+    }
+    if (!receive || receive.total !== total || receive.ok !== ok ||
+        receive.offset !== offset || now() >= receive.expires) return invalid();
+    receive.parts.push(piece);
+    receive.offset += piece.length;
+    if (receive.offset === total) {
+      try {
+        const value = JSON.parse(receive.parts.join(''));
+        window.ShijiBackupReply(id, ok, value);
+      } catch (_) { return invalid(); }
+    }
+    return true;
+  };
+
+  async function sendChunks(id, op, wait) {
+    if (pending.get(id) !== wait || !wait.sendText) return;
+    const text = wait.sendText;
+    try {
+      for (let offset = 0; offset < text.length;) {
+        if (pending.get(id) !== wait) return;
+        if (now() >= wait.sendExpires) throw error('备份文件发送超时，请重试。', 503);
+        let end = Math.min(text.length, offset + CHUNK);
+        if (end < text.length && high(text.charCodeAt(end - 1)) && low(text.charCodeAt(end))) end--;
+        const piece = text.slice(offset, end);
+        if (!window.ShijiNative.backupRequestChunk(id, op, offset, text.length, piece)) {
+          throw error('无法安全传输备份：文件过大、设备内存不足或其他备份尚在传输。', 413);
+        }
+        offset = end;
+        if (offset < text.length) await new Promise(done=>setTimeout(done, 0));
+      }
+    } catch (err) {
+      abort(id, wait, err?.message || '备份传输未完成。', err?.status || 500, true);
+    } finally {
+      clearTimeout(wait.sendTimer);
+      wait.sendTimer = null;
+      releaseSend(wait);
+    }
+  }
+
+  function call(op, args = {}) {
+    if (!hasNative()) return offline(op, args);
+    const id = session + '-' + (++requestNumber);
+    return new Promise((resolve, reject) => {
+      const wait = {resolve, reject}, native = window.ShijiNative;
+      try {
+        const text = JSON.stringify(args);
+        const chunkCapable = typeof native.backupRequestChunk === 'function';
+        if (chunkCapable && (text.length > MAX_WIRE || pending.size >= MAX_PENDING))
+          throw error('备份请求过大或任务过多，请稍后重试。', 413);
+        pending.set(id, wait);
+        if (chunkCapable && text.length > CHUNK) {
+          if (text.length > AGGREGATE ? queuedChars !== 0 : queuedChars + text.length > AGGREGATE)
+            throw error('其他大文件正在传输，请稍后重试。', 429);
+          wait.sendText = text; wait.sendReserved = text.length; queuedChars += text.length;
+          wait.sendExpires = now() + TRANSFER_MS;
+          wait.sendTimer = setTimeout(() => abort(id, wait, '备份文件发送超时，请重试。', 503, true), TRANSFER_MS);
+          uploadTail = uploadTail.then(()=>sendChunks(id, op, wait));
+        } else native.backupRequest(id, op, text); // small requests and old mocks
+      } catch (err) {
+        pending.delete(id); cleanup(wait); reject(err);
+      }
+    });
+  }
+
+  function db() {
+    if (database) return database;
+    database = new Promise((resolve, reject) => {
+      const open = indexedDB.open('shiji-backup-files-v1', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('files');
+      open.onsuccess = () => {
+        open.result.onversionchange = () => { open.result.close(); database = null; };
+        resolve(open.result);
+      };
+      open.onerror = () => { database = null; reject(open.error); };
+      open.onblocked = () => { database = null; reject(error('请关闭另一个食记页面后重试。')); };
+    });
+    return database;
+  }
+
+  async function transaction(mode, work) {
+    const store = await db();
+    return new Promise((resolve, reject) => {
+      const tx = store.transaction('files', mode);
+      let result, failure;
+      const putResult = value => { result = value; };
+      const fail = err => { failure = err; tx.abort(); };
+      try { work(tx.objectStore('files'), putResult, fail); } catch (err) { fail(err); }
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = tx.onerror = () => reject(failure || tx.error || error('无法访问本机备份。'));
+    });
+  }
+
+  function pathOf(raw = '') {
+    if (typeof raw !== 'string' || raw.startsWith('/') || raw.includes('\\') ||
+        (raw && raw.split('/').some(part => !part || part === '.' || part === '..' || /[\u0000-\u001f]/.test(part)))) {
+      throw error('备份路径无效。', 400);
+    }
+    return raw;
+  }
+
+  function uuid() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  async function offline(op, args) {
+    if (op === 'config') {
+      let device = localStorage.getItem('shiji.backup.installation.v1');
+      if (!device) {
+        device = 'device-' + uuid();
+        localStorage.setItem('shiji.backup.installation.v1', device);
+      }
+      return {device, targets: [local]};
+    }
+    if (args.target !== 'local' || ['setup','forget'].includes(op)) {
+      throw error('请在安卓食记中连接网盘。');
+    }
+    const path = pathOf(args.path);
+    if (op === 'test' || op === 'mkdir') { await db(); return {}; }
+    if (op === 'list') {
+      return transaction('readonly', (table, done) => {
+        const prefix = path ? path + '/' : '';
+        const range = IDBKeyRange.bound(prefix, prefix + '\uffff');
+        const items = new Map(), request = table.openKeyCursor(range);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) { done([...items.values()]); return; }
+          const suffix = String(cursor.key).slice(prefix.length);
+          const [name, ...nested] = suffix.split('/');
+          if (name) items.set(name, {name, isDir: nested.length > 0});
+          cursor.continue();
+        };
+      });
+    }
+    if (!path) throw error('请选择备份文件。', 400);
+    if (op === 'read') {
+      return transaction('readonly', (table, done, fail) => {
+        const req = table.get(path);
+        req.onsuccess = () => {
+          const entry = req.result;
+          if (!entry) { fail(error('找不到备份文件。', 404)); return; }
+          if (args.ifNoneMatch && args.ifNoneMatch === entry.etag) { fail(error('索引仍是最新的。', 304)); return; }
+          done(entry);
+        };
+      });
+    }
+    if (op === 'write') {
+      const bytes = new TextEncoder().encode(args.text);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const sha256 = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      const body = {text: args.text, etag: '"' + uuid() + '"', size: bytes.length, sha256};
+      return transaction('readwrite', (table, done, fail) => {
+        const req = table.get(path);
+        req.onsuccess = () => {
+          const prev = req.result;
+          if ((args.ifMatch && args.ifMatch !== prev?.etag) || (args.ifNoneMatch && prev)) {
+            fail(error('备份目录已被修改，请刷新后重试。', 412)); return;
+          }
+          table.put(body, path);
+          done({etag: body.etag, size: body.size, sha256});
+        };
+      });
+    }
+    if (op === 'remove') {
+      return transaction('readwrite', (table, done) => { table.delete(path); done({}); });
+    }
+    throw error('无法识别备份操作。', 400);
+  }
+
+  function io(target) {
+    if (!/^[a-zA-Z0-9_-]{1,160}$/.test(target)) throw error('备份连接编号无效。');
+    const cacheDir = '_app/cache/' + target;
+    function cachePath(name) {
+      if (!/^[a-zA-Z0-9_.-]{1,240}$/.test(name) || name.includes('..')) throw error('缓存文件名无效。');
+      return cacheDir + '/' + name;
+    }
+    return {
+      cacheKey: 'shiji.v1.' + target,
+      verifiedWrites: true,
+      cacheRead: async name => {
+        try { return (await call('read', {target:'local',path:cachePath(name)})).text; }
+        catch (err) { if (err.status === 404) return null; throw err; }
+      },
+      cacheWrite: async (name, text) => {
+        const path = cachePath(name);
+        await call('mkdir', {target:'local',path:cacheDir});
+        await call('write', {target:'local',path,text});
+      },
+      read: (path, options = {}) => call('read', {target, path, ...options}),
+      write: (path, text, options = {}) => call('write', {target, path, text, ...options}),
+      list: path => call('list', {target, path}),
+      mkdir: path => call('mkdir', {target, path}),
+      remove: path => call('remove', {target, path})
+    };
+  }
+  return {call, io, uuid};
+})();
+
+// Standalone backup format and per-source immutable history, shared by all IO targets.
+globalThis.BackupHistory = (() => {
+  'use strict';
+  const FORMAT='shiji-backup', SCHEMA='1.0', INDEX='shiji-backup-index',
+    DAY=86400000, GRACE=DAY, SHA=/^[a-f0-9]{64}$/, ID=/^[A-Za-z0-9_-]{1,160}$/,
+    DATE=/^\d{4}-\d{2}-\d{2}$/, MONTH=/^\d{4}-\d{2}$/, YEAR=/^\d{4}$/;
+  const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+  const fail=(message,code='invalid')=>Object.assign(new Error(message),{code});
+  const need=(ok,msg,code)=>{if(!ok)throw fail(msg,code);};
+  const missing=e=>Number(e?.status)===404;
+  const clone=v=>JSON.parse(canonical(v));
+  const isDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+  const validDay=v=>typeof v==='string'&&DATE.test(v)&&isDate(v)&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const hex=arr=>Array.from(arr,n=>n.toString(16).padStart(2,'0')).join('');
+  const bytes=s=>new TextEncoder().encode(s);
+  function canonical(value){
+    const seen=new Set();
+    function walk(v){
+      if(v===null||typeof v==='string'||typeof v==='boolean')return JSON.stringify(v);
+      if(typeof v==='number'){need(Number.isFinite(v),'备份含无法以 JSON 保存的数字');return JSON.stringify(v);}
+      need(typeof v==='object'&&v!==null,'备份含无法以 JSON 保存的字段');
+      need(!seen.has(v),'备份含循环引用');seen.add(v);
+      let result;
+      if(Array.isArray(v)){
+        need(Object.keys(v).length===v.length&&Array.from({length:v.length},(_,i)=>owns(v,i)).every(Boolean),'备份含不完整数组');
+        result='['+v.map(walk).join(',')+']';
+      }else{
+        const proto=Object.getPrototypeOf(v);
+        need(proto===null||proto===Object.prototype,'备份含非 JSON 对象');
+        result='{'+Object.keys(v).sort().map(key=>JSON.stringify(key)+':'+walk(v[key])).join(',')+'}';
+      }
+      seen.delete(v);return result;
+    }
+    return walk(value);
+  }
+  // File-URL WebViews without SubtleCrypto use this standard SHA-256 implementation.
+  function shaFallback(data){
+    const k=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const len=Math.ceil((data.length+9)/64)*64, pad=new Uint8Array(len), view=new DataView(pad.buffer);
+    pad.set(data);pad[data.length]=0x80;view.setUint32(len-8,Math.floor(data.length/0x20000000));view.setUint32(len-4,data.length*8>>>0);
+    const r=(v,s)=>(v>>>s)|(v<<(32-s)), w=new Int32Array(64);
+    for(let off=0;off<len;off+=64){
+      for(let i=0;i<16;i++)w[i]=view.getInt32(off+i*4);
+      for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];w[i]=(w[i-16]+(r(x,7)^r(x,18)^(x>>>3))+w[i-7]+(r(y,17)^r(y,19)^(y>>>10)))|0;}
+      let [a,b,c,d,e,f,g,z]=h;
+      for(let i=0;i<64;i++){
+        const t1=(z+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+k[i]+w[i])|0;
+        const t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))|0;
+        z=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+      }
+      [a,b,c,d,e,f,g,z].forEach((v,i)=>h[i]=(h[i]+v)|0);
+    }
+    return h.map(v=>(v>>>0).toString(16).padStart(8,'0')).join('');
+  }
+  async function hashText(s){
+    const data=bytes(s);
+    if(globalThis.crypto?.subtle)try{return hex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',data)));}catch(_){}
+    return shaFallback(data);
+  }
+  const hash=v=>hashText(canonical(v));
+  function uid(){
+    if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
+    if(globalThis.crypto?.getRandomValues)return hex(crypto.getRandomValues(new Uint8Array(16)));
+    return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+  }
+  function dayAt(d,zone){
+    try{
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone||undefined,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+      const v=k=>parts.find(p=>p.type===k)?.value;return v('year')+'-'+v('month')+'-'+v('day');
+    }catch(_){return d.toISOString().slice(0,10);}
+  }
+  function tz(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';}catch(_){return 'UTC';}}
+  function offsetStamp(d,zone){
+    try{
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);
+      const v=k=>parts.find(p=>p.type===k)?.value, date=v('year')+'-'+v('month')+'-'+v('day'), time=v('hour')+':'+v('minute')+':'+v('second');
+      const n=Math.round((Date.parse(date+'T'+time+'Z')-Math.floor(d.getTime()/1000)*1000)/60000),
+        off=(n<0?'-':'+')+String(Math.floor(Math.abs(n)/60)).padStart(2,'0')+':'+String(Math.abs(n)%60).padStart(2,'0');
+      return date+'T'+time+'.'+String(d.getUTCMilliseconds()).padStart(3,'0')+off;
+    }catch(_){return d.toISOString();}
+  }
+  function header(meta={}){
+    const d=new Date(meta.createdAt??meta.created_at??Date.now()), zone=String(meta.timezone||tz());
+    need(Number.isFinite(d.getTime()),'备份时间无效');
+    const createdAt=typeof(meta.createdAt??meta.created_at)==='string'&&( /(?:Z|[+-]\d{2}:\d{2})$/i.test(meta.createdAt??meta.created_at))
+      ?meta.createdAt??meta.created_at:offsetStamp(d,zone);
+    const localDay=meta.localDay??meta.local_day??dayAt(d,zone), id=meta.id??meta.snapshotId??meta.snapshot_id??uid();
+    need(validDay(localDay)&&typeof id==='string'&&ID.test(id),'备份日期或编号无效');
+    const out={format:FORMAT,schema_version:SCHEMA,snapshot_id:id,kind:'full',app_version:String(meta.appVersion??meta.app_version??'未知'),
+      created_at:createdAt,timezone:zone,local_day:localDay,required_features:[]};
+    if(Number.isSafeInteger(meta.changeSeq??meta.change_seq)&&Number(meta.changeSeq??meta.change_seq)>=0)out.change_seq=meta.changeSeq??meta.change_seq;
+    if(meta.reason!=null)out.reason=String(meta.reason);
+    if(typeof meta.nonempty==='boolean')out.nonempty=meta.nonempty;
+    const offset=meta.timezoneOffset??meta.timezone_offset_minutes;
+    if(Number.isInteger(offset)&&Math.abs(offset)<=14*60)out.timezone_offset_minutes=offset;
+    else {
+      const match=/(?:([+-])(\d{2}):(\d{2}))$/.exec(offsetStamp(d,zone));
+      if(match)out.timezone_offset_minutes=(match[1]==='-'?-1:1)*(Number(match[2])*60+Number(match[3]));
+      else out.timezone_offset_minutes=0;
+    }
+    return out;
+  }
+  function checkVersion(doc,kind){
+    need(obj(doc)&&doc.format===FORMAT,'无法识别的备份格式');
+    const compatibleMinor=kind==='full'&&typeof doc.schema_version==='string'&&/^1\.\d+$/.test(doc.schema_version);
+    need(doc.schema_version===SCHEMA||compatibleMinor,'备份格式版本 '+String(doc.schema_version)+' 暂不支持，请升级食记。','unsupported');
+    const keys=new Set(['format','schema_version','snapshot_id','kind','app_version','created_at','timezone','local_day','required_features','state_sha256','change_seq','reason','nonempty','timezone_offset_minutes',...(kind==='full'?['payload']:['patch','base_id','base_state_sha256'])]);
+    need(Object.keys(doc).every(k=>keys.has(k)),'备份包含当前版本无法无损识别的版本头，请升级食记。','unsupported');
+    need(Array.isArray(doc.required_features),'备份缺少所需格式能力说明');
+    const allowed=kind==='diff'?new Set(['cumulative-diff-v1']):new Set();
+    need(doc.required_features.every(s=>allowed.has(s)),'备份需要当前版本尚不支持的能力，请升级食记。','unsupported');
+  }
+  function checkHeader(doc,kind){
+    checkVersion(doc,kind);
+    need(doc.kind===kind&&typeof doc.snapshot_id==='string'&&ID.test(doc.snapshot_id)&&typeof doc.app_version==='string'&&isDate(doc.created_at)&&
+      validDay(doc.local_day)&&typeof doc.timezone==='string'&&SHA.test(doc.state_sha256),'备份版本头无法验证');
+    if(kind==='diff')need(doc.required_features.includes('cumulative-diff-v1')&&ID.test(doc.base_id)&&SHA.test(doc.base_state_sha256),'差异版本缺少基准信息');
+  }
+  async function makeFull(payload,meta={}){
+    need(obj(payload),'备份数据容器无效');
+    const p=clone(payload);return {...header(meta),state_sha256:await hash(p),payload:p};
+  }
+  async function decodeFull(doc){
+    if(typeof doc==='string')doc=JSON.parse(doc);
+    checkHeader(doc,'full');need(obj(doc.payload),'完整备份缺少业务数据');
+    need(await hash(doc.payload)===doc.state_sha256,'备份内容校验失败');
+    return clone(doc.payload);
+  }
+  // Deltas are anchored to the full snapshot, not another delta. Array edits
+  // retain every revision of changed identities and an exact occurrence order.
+  const same=(a,b)=>canonical(a)===canonical(b);
+  const identityKind=path=>path.at(-2)==='foodsDoc'&&path.at(-1)==='foods'?'foods':path.at(-2)==='logDoc'&&path.at(-1)==='records'?'records':null;
+  function identity(row,kind){
+    need(obj(row),'旧数据数组无法无损地生成差异','full-only');
+    if(kind==='foods'){need(typeof row.food_id==='string'&&row.food_id,'旧食物编号不完整','full-only');return row.food_id;}
+    need(typeof row.type==='string'&&row.type&&typeof row.record_id==='string'&&row.record_id,'旧记录编号不完整','full-only');
+    return JSON.stringify([row.type,row.record_id]);
+  }
+  function group(rows,kind){
+    const groups=new Map(),order=[];
+    for(const row of rows){const id=identity(row,kind);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);order.push(id);}
+    return {groups,order};
+  }
+  function groupPatch(a,b,kind,path){
+    const before=group(a,kind),after=group(b,kind),replacements=[],removed=[];
+    for(const id of before.groups.keys())if(!after.groups.has(id))removed.push(id);
+    for(const [id,rows] of after.groups)if(!before.groups.has(id)||!same(before.groups.get(id),rows))replacements.push([id,rows]);
+    const result={op:'rows',path,replacements,removed};
+    if(!same(before.order,after.order))result.order=after.order;
+    return result;
+  }
+  function buildPatch(a,b,path=[],out=[]){
+    if(same(a,b))return out;
+    const kind=identityKind(path);
+    if(kind&&Array.isArray(a)&&Array.isArray(b)){out.push(groupPatch(a,b,kind,path));return out;}
+    if(obj(a)&&obj(b)){
+      for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+        if(!owns(b,k))out.push({op:'remove',path:[...path,k]});
+        else if(!owns(a,k))out.push({op:'set',path:[...path,k],value:b[k]});
+        else buildPatch(a[k],b[k],[...path,k],out);
+      }
+    }else out.push({op:'set',path,value:b});
+    return out;
+  }
+  function define(parent,key,value){Object.defineProperty(parent,key,{value,writable:true,enumerable:true,configurable:true});}
+  function applyPatch(base,patch){
+    need(Array.isArray(patch),'差异内容无效');
+    const out=clone(base), touched=new Set();
+    for(const p of patch){
+      need(obj(p)&&Array.isArray(p.path)&&p.path.length&&p.path.every(k=>typeof k==='string'),'差异路径无效');
+      const token=JSON.stringify(p.path);need(!touched.has(token),'差异路径重复');touched.add(token);
+      let parent=out;for(const k of p.path.slice(0,-1)){need(obj(parent)&&owns(parent,k),'差异父字段缺失');parent=parent[k];}
+      need(obj(parent),'差异目标不是对象');
+      const key=p.path.at(-1);
+      if(p.op==='remove'){need(owns(parent,key),'差异删除目标缺失');delete parent[key];}
+      else if(p.op==='set'){need(owns(p,'value'),'差异字段缺失');define(parent,key,clone(p.value));}
+      else if(p.op==='rows'){
+        const kind=identityKind(p.path);need(kind&&Array.isArray(parent[key])&&Array.isArray(p.removed)&&Array.isArray(p.replacements),'差异记录组无效');
+        const g=group(parent[key],kind),seen=new Set();
+        for(const id of p.removed){need(typeof id==='string'&&!seen.has(id)&&g.groups.has(id),'差异删除记录组无效');seen.add(id);g.groups.delete(id);}
+        for(const pair of p.replacements){need(Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string'&&!seen.has(pair[0])&&Array.isArray(pair[1])&&pair[1].length&&pair[1].every(row=>identity(row,kind)===pair[0]),'差异替换记录组无效');seen.add(pair[0]);g.groups.set(pair[0],pair[1]);}
+        const order=p.order??g.order, counts=new Map(),rows=[];
+        need(Array.isArray(order),'差异排序无效');
+        for(const id of order){const list=g.groups.get(id),n=counts.get(id)||0;need(list&&n<list.length,'差异记录次序不完整');rows.push(list[n]);counts.set(id,n+1);}
+        for(const [id,list] of g.groups)need(counts.get(id)===list.length,'差异记录次序缺失');
+        define(parent,key,rows);
+      }else throw fail('差异操作不支持','unsupported');
+    }
+    return out;
+  }
+  async function fullFromDiff(doc,base){
+    checkHeader(doc,'diff');const payload=await decodeFull(base);
+    need(doc.base_id===base.snapshot_id&&doc.base_state_sha256===base.state_sha256,'差异备份的完整基准不匹配');
+    const restored=applyPatch(payload,doc.patch);
+    need(await hash(restored)===doc.state_sha256,'累计差异恢复后的业务数据校验失败');
+    const {base_id,base_state_sha256,patch,kind,required_features,...head}=doc;
+    return {...head,kind:'full',required_features:[],payload:restored};
+  }
+  async function compressedSize(text){
+    if(typeof CompressionStream!=='undefined'&&typeof Blob!=='undefined'&&typeof Response!=='undefined')try{
+      return (await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength;
+    }catch(_){}
+    return bytes(text).length;
+  }
+  const rollingFull=id=>'rolling/full-'+id+'.json.gz';
+  const rollingDiff=(id,base)=>'rolling/diff-'+id+'--'+base+'.json.gz';
+  const rollingName=/^(?:full-[A-Za-z0-9_-]{1,160}|diff-[A-Za-z0-9_-]{1,160}--[A-Za-z0-9_-]{1,160})\.json\.gz$/;
+  const generationName=/^index-(\d+)-[A-Za-z0-9_-]+\.json$/;
+  const compactTime=v=>new Date(v).toISOString().replace(/[-:.]/g,'');
+  const monthlyPath=d=>'monthly/'+d.localDay.slice(0,4)+'/'+d.localDay.slice(0,7)+'--'+d.localDay+'--'+compactTime(d.createdAt)+'--'+(d.changeSeq??0)+'--'+d.id+'.json';
+  const monthlyName=/^(\d{4}-\d{2})--(\d{4}-\d{2}-\d{2})--(\d{8}T\d{9}Z)--(\d+)--([A-Za-z0-9_-]{1,160})\.json$/;
+  function parseMonthly(name,year){
+    const m=monthlyName.exec(name);if(!m||m[1]!==m[2].slice(0,7)||m[1].slice(0,4)!==year||!validDay(m[2]))return null;
+    const t=m[3],iso=t.slice(0,4)+'-'+t.slice(4,6)+'-'+t.slice(6,8)+'T'+t.slice(9,11)+':'+t.slice(11,13)+':'+t.slice(13,15)+'.'+t.slice(15,18)+'Z';
+    if(!isDate(iso))return null;
+    return {id:'monthly:'+m[1]+':'+m[5],snapshotId:m[5],path:'monthly/'+year+'/'+name,createdAt:iso,localDay:m[2],changeSeq:Number(m[4]),appVersion:'未知（打开版本后显示）',timezone:'',kind:'monthly',reason:'monthly',locked:true,protectedUntil:null,permanent:true};
+  }
+  const newest=(a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||(b.changeSeq??0)-(a.changeSeq??0)||b.id.localeCompare(a.id);
+  function descriptor(doc,path,integrity,meta={}){
+    return {id:doc.snapshot_id,path,kind:doc.kind,createdAt:doc.created_at,localDay:doc.local_day,timezone:doc.timezone,
+      appVersion:doc.app_version,stateSha256:doc.state_sha256,changeSeq:doc.change_seq??0,reason:String(meta.reason??doc.reason??'manual'),
+      locked:!!meta.locked,protectedUntil:meta.protectedUntil||null,nonempty:meta.nonempty??doc.nonempty??true,...integrity,
+      ...(doc.kind==='diff'?{baseId:doc.base_id,baseStateSha256:doc.base_state_sha256}:{})};
+  }
+  function checkDesc(d,base=false){
+    need(obj(d)&&ID.test(d.id)&&['full','diff'].includes(d.kind)&&isDate(d.createdAt)&&validDay(d.localDay)&&
+      typeof d.appVersion==='string'&&typeof d.timezone==='string'&&typeof d.nonempty==='boolean'&&SHA.test(d.stateSha256)&&SHA.test(d.fileSha256)&&
+      Number.isSafeInteger(d.fileSize)&&d.fileSize>=0&&typeof d.locked==='boolean'&&
+      (d.protectedUntil===null||isDate(d.protectedUntil)),'备份索引记录不完整');
+    const fields=new Set(['id','path','kind','createdAt','localDay','timezone','appVersion','stateSha256','changeSeq','reason','locked','protectedUntil','nonempty','fileSha256','fileSize','physicalSize','physicalSha256','baseId','baseStateSha256','recoveredUncertain']);
+    need(Object.keys(d).every(k=>fields.has(k)),'备份索引记录含当前版本无法解释的字段，请升级食记。','unsupported');
+    need(d.physicalSize===undefined||(Number.isSafeInteger(d.physicalSize)&&d.physicalSize>=0),'备份索引物理大小无效');
+    need(d.physicalSha256===undefined||SHA.test(d.physicalSha256),'备份索引物理校验无效');
+    if(d.kind==='diff')need(!base&&ID.test(d.baseId)&&SHA.test(d.baseStateSha256)&&d.path===rollingDiff(d.id,d.baseId),'差异索引路径无效');
+    else need(d.path===rollingFull(d.id)||(base&&d.path===monthlyPath(d)),'完整索引路径无效');
+  }
+  function indexCore(index){
+    const {index_sha256,...core}=index;return core;
+  }
+  async function validateIndex(index,device){
+    need(obj(index),'备份索引结构无效');
+    need(index.format===INDEX,'无法识别备份索引，请升级食记。','unsupported');
+    need(index.schema_version===SCHEMA,'备份索引来自不支持的版本，请升级食记。','unsupported');
+    const fields=new Set(['format','schema_version','device','generation','generationPath','publishedAt','previousGeneration','previousHash','snapshots','bases','activeBase','candidates','sealedMonths','hasNonEmpty','index_sha256','gcHold']);
+    need(Object.keys(index).every(k=>fields.has(k)),'备份索引含当前版本无法解释的字段，请升级食记。','unsupported');
+    need(index.device===device&&Number.isSafeInteger(index.generation)&&index.generation>=1&&isDate(index.publishedAt)&&
+      typeof index.generationPath==='string'&&generationName.test(index.generationPath.replace(/^indexes\//,''))&&
+      index.generationPath.startsWith('indexes/index-'+index.generation+'-')&&SHA.test(index.index_sha256)&&
+      Array.isArray(index.snapshots)&&Array.isArray(index.bases)&&Array.isArray(index.candidates)&&obj(index.sealedMonths)&&typeof index.hasNonEmpty==='boolean'&&(index.gcHold===undefined||typeof index.gcHold==='boolean'),
+      '备份索引结构无效');
+    need(await hash(indexCore(index))===index.index_sha256,'备份索引校验失败');
+    const ids=new Set(),baseMap=new Map();
+    for(const d of index.bases){checkDesc(d,true);need(d.kind==='full'&&!baseMap.has(d.id),'完整基准索引重复');baseMap.set(d.id,d);}
+    for(const d of index.snapshots){
+      checkDesc(d);need(!ids.has(d.id),'备份版本编号重复');ids.add(d.id);
+      if(d.kind==='diff'){const b=baseMap.get(d.baseId);need(b&&b.stateSha256===d.baseStateSha256,'备份索引中的基准缺失');}
+      if(d.kind==='full'&&baseMap.has(d.id))need(baseMap.get(d.id).stateSha256===d.stateSha256,'完整基准校验与版本不一致');
+    }
+    need(index.activeBase===null||baseMap.has(index.activeBase),'当前完整基准缺失');
+    const candidates=new Set();
+    for(const c of index.candidates){
+      need(obj(c)&&typeof c.path==='string'&&c.path.startsWith('rolling/')&&rollingName.test(c.path.slice(8))&&isDate(c.since)&&!candidates.has(c.path),'备份清理候选无效');
+      need(Object.keys(c).every(k=>['path','since'].includes(k)),'备份清理候选含未知字段，请升级食记。','unsupported');
+      candidates.add(c.path);
+    }
+    for(const [month,v] of Object.entries(index.sealedMonths)){
+      need(MONTH.test(month)&&obj(v)&&ID.test(v.id)&&SHA.test(v.stateSha256)&&isDate(v.createdAt)&&validDay(v.localDay)&&v.localDay.slice(0,7)===month&&v.path===monthlyPath(v),'备份月档记录无效');
+      need(Object.keys(v).every(k=>['id','stateSha256','createdAt','localDay','path','changeSeq'].includes(k)),'备份月档记录含未知字段，请升级食记。','unsupported');
+    }
+    if(index.generation>1)need(index.previousGeneration===index.generation-1&&SHA.test(index.previousHash),'上一代索引记录无效');
+    return index;
+  }
+  const fresh=device=>({format:INDEX,schema_version:SCHEMA,device,generation:0,publishedAt:null,generationPath:null,
+    previousGeneration:0,previousHash:null,snapshots:[],bases:[],activeBase:null,candidates:[],sealedMonths:{},hasNonEmpty:false});
+  const shared=new Map(),ioIds=new WeakMap();
+  const scope=(io,device)=>{
+    if(io.cacheKey!=null)return 'key:'+io.cacheKey+':'+device;
+    if(!ioIds.has(io))ioIds.set(io,uid());return 'io:'+ioIds.get(io)+':'+device;
+  };
+  function open(io,device){
+    need(io&&['read','write','list','remove','mkdir'].every(k=>typeof io[k]==='function'),'备份存储适配器不可用');
+    need(typeof device==='string'&&ID.test(device)&&device!=='-'&&device!=='_','来源设备编号无效');
+    const key=scope(io,device);
+    if(!shared.has(key))shared.set(key,{queue:Promise.resolve(),head:null,goodHead:null,headCacheTried:false,base:null,baseCacheTried:false,monthly:new Map()});
+    const cache=shared.get(key), url=p=>device+(p?'/'+p:''),
+      ioRead=(p,o)=>io.read(url(p),o),ioWrite=(p,t,o)=>io.write(url(p),t,o),ioRemove=p=>io.remove(url(p)),ioMkdir=p=>io.mkdir(url(p));
+    const run=fn=>{const p=cache.queue.then(fn);cache.queue=p.catch(()=>{});return p;};
+    function now(value){const d=new Date(value??(typeof io.now==='function'?io.now():Date.now()));need(Number.isFinite(d.getTime()),'系统时间异常');return d;}
+    async function getList(p){
+      try{
+        const list=await io.list(url(p));
+        need(Array.isArray(list)&&list.complete!==false&&list.every(e=>obj(e)&&typeof e.name==='string'&&!/[\\/]/.test(e.name))&&new Set(list.map(e=>e.name)).size===list.length,'备份目录列表不完整');
+        return list;
+      }catch(e){if(missing(e))return [];throw e;}
+    }
+    const cacheName=k=>device+'-'+k+'.json';
+    async function cachedRead(k){
+      if(typeof io.cacheRead!=='function')return null;
+      try{const raw=await io.cacheRead(cacheName(k));return typeof raw==='string'?JSON.parse(raw):null;}catch(_){return null;}
+    }
+    async function cachedWrite(k,value){
+      if(typeof io.cacheWrite!=='function')return;
+      try{await io.cacheWrite(cacheName(k),canonical(value));}catch(_){/* cache never decides success */}
+    }
+    async function rememberHead(h){
+      cache.head=h;cache.goodHead=h;cache.headCacheTried=true;
+      const row={version:1,text:h.text,etag:h.etag};await cachedWrite('head',{...row,cache_sha256:await hash(row)});
+    }
+    async function persistedHead(){
+      if(cache.goodHead)return cache.goodHead;
+      if(cache.headCacheTried)return null;
+      cache.headCacheTried=true;
+      const row=await cachedRead('head');
+      if(row?.version===1&&typeof row.text==='string')try{
+        const {cache_sha256,...body}=row;need(SHA.test(cache_sha256)&&await hash(body)===cache_sha256,'本机索引缓存校验失败');
+        const idx=await validateIndex(JSON.parse(row.text),device);
+        return cache.goodHead={idx,text:row.text,etag:typeof row.etag==='string'&&!/[\r\n]/.test(row.etag)?row.etag:null,recovery:false};
+      }catch(_){}
+      return null;
+    }
+    async function readIndex(p,known=null){
+      let r;
+      try{r=await ioRead(p,known?.etag?{ifNoneMatch:known.etag}:undefined);}
+      catch(e){if(Number(e?.status)===304&&known?.etag)return {...known,recovery:false};throw e;}
+      if(Number(r?.status)===304&&known?.etag)return {...known,recovery:false};
+      need(typeof r?.text==='string','备份索引读取不完整');
+      const idx=await validateIndex(JSON.parse(r.text),device);return {idx,text:r.text,etag:r.etag||null,recovery:false};
+    }
+    async function load({mutation=false,cached=false,retryFull=null}={}){
+      if(cached&&cache.head)return cache.head;
+      let primaryError;
+      try{
+        const known=await persistedHead(),h=await readIndex('index.json',known);
+        if(known&&h.text===known.text&&h.etag===known.etag){cache.head=cache.goodHead=h;}else await rememberHead(h);return h;
+      }catch(e){if(e?.code==='unsupported')throw e;primaryError=e;}
+      // A network or authentication failure never masquerades as an empty history.
+      if(primaryError?.status&&!missing(primaryError)&&Number(primaryError.status)!==409)throw primaryError;
+      let previousError;
+      try{
+        const previous=await readIndex('index.prev.json');
+        previous.recovery=true;cache.head=previous;
+        if(mutation)throw fail('当前索引损坏，已暂停写入和清理；可浏览上一份已验证历史。','recovery-only');
+        return previous;
+      }catch(e){if(e?.code==='recovery-only'||e?.code==='unsupported')throw e;previousError=e;}
+      if(missing(primaryError)&&missing(previousError)){
+        // A missing entry with existing data or generations indicates a partial
+        // publication or lost index, never a fresh empty target.
+        const [rolling,generations]=await Promise.all([getList('rolling'),getList('indexes')]);
+        const ownedRolling=rolling.filter(e=>!e.isDir&&rollingName.test(e.name)),ownedGenerations=generations.filter(e=>!e.isDir&&generationName.test(e.name));
+        if(ownedRolling.length||ownedGenerations.length){
+          // An explicitly retried first snapshot may have reached staging
+          // before the very first index was committed. Verify that no other
+          // version could be hidden before reusing that immutable snapshot.
+          let retryOK=!!retryFull&&ownedRolling.every(e=>'rolling/'+e.name===rollingFull(retryFull.snapshot_id));
+          if(retryOK&&ownedRolling.length){
+            try{const staged=await ioRead(rollingFull(retryFull.snapshot_id));const doc=JSON.parse(staged.text);await decodeFull(doc);
+              retryOK=doc.snapshot_id===retryFull.snapshot_id&&doc.state_sha256===retryFull.state_sha256;
+            }catch(_){retryOK=false;}
+          }
+          if(retryOK)for(const e of ownedGenerations)try{
+            const g=await readIndex('indexes/'+e.name);
+            if(g.idx.generation!==1||g.idx.snapshots.length!==1||g.idx.snapshots[0].id!==retryFull.snapshot_id||g.idx.snapshots[0].stateSha256!==retryFull.state_sha256)retryOK=false;
+          }catch(_){retryOK=false;}
+          need(retryOK,'发现未建立索引的备份文件，已暂停写入和清理。','recovery-only');
+        }
+        const h={idx:fresh(device),text:null,etag:null,recovery:false};cache.head=h;return h;
+      }
+      if(!mutation&&!missing(primaryError)){
+        // The original head exists but is damaged. A previously checked
+        // immutable generation can be browsed in explicit recovery mode,
+        // never republished or garbage-collected without reconciliation.
+        if(cache.goodHead?.idx?.generation){const h={...cache.goodHead,recovery:true};cache.head=h;return h;}
+        const gens=(await getList('indexes')).filter(e=>!e.isDir&&generationName.test(e.name)).sort((a,b)=>Number(generationName.exec(b.name)[1])-Number(generationName.exec(a.name)[1]));
+        for(const e of gens)try{const g=await readIndex('indexes/'+e.name);g.recovery=true;cache.head=g;return g;}catch(_){}
+      }
+      cache.head=null;throw fail('备份索引无法验证，已暂停写入和清理。','recovery-only');
+    }
+    async function verifiedWrite(p,text,options={}){
+      let response,err;
+      try{response=await ioWrite(p,text,options);}catch(e){err=e;}
+      const fileSha256=await hashText(text),fileSize=bytes(text).length;
+      if(!err&&io.verifiedWrites===true&&Number.isSafeInteger(response?.size)&&response.size>0&&SHA.test(response?.sha256||'')){
+        // Native put already performed the exact byte-for-byte verification.
+        // Uncompressed data can additionally be verified against JS's bytes.
+        if(!p.endsWith('.gz'))need(response.size===fileSize&&response.sha256===fileSha256,'备份文件物理校验不一致','verify');
+        return {etag:response.etag||null,integrity:{fileSha256,fileSize,physicalSize:response.size,physicalSha256:response.sha256}};
+      }
+      let read;
+      try{read=await ioRead(p);}catch(e){throw err||e;}
+      // A lost response is safe only when the exact intended bytes are present.
+      if(read?.text!==text)throw err||fail('备份文件写入后回读不一致：'+p,'verify');
+      if(response?.size!==undefined&&read.size!==undefined)need(response.size===read.size,'备份文件物理长度不一致','verify');
+      if(response?.sha256!==undefined&&read.sha256!==undefined)need(response.sha256===read.sha256,'备份文件物理校验不一致','verify');
+      const integrity={fileSha256,fileSize};
+      if(Number.isSafeInteger(read.size)&&read.size>=0)integrity.physicalSize=read.size;
+      if(SHA.test(read.sha256||''))integrity.physicalSha256=read.sha256;
+      return {etag:read.etag||response?.etag||null,integrity};
+    }
+    async function assertHead(h){
+      if(!h.idx.generation){
+        try{await ioRead('index.json');throw fail('备份索引已由其他任务写入，请重新打开。','conflict');}
+        catch(e){if(!missing(e))throw e;}return;
+      }
+      let live;
+      try{live=await readIndex('index.json',h);}
+      catch(e){throw fail('备份索引状态已变化，已暂停写入和清理。','conflict');}
+      need(live.idx.generation===h.idx.generation&&live.idx.index_sha256===h.idx.index_sha256,'备份索引版本发生冲突，请稍后重试。','conflict');
+    }
+    async function publish(h,next,d){
+      need(!h.recovery,'索引恢复模式不允许写入','recovery-only');
+      const gen=h.idx.generation+1, genPath='indexes/index-'+gen+'-'+uid()+'.json';
+      const core={...indexCore(next),generation:gen,publishedAt:d.toISOString(),generationPath:genPath,
+        previousGeneration:h.idx.generation,previousHash:h.idx.index_sha256||null};
+      const idx={...core,index_sha256:await hash(core)};await validateIndex(idx,device);
+      const text=canonical(idx);
+      await ioMkdir('indexes');await verifiedWrite(genPath,text,{ifNoneMatch:'*'});
+      await assertHead(h);
+      if(h.idx.generation)await verifiedWrite('index.prev.json',h.text);
+      const conditional=h.idx.generation?(h.etag&&!/^W\//i.test(h.etag)?{ifMatch:h.etag}:{}):{ifNoneMatch:'*'};
+      const result=await verifiedWrite('index.json',text,conditional);
+      const newHead={idx,text,etag:result.etag,recovery:false};await rememberHead(newHead);
+      // The former head remains the sole fallback generation. Only remove a
+      // known superseded index after the replacement has been verified.
+      const retired=h.idx.generation>1? h.idx.previousGeneration:null;
+      if(retired!==null&&!idx.gcHold)try{
+        const older=(await getList('indexes')).filter(e=>!e.isDir&&Number(generationName.exec(e.name)?.[1])<h.idx.generation);
+        for(const e of older){
+          await assertHead(newHead);
+          await ioRemove('indexes/'+e.name);
+        }
+      }catch(_){/* no effect on the newly committed backup */}
+      return newHead;
+    }
+    const baseFor=(idx,d)=>idx.bases.find(b=>b.id===d.baseId);
+    async function checkedData(d,r,kind=d.kind){
+      need(typeof r?.text==='string','备份文件内容缺失');
+      need(bytes(r.text).length===d.fileSize&&await hashText(r.text)===d.fileSha256,'备份文件传输校验失败：'+d.path);
+      if(d.physicalSize!==undefined&&r.size!==undefined)need(d.physicalSize===r.size,'备份文件物理长度校验失败');
+      if(d.physicalSha256!==undefined&&r.sha256!==undefined)need(d.physicalSha256===r.sha256,'备份文件物理校验失败');
+      const doc=JSON.parse(r.text);checkHeader(doc,kind);
+      need(doc.snapshot_id===d.id&&doc.state_sha256===d.stateSha256,'备份文件与索引的快照编号或校验值不匹配');
+      return doc;
+    }
+    async function readData(d,kind=d.kind){return checkedData(d,await ioRead(d.path),kind);}
+    async function rememberBase(d,doc,text){
+      cache.base={path:d.path,sha:d.fileSha256,doc};cache.baseCacheTried=true;
+      await cachedWrite('base',{version:1,path:d.path,sha:d.fileSha256,text});
+    }
+    async function readBase(d,allowCache=true){
+      if(allowCache&&cache.base?.path===d.path&&cache.base?.sha===d.fileSha256)return cache.base.doc;
+      if(allowCache&&!cache.baseCacheTried){
+        cache.baseCacheTried=true;const row=await cachedRead('base');
+        if(row?.version===1&&row.path===d.path&&row.sha===d.fileSha256&&typeof row.text==='string')try{
+          const doc=await checkedData(d,{text:row.text},'full');await decodeFull(doc);
+          cache.base={path:d.path,sha:d.fileSha256,doc};return doc;
+        }catch(_){}
+      }
+      const raw=await ioRead(d.path),doc=await checkedData(d,raw,'full');await decodeFull(doc);
+      if(allowCache)await rememberBase(d,doc,raw.text);
+      return doc;
+    }
+    async function restoreDesc(idx,d,allowCache=false){
+      if(d.kind==='full'){const doc=await readData(d);await decodeFull(doc);return doc;}
+      const base=baseFor(idx,d);need(base,'索引找不到此版本的完整基准');
+      const [b,delta]=await Promise.all([readBase(base,allowCache),readData(d)]);
+      need(delta.base_id===d.baseId&&delta.base_state_sha256===d.baseStateSha256,'差异文件与索引基准不匹配');
+      return await fullFromDiff(delta,b);
+    }
+    async function save(payload,meta={}){
+      // Freeze caller's payload before joining the asynchronous I/O queue.
+      const frozen=clone(payload);meta={...meta};
+      return run(async()=>{
+        const time=now(meta.now), full=await makeFull(frozen,{...meta,createdAt:meta.createdAt??meta.created_at??time}),
+          h=await load({mutation:true,retryFull:(meta.id||meta.snapshotId||meta.snapshot_id)?full:null}), old=h.idx, existing=old.snapshots.find(d=>d.id===full.snapshot_id);
+        if(existing){need(existing.stateSha256===full.state_sha256,'重试的备份编号指向不同业务状态','conflict');return {...clone(existing),unchanged:true};}
+        const latest=old.snapshots.filter(d=>!d.protectedUntil).sort(newest)[0],
+          protectedUntil=meta.protectedUntil==null?null:new Date(Math.max(Date.parse(full.created_at)+30*DAY,Number(new Date(meta.protectedUntil)))).toISOString();
+        if(latest&&latest.stateSha256===full.state_sha256&&!meta.force&&!meta.locked&&!protectedUntil)return {...clone(latest),unchanged:true};
+        let base=old.bases.find(d=>d.id===old.activeBase), doc=full, text=canonical(full), path=rollingFull(full.snapshot_id);
+        if(!old.generation&&(meta.id||meta.snapshotId||meta.snapshot_id)){
+          try{const staged=await ioRead(path),savedDoc=JSON.parse(staged.text);await decodeFull(savedDoc);
+            need(savedDoc.snapshot_id===full.snapshot_id&&savedDoc.state_sha256===full.state_sha256,'待提交备份内容冲突','conflict');
+            doc=savedDoc;text=staged.text;
+          }catch(e){if(!missing(e))throw e;}
+        }
+        if(base&&base.id!==full.snapshot_id&&Date.parse(base.createdAt)<=Date.parse(full.created_at)){
+          try{
+            const baseDoc=await readBase(base),patch=buildPatch(baseDoc.payload,frozen);
+            const {payload:_,...head}=full;
+            const diff={...head,kind:'diff',required_features:['cumulative-diff-v1'],base_id:base.id,base_state_sha256:base.stateSha256,patch};
+            const proposed=canonical(diff);
+            if((await compressedSize(proposed))<0.8*(await compressedSize(text))){
+              // Verify the lossless representation locally before storing it.
+              await fullFromDiff(diff,baseDoc);doc=diff;text=proposed;path=rollingDiff(full.snapshot_id,base.id);
+            }
+          }catch(e){if(e?.code!=='full-only')throw e;}
+        }
+        await ioMkdir('rolling');
+        let saved;
+        try{saved=await verifiedWrite(path,text,{ifNoneMatch:'*'});}
+        catch(err){
+          if(!(meta.id||meta.snapshotId||meta.snapshot_id))throw err;
+          // A stable operation may have uploaded the same logical snapshot
+          // with an earlier attempt's timestamp/metadata. Reuse rather than
+          // overwrite the immutable stage, and re-verify its full state.
+          try{
+            const raw=await ioRead(path),staged=JSON.parse(raw.text);
+            need(staged.snapshot_id===full.snapshot_id&&staged.state_sha256===full.state_sha256,'待提交备份内容冲突','conflict');
+            if(staged.kind==='full')await decodeFull(staged);
+            else {need(base,'待提交差异基准缺失');await fullFromDiff(staged,await readBase(base));}
+            need(staged.kind===doc.kind,'待提交备份类型冲突','conflict');
+            const integrity={fileSize:bytes(raw.text).length,fileSha256:await hashText(raw.text)};
+            if(Number.isSafeInteger(raw.size)&&raw.size>=0)integrity.physicalSize=raw.size;
+            if(SHA.test(raw.sha256||''))integrity.physicalSha256=raw.sha256;
+            doc=staged;text=raw.text;saved={integrity};
+          }catch(_){throw err;}
+        }
+        const d=descriptor(doc,path,saved.integrity,{...meta,protectedUntil});
+        const next=clone(old);next.snapshots.push(d);next.snapshots.sort(newest);next.hasNonEmpty=old.hasNonEmpty||d.nonempty;
+        if(doc.kind==='full'){
+          next.bases.push(d);
+          if(!base||Date.parse(base.createdAt)<=Date.parse(d.createdAt)){next.activeBase=d.id;}
+        }
+        // No data are deleted as part of publishing an ordinary save.
+        next.candidates=next.candidates.filter(c=>c.path!==path&&c.path!==base?.path);
+        await publish(h,next,time);
+        if(doc.kind==='full'&&next.activeBase===d.id)await rememberBase(d,doc,text);
+        return clone(d);
+      });
+    }
+    async function monthlyYears(){
+      return (await getList('monthly')).filter(e=>e.isDir&&YEAR.test(e.name)).map(e=>e.name).sort().reverse();
+    }
+    async function listMonthly(year){
+      need(YEAR.test(String(year)),'月档年份无效');
+      const rows=(await getList('monthly/'+year)).filter(x=>!x.isDir).map(x=>parseMonthly(x.name,String(year))).filter(Boolean).sort(newest);
+      // A delayed backup may yield a later immutable archive for the same
+      // stored month; only the latest is displayed as that month's version.
+      const byMonth=new Map();for(const d of rows){cache.monthly.set(d.id,d);if(!byMonth.has(d.localDay.slice(0,7)))byMonth.set(d.localDay.slice(0,7),d);}
+      return [...byMonth.values()].map(clone);
+    }
+    async function list(options={}){
+      return run(async()=>{
+        const h=await load();
+        let views=h.idx.snapshots.map(d=>({...clone(d),...(h.recovery?{recoveryOnly:true}:{})}));
+        if(options.year)views=views.concat(await listMonthly(String(options.year)));
+        else if(options.includeMonthly)for(const y of await monthlyYears())views=views.concat(await listMonthly(y));
+        return views.sort(newest);
+      });
+    }
+    async function head(){
+      return run(async()=>{
+        const h=await load();
+        const d=h.idx.snapshots.filter(d=>!d.protectedUntil).sort(newest)[0];
+        return d?{...clone(d),...(h.recovery?{recoveryOnly:true}:{})}:null;
+      });
+    }
+    async function hasNonEmpty(){
+      return run(async()=>{
+        const h=await load();
+        return !!h.recovery||h.idx.hasNonEmpty||h.idx.snapshots.some(d=>d.nonempty);
+      });
+    }
+    async function restore(id){
+      return run(async()=>{
+        if(typeof id==='string'&&id.startsWith('monthly:')){
+          const year=id.slice(8,12);need(YEAR.test(year),'月档编号无效');
+          let d=cache.monthly.get(id);
+          if(!d){await listMonthly(year);d=cache.monthly.get(id);}
+          need(d,'月档不存在');
+          const raw=await ioRead(d.path),doc=JSON.parse(raw.text);await decodeFull(doc);
+          need(doc.snapshot_id===d.snapshotId&&doc.local_day===d.localDay&&Date.parse(doc.created_at)===Date.parse(d.createdAt)&&(doc.change_seq??0)===d.changeSeq,'月档内容与文件名不一致');
+          return doc;
+        }
+        let h=await load({cached:true}),d=h.idx.snapshots.find(x=>x.id===id);
+        if(!d){h=await load();d=h.idx.snapshots.find(x=>x.id===id);}
+        need(d,'此备份版本不存在或已到期');
+        return restoreDesc(h.idx,d);
+      });
+    }
+    async function lock(id,locked){
+      return run(async()=>{
+        if(typeof id==='string'&&id.startsWith('monthly:'))throw fail('独立月档长期保留，无需手动锁定。');
+        const h=await load({mutation:true}),next=clone(h.idx),d=next.snapshots.find(x=>x.id===id);need(d,'此备份版本不存在或已到期');
+        if(d.locked!==!!locked){d.locked=!!locked;await publish(h,next,now());}
+        return clone(d);
+      });
+    }
+    function refs(index){
+      const files=new Set();
+      for(const d of index.snapshots){files.add(d.path);if(d.kind==='diff'){const b=baseFor(index,d);if(b)files.add(b.path);}}
+      if(index.activeBase){const b=index.bases.find(x=>x.id===index.activeBase);if(b)files.add(b.path);}
+      return files;
+    }
+    async function previous(h){
+      if(h.idx.generation<=1)return fresh(device);
+      const p=await readIndex('index.prev.json');
+      need(p.idx.generation===h.idx.previousGeneration&&p.idx.index_sha256===h.idx.previousHash,'上一代索引不匹配，已暂停清理。','recovery-only');
+      return p.idx;
+    }
+    async function checkRequiredFiles(index,rolling){
+      const names=new Set(rolling.filter(e=>!e.isDir).map(e=>'rolling/'+e.name));
+      for(const p of refs(index)){
+        if(p.startsWith('rolling/'))need(names.has(p),'备份存在缺失文件，已暂停清理。','recovery-only');
+        else{
+          const dir=p.slice(0,p.lastIndexOf('/')),name=p.slice(p.lastIndexOf('/')+1);
+          need((await getList(dir)).some(e=>!e.isDir&&e.name===name),'备份存在缺失月档基准，已暂停清理。','recovery-only');
+        }
+      }
+    }
+    // Explicit, owner-only repair. Unlike normal retention, this can download
+    // backup bodies. Unknown or damaged files are left in place, never deleted.
+    async function repair(){
+      need(io.readOnly!==true&&(!io.ownerDevice||io.ownerDevice===device),'只能修复本机创建的备份历史。','forbidden');
+      return run(async()=>{
+        const t=now(),raws=new Map(),validIndexes=[],byPath=new Map(),damaged=new Set(),uncertainPaths=new Set(),invalidGenerations=new Map();
+        async function readRaw(p,strict=false){
+          if(raws.has(p))return raws.get(p);
+          let row;
+          try{row=await ioRead(p);need(typeof row?.text==='string','备份文件无法完整读取');}
+          catch(e){if(missing(e))row=null;else if(!strict&&Number(e?.status)===409){damaged.add(p);row=null;}else throw e;}
+          raws.set(p,row);return row;
+        }
+        async function parseIndex(row,p){
+          if(!row)return null;
+          try{
+            const idx=await validateIndex(JSON.parse(row.text),device),entry={idx,text:row.text,etag:row.etag||null,p};
+            if(!validIndexes.some(e=>e.idx.index_sha256===idx.index_sha256))validIndexes.push(entry);
+            return entry;
+          }catch(e){if(e?.code==='unsupported')throw e;if(p.startsWith('indexes/'))invalidGenerations.set(p,row);return null;}
+        }
+        async function verifiedIndexed(d){
+          const row=await readRaw(d.path);need(row,'备份文件缺失');
+          const doc=await checkedData(d,row,d.kind);
+          if(d.kind==='full')await decodeFull(doc);
+          return doc;
+        }
+        async function complete(entry){
+          if(!entry)return false;
+          try{
+            const idx=entry.idx,bases=new Map();
+            for(const b of idx.bases)bases.set(b.id,await verifiedIndexed(b));
+            for(const d of idx.snapshots){
+              const doc=await verifiedIndexed(d);
+              if(d.kind==='diff'){need(bases.has(d.baseId),'差异依赖缺失');await fullFromDiff(doc,bases.get(d.baseId));}
+            }
+            for(const a of Object.values(idx.sealedMonths)){
+              const row=await readRaw(a.path);need(row,'已封存月档缺失');
+              const doc=JSON.parse(row.text);await decodeFull(doc);
+              need(doc.snapshot_id===a.id&&doc.state_sha256===a.stateSha256,'已封存月档校验不匹配');
+            }
+            return true;
+          }catch(e){if(e?.code==='unsupported'||Number(e?.status)>=500||[401,403,429].includes(Number(e?.status)))throw e;return false;}
+        }
+        // Never overwrite bytes that cannot be read and preserved. New-format
+        // entries are also deliberately blocked rather than "repaired".
+        const primaryRaw=await readRaw('index.json',true),primary=await parseIndex(primaryRaw,'index.json');
+        if(primary&&!primary.idx.gcHold&&await complete(primary))return {recovered:0,skipped:0,uncertain:0,unchanged:true,held:false};
+        const previousRaw=await readRaw('index.prev.json',true);await parseIndex(previousRaw,'index.prev.json');
+        const [rolling,generations]=await Promise.all([getList('rolling'),getList('indexes')]);
+        if(!primaryRaw&&!previousRaw&&!rolling.length&&!generations.length)return {recovered:0,skipped:0,uncertain:0,unchanged:true,held:false};
+        const sign=list=>canonical(list.map(e=>({name:e.name,isDir:!!e.isDir,etag:e.etag??null,size:e.size??null})).sort((a,b)=>a.name.localeCompare(b.name)));
+        for(const f of generations.filter(e=>!e.isDir&&generationName.test(e.name))){
+          const p='indexes/'+f.name;await parseIndex(await readRaw(p),p);
+        }
+        const localGood=await persistedHead();
+        if(localGood)await parseIndex({text:localGood.text,etag:null},'local-cache');
+        validIndexes.sort((a,b)=>b.idx.generation-a.idx.generation||(a.p==='index.json'?-1:b.p==='index.json'?1:0));
+        let chosen=null;
+        for(const e of validIndexes)if(await complete(e)){chosen=e;break;}
+        // The most recent valid generation supplies the newest recoverable
+        // lock/protection metadata. Every immutable descriptor's integrity
+        // must still agree with the physical file.
+        for(const entry of validIndexes)for(const d of [...entry.idx.snapshots,...entry.idx.bases]){
+          if(!byPath.has(d.path))byPath.set(d.path,[]);
+          byPath.get(d.path).push(d);
+        }
+        const knownRolling=rolling.filter(e=>!e.isDir&&rollingName.test(e.name)).map(e=>'rolling/'+e.name);
+        const basePaths=new Set(knownRolling.filter(p=>p.startsWith('rolling/full-')));
+        for(const path of byPath.keys())if(path.startsWith('monthly/'))basePaths.add(path);
+        const foundBases=new Map(),fullFiles=new Map(),diffFiles=new Map();
+        async function inspect(path,kind){
+          const raw=await readRaw(path);
+          if(!raw){damaged.add(path);return null;}
+          try{
+            const doc=JSON.parse(raw.text);checkHeader(doc,kind);
+            const logicalId=doc.snapshot_id,expected=byPath.get(path)||[];
+            if(path.startsWith('rolling/'))need(path===(kind==='full'?rollingFull(logicalId):rollingDiff(logicalId,doc.base_id)),'备份文件名与内容不匹配');
+            else need(path===monthlyPath({id:logicalId,createdAt:doc.created_at,localDay:doc.local_day,changeSeq:doc.change_seq??0}),'月档文件名与内容不匹配');
+            for(const d of expected)await checkedData(d,raw,kind);
+            if(kind==='full')await decodeFull(doc);
+            const integrity={fileSize:bytes(raw.text).length,fileSha256:await hashText(raw.text)};
+            if(Number.isSafeInteger(raw.size)&&raw.size>=0)integrity.physicalSize=raw.size;
+            if(SHA.test(raw.sha256||''))integrity.physicalSha256=raw.sha256;
+            return {path,doc,integrity,known:expected[0]||null};
+          }catch(e){if(e?.code==='unsupported')throw e;damaged.add(path);return null;}
+        }
+        function addBase(f){
+          if(!f)return;
+          const list=foundBases.get(f.doc.snapshot_id)||[];
+          if(!list.some(x=>x.path===f.path)){list.push(f);foundBases.set(f.doc.snapshot_id,list);}
+          if(f.path.startsWith('rolling/'))fullFiles.set(f.path,f);
+        }
+        for(const p of basePaths)addBase(await inspect(p,'full'));
+        for(const p of knownRolling.filter(p=>p.startsWith('rolling/diff-'))){
+          const f=await inspect(p,'diff');if(f)diffFiles.set(p,f);
+        }
+        // A lost index can also have referenced an independent permanent
+        // monthly JSON as its base. Discover only archive names for missing IDs.
+        let missingBases=new Set([...diffFiles.values()].filter(f=>!(foundBases.get(f.doc.base_id)||[]).some(b=>b.doc.state_sha256===f.doc.base_state_sha256)).map(f=>f.doc.base_id));
+        if(missingBases.size)for(const year of await monthlyYears()){
+          const yearFiles=await getList('monthly/'+year);
+          for(const r of yearFiles.filter(x=>!x.isDir)){
+            const d=parseMonthly(r.name,year);if(d&&missingBases.has(d.snapshotId))addBase(await inspect(d.path,'full'));
+          }
+        }
+        const verifiedDiffs=[];
+        for(const f of diffFiles.values()){
+          const matches=(foundBases.get(f.doc.base_id)||[]).filter(b=>b.doc.state_sha256===f.doc.base_state_sha256);
+          if(!matches.length){damaged.add(f.path);continue;}
+          // Prefer the index's known dependency, then the immutable monthly
+          // copy, then rolling. All equivalent bases validate the same state.
+          const knownPath=chosen?.idx.bases.find(b=>b.id===f.doc.base_id)?.path;
+          matches.sort((a,b)=>(a.path===knownPath?-1:b.path===knownPath?1:a.path.startsWith('monthly/')?-1:b.path.startsWith('monthly/')?1:a.path.localeCompare(b.path)));
+          try{await fullFromDiff(f.doc,matches[0].doc);verifiedDiffs.push({...f,base:matches[0]});}
+          catch(e){if(e?.code==='unsupported')throw e;damaged.add(f.path);}
+        }
+        // Group by snapshot identity; conflicts are not silently resolved.
+        const groups=new Map();
+        for(const f of [...fullFiles.values(),...verifiedDiffs]){
+          const group=groups.get(f.doc.snapshot_id)||[];group.push(f);groups.set(f.doc.snapshot_id,group);
+        }
+        const snapshotRows=[],baseMap=new Map(),primaryPathSet=new Map((primary?.idx.snapshots||[]).map(d=>[d.id,d.path]));
+        const chosenPaths=new Map((chosen?.idx.snapshots||[]).map(d=>[d.id,d.path]));
+        function asDescriptor(f,base=false){
+          const isCertain=!!primary&&primaryPathSet.get(f.doc.snapshot_id)===f.path&&!primary.idx.gcHold;
+          const known=isCertain?primary.idx.snapshots.find(d=>d.id===f.doc.snapshot_id):f.known;
+          const d=descriptor(f.doc,f.path,f.integrity,{reason:known?.reason??f.doc.reason??'索引修复找回',
+            locked:base?!!known?.locked:isCertain?!!known?.locked:true,protectedUntil:known?.protectedUntil??null,nonempty:known?.nonempty??f.doc.nonempty??true});
+          if(!base&&!isCertain){d.recoveredUncertain=true;uncertainPaths.add(f.path);}
+          return d;
+        }
+        for(const [id,rows] of groups){
+          if(new Set(rows.map(f=>f.doc.state_sha256)).size>1){for(const f of rows)damaged.add(f.path);continue;}
+          const preferred=chosenPaths.get(id)||primaryPathSet.get(id);
+          rows.sort((a,b)=>(a.path===preferred?-1:b.path===preferred?1:a.doc.kind===b.doc.kind?a.path.localeCompare(b.path):a.doc.kind==='full'?-1:1));
+          const f=rows[0];if(rows.length>1)for(const x of rows.slice(1))damaged.add(x.path);
+          const d=asDescriptor(f);snapshotRows.push(d);
+          if(f.base){
+            const existing=baseMap.get(f.base.doc.snapshot_id);
+            if(existing&&existing.stateSha256!==f.base.doc.state_sha256){damaged.add(f.path);snapshotRows.pop();continue;}
+            if(!existing)baseMap.set(f.base.doc.snapshot_id,asDescriptor(f.base,true));
+          }
+        }
+        // Valid index entries with missing/corrupt contents are counted but
+        // never published as restore points. Leave their files in quarantine.
+        const represented=new Set(snapshotRows.map(d=>d.id));
+        for(const e of validIndexes)for(const d of e.idx.snapshots)if(!represented.has(d.id))damaged.add(d.path);
+        need(snapshotRows.length>0||(!knownRolling.length&&!validIndexes.some(e=>e.idx.snapshots.length)),'没有可完整校验的滚动版本；未改动现有历史。','recovery-only');
+        snapshotRows.sort(newest);
+        // The latest fully validated snapshot or existing dependency can be
+        // selected as the next baseline; no damaged file may become a base.
+        for(const d of snapshotRows.filter(x=>x.kind==='full'))if(!baseMap.has(d.id))baseMap.set(d.id,d);
+        const bases=[...baseMap.values()],activeBase=bases.slice().sort(newest)[0]?.id??null;
+        const sealedMonths={};
+        for(const e of validIndexes)for(const [month,a] of Object.entries(e.idx.sealedMonths)){
+          if(sealedMonths[month])continue;
+          const raw=await readRaw(a.path);
+          try{need(raw,'月档缺失');const doc=JSON.parse(raw.text);await decodeFull(doc);
+            need(doc.snapshot_id===a.id&&doc.state_sha256===a.stateSha256,'月档无法校验');sealedMonths[month]=clone(a);
+          }catch(err){if(err?.code==='unsupported')throw err;damaged.add(a.path);}
+        }
+        // No cleanup until the user can reconcile every unresolved path. A
+        // subsequent explicit repair may clear the hold after correction.
+        const held=damaged.size>0,source=chosen?.idx??fresh(device),latest=validIndexes[0]?.idx;
+        const next={...fresh(device),snapshots:snapshotRows,bases,activeBase,sealedMonths,gcHold:held,
+          hasNonEmpty:validIndexes.some(x=>x.idx.hasNonEmpty)||snapshotRows.some(d=>d.nonempty)};
+        async function confirmHead(){
+          let cur;
+          try{cur=await ioRead('index.json');}catch(e){if(missing(e))cur=null;else throw e;}
+          need((cur?.text??null)===(primaryRaw?.text??null)&&(cur?.etag||null)===(primaryRaw?.etag||null),'修复期间远端索引发生改变，请重试。','conflict');
+        }
+        await confirmHead();
+        need(sign(await getList('rolling'))===sign(rolling)&&sign(await getList('indexes'))===sign(generations),'修复期间目录发生改变，请重试。','conflict');
+        // Save the exact old UTF-8 index texts separately before replacing any
+        // entry. Corrupt data files themselves stay untouched in rolling.
+        await ioMkdir('repair');
+        for(const [name,row] of [['head',primaryRaw],['previous',previousRaw]])if(row){
+          const body=canonical({original:'index'+(name==='previous'?'.prev':'')+'.json',capturedAt:t.toISOString(),text:row.text,sha256:await hashText(row.text),etag:row.etag||null});
+          await verifiedWrite('repair/index-'+name+'-'+uid()+'.json',body,{ifNoneMatch:'*'});
+        }
+        for(const [path,row] of invalidGenerations){
+          const body=canonical({original:path,capturedAt:t.toISOString(),text:row.text,sha256:await hashText(row.text),etag:row.etag||null});
+          await verifiedWrite('repair/index-generation-'+uid()+'.json',body,{ifNoneMatch:'*'});
+        }
+        // Establish a validated pair of repaired generations. The fallback
+        // no longer references corrupt/missing files even if a prior index did.
+        async function makeIndex(g,previousGeneration,previousHash){
+          const generationPath='indexes/index-'+g+'-'+uid()+'.json', core={...next,generation:g,generationPath,publishedAt:t.toISOString(),previousGeneration,previousHash};
+          const idx={...core,index_sha256:await hash(core)};await validateIndex(idx,device);
+          return {idx,text:canonical(idx),etag:null,recovery:false};
+        }
+        const g=(latest?.generation??0)+1, fallback=await makeIndex(g,g-1,latest?.index_sha256??null),
+          head=await makeIndex(g+1,g,fallback.idx.index_sha256);
+        await ioMkdir('indexes');
+        await verifiedWrite(fallback.idx.generationPath,fallback.text,{ifNoneMatch:'*'});
+        await verifiedWrite(head.idx.generationPath,head.text,{ifNoneMatch:'*'});
+        await confirmHead();
+        await verifiedWrite('index.prev.json',fallback.text);
+        await confirmHead();
+        const result=await verifiedWrite('index.json',head.text,primaryRaw?(primaryRaw.etag&&!/^W\//i.test(primaryRaw.etag)?{ifMatch:primaryRaw.etag}:{}):{ifNoneMatch:'*'});
+        head.etag=result.etag;await rememberHead(head);
+        return {recovered:snapshotRows.length,skipped:damaged.size,uncertain:uncertainPaths.size,held,unchanged:false,sourceGeneration:source.generation};
+      });
+    }
+    async function maintain(options={}){
+      return run(async()=>{
+        const time=now(options.now),h=await load({mutation:true});if(!h.idx.generation)return {pruned:0,deleted:0,sealed:0};
+        const old=h.idx;if(old.gcHold)return {pruned:0,deleted:0,sealed:0,held:true};
+        const today=options.localDay??dayAt(time,options.timezone||tz());need(validDay(today),'维护日期异常');
+        need(time.getTime()+5*60000>=Date.parse(old.publishedAt)&&old.snapshots.every(d=>Date.parse(d.createdAt)<=time.getTime()+DAY),
+          '设备时钟出现异常，已暂停历史清理。','clock');
+        const prev=await previous(h),rolling=await getList('rolling');
+        await checkRequiredFiles(old,rolling);await checkRequiredFiles(prev,rolling);
+        const next=clone(old),currentMonth=today.slice(0,7),monthLatest=new Map(),pending=new Set(options.pendingMonths||[]),pinned=new Set(options.keepIds||[]),yearFiles=new Map();
+        async function getYear(year){if(!yearFiles.has(year))yearFiles.set(year,await getList('monthly/'+year));return yearFiles.get(year);}
+        for(const d of old.snapshots.slice().sort(newest)){
+          const m=d.localDay.slice(0,7);if(m<currentMonth&&!monthLatest.has(m))monthLatest.set(m,d);
+        }
+        let sealed=0;
+        for(const [month,d] of monthLatest){
+          if(pending.has(month))continue;
+          const year=month.slice(0,4),files=await getYear(year),archived=next.sealedMonths[month];
+          if(archived&&(archived.id===d.id&&archived.stateSha256===d.stateSha256||newest(d,archived)>=0)){
+            const exists=files.some(e=>!e.isDir&&archived.path==='monthly/'+year+'/'+e.name);
+            if(exists)continue;
+            need(archived.id===d.id&&archived.stateSha256===d.stateSha256,'已封存的月档缺失，无法从较早版本重建，已暂停清理。','recovery-only');
+          }
+          // Monthly metadata does not grow permanently in the rolling index.
+          // A late old snapshot must not create an earlier archive if a newer
+          // archive is already present in the permanent month directory.
+          const prior=files.filter(e=>!e.isDir).map(e=>parseMonthly(e.name,year)).filter(x=>x&&x.localDay.slice(0,7)===month).sort(newest)[0];
+          if(!archived&&prior&&Date.parse(prior.createdAt)>=Date.parse(d.createdAt)){
+            const raw=await ioRead(prior.path),archiveDoc=JSON.parse(raw.text);await decodeFull(archiveDoc);
+            need(archiveDoc.snapshot_id===prior.snapshotId&&archiveDoc.local_day===prior.localDay&&Date.parse(archiveDoc.created_at)===Date.parse(prior.createdAt),'月档内容和路径不一致','recovery-only');
+            const info={id:prior.snapshotId,stateSha256:archiveDoc.state_sha256,createdAt:archiveDoc.created_at,localDay:archiveDoc.local_day,path:prior.path,changeSeq:archiveDoc.change_seq??0};
+            if(newest(d,info)>=0){next.sealedMonths[month]=info;continue;}
+          }
+          const full=await restoreDesc(old,d,true),p=monthlyPath(d),text=canonical(full);
+          await ioMkdir(p.slice(0,p.lastIndexOf('/')));
+          const write=await verifiedWrite(p,text,{ifNoneMatch:'*'});
+          next.sealedMonths[month]={id:d.id,stateSha256:d.stateSha256,createdAt:d.createdAt,localDay:d.localDay,path:p,changeSeq:d.changeSeq};
+          files.push({name:p.slice(p.lastIndexOf('/')+1),isDir:false});
+          // If the new monthly copy is the current complete base, reference
+          // the permanent JSON, leaving the rolling full available short-term.
+          if(next.activeBase===d.id&&d.kind==='full'){
+            const b=next.bases.find(x=>x.id===d.id);Object.assign(b,{path:p,...write.integrity});
+          }
+          sealed++;
+        }
+        const sorted=old.snapshots.slice().sort(newest),latest=sorted[0],daily=new Set();
+        const noday=validDay(today)?Date.parse(today+'T00:00:00Z'):NaN;
+        next.snapshots=sorted.filter(d=>{
+          const age=Math.round((noday-Date.parse(d.localDay+'T00:00:00Z'))/DAY),month=d.localDay.slice(0,7),last=monthLatest.get(month);
+          if(age<=0)return true;
+          if(d.id===latest?.id||pinned.has(d.id)||d.locked||(d.protectedUntil&&Date.parse(d.protectedUntil)>time.getTime())||
+            (last?.id===d.id&&(pending.has(month)||!next.sealedMonths[month]))) {
+            if(age<=30&&!daily.has(d.localDay))daily.add(d.localDay);return true;
+          }
+          if(age<=30&&!daily.has(d.localDay)){daily.add(d.localDay);return true;}
+          return false;
+        });
+        const ids=new Set(next.snapshots.filter(d=>d.kind==='diff').map(d=>d.baseId));if(next.activeBase)ids.add(next.activeBase);
+        next.bases=next.bases.filter(b=>ids.has(b.id));
+        const liveMonths=new Set(next.snapshots.map(d=>d.localDay.slice(0,7)));
+        for(const m of Object.keys(next.sealedMonths))if(!liveMonths.has(m))delete next.sealedMonths[m];
+        const live=refs(next),previousFiles=refs(prev),rollingFiles=rolling.filter(e=>!e.isDir&&rollingName.test(e.name)).map(e=>'rolling/'+e.name);
+        const oldCandidates=new Map(old.candidates.map(c=>[c.path,c])), candidates=[];
+        for(const p of rollingFiles)if(!live.has(p)){
+          const c=oldCandidates.get(p)||{path:p,since:time.toISOString()};candidates.push(c);
+        }
+        next.candidates=candidates.sort((a,b)=>a.path.localeCompare(b.path));
+        const pruned=old.snapshots.length-next.snapshots.length;
+        // If an old candidate still appears only in the predecessor, publish
+        // the current references once more to advance the fallback safely.
+        const advance=next.candidates.some(c=>previousFiles.has(c.path)&&time.getTime()-Date.parse(c.since)>=GRACE);
+        const changed=!same(indexCore(old),indexCore(next));
+        let head=h;if(changed||advance)head=await publish(h,next,time);
+        const fallback=await previous(head),allRefs=new Set([...refs(head.idx),...refs(fallback)]);
+        const due=head.idx.candidates.filter(c=>time.getTime()-Date.parse(c.since)>=GRACE&&!allRefs.has(c.path));
+        if(!due.length)return {pruned,deleted:0,sealed};
+        // Fresh directory and head checks are required immediately before any
+        // physical deletion. Failure leaves candidates for the next launch.
+        await assertHead(head);
+        const listing=await getList('rolling');
+        await checkRequiredFiles(head.idx,listing);await checkRequiredFiles(fallback,listing);
+        const present=new Set(listing.filter(e=>!e.isDir).map(e=>'rolling/'+e.name)),removed=new Set();
+        let deleted=0;
+        for(const c of due){
+          await assertHead(head);
+          if(present.has(c.path))try{await ioRemove(c.path);deleted++;}catch(e){if(!missing(e))throw e;}
+          removed.add(c.path);
+        }
+        if(removed.size){const clean=clone(head.idx);clean.candidates=clean.candidates.filter(c=>!removed.has(c.path));await publish(head,clean,time);}
+        return {pruned,deleted,sealed};
+      });
+    }
+    return {save,head,hasNonEmpty,list,listMonthly,monthlyYears,restore,lock,maintain,repair};
+  }
+  return {canonical,hash,makeFull,decodeFull,open};
+})();
+
+window.ShijiBackup = (() => {
+  'use strict';
+  const VERSION = '1.5.0';
+  const HOUR = 3600000, DAY = 24 * HOUR;
+  const controlPath = '_app/scheduler.json';
+  const histories = new Map(), jobs = new Map(), failedAttempts = new Map();
+  let config, controls, loading, controlTail = Promise.resolve(), tickPromise;
+  let wakeTimer, tickAgain = false, started = false, lastHash = null, epoch = 0, notified = false;
+  const localIO = BackupTransport.io('local');
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const signal = () => {
+    if (notified) return;
+    notified = true;
+    queueMicrotask(() => { notified = false; window.dispatchEvent(new Event('shiji-backup-status')); });
+  };
+  const message = err => err?.message || '备份未完成，请重试。';
+  const devicePattern = /^device-[a-zA-Z0-9_-]{8,100}$/;
+  const fresh = () => ({version: 1, seq: 0, targets: {}, outbox: {}});
+  const targetState = (c, id) => c.targets[id] || (c.targets[id] = {
+    enabled: false, initialized: id === 'local', lastSuccess: null, hash: null,
+    ackSeq: 0, error: '', blocked: null, allowEmpty: false, everNonempty: false
+  });
+  function localDay(time = Date.now()) {
+    const d = new Date(time);
+    return String(d.getFullYear()).padStart(4, '0') + '-' +
+      String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function history(target, device = config.device) {
+    const key = target + '/' + device;
+    if (!histories.has(key)) {
+      const io=BackupTransport.io(target);io.ownerDevice=config.device;
+      histories.set(key,BackupHistory.open(io,device));
+    }
+    return histories.get(key);
+  }
+  function known(id) {
+    if (!config?.targets?.some(t => t.id === id)) throw Error('该备份连接已断开。');
+  }
+  function checkDevice(device) {
+    if (!devicePattern.test(device)) throw Error('备份来源的设备编号无效。');
+  }
+  async function loadControls() {
+    try {
+      const row = await localIO.read(controlPath);
+      const val = JSON.parse(row.text);
+      if (val?.version !== 1 || !val.targets || !val.outbox || !Number.isSafeInteger(val.seq)) {
+        throw Error('本机备份设置的格式无法识别，请先保留已有历史。');
+      }
+      return {val, etag: row.etag};
+    } catch (err) {
+      if (err.status === 404) return {val: fresh(), etag: null};
+      throw err;
+    }
+  }
+  function init() {
+    if (loading) return loading;
+    loading = (async () => {
+      config = await BackupTransport.call('config');
+      checkDevice(config.device);
+      if (!config.targets.some(t=>t.id==='local')) throw Error('无法读取本机备份目录。');
+      controls = (await loadControls()).val;
+      return config;
+    })().catch(err => { loading = null; throw err; });
+    return loading;
+  }
+  // Several destinations can finish independently. A committed metadata update
+  // rereads the small control document under a lock instead of overwriting peers.
+  function update(mutator) {
+    const work = async () => {
+      await init();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const {val, etag} = await loadControls();
+        const previous = JSON.stringify(val);
+        const result = mutator(val);
+        if (JSON.stringify(val) !== previous) {
+          await localIO.mkdir('_app');
+          try {
+            await localIO.write(controlPath, JSON.stringify(val), etag ? {ifMatch:etag} : {ifNoneMatch:'*'});
+          } catch (err) { if (err.status === 412 && attempt < 2) continue; throw err; }
+        }
+        controls = val;
+        return result;
+      }
+    };
+    const task = () => navigator.locks?.request ? navigator.locks.request('shiji.backup.controls', work) : work();
+    const result = controlTail.then(task, task);
+    controlTail = result.catch(()=>{});
+    return result;
+  }
+  function serial(id, fn) {
+    const prior = jobs.get(id) || Promise.resolve();
+    const invoke = () => navigator.locks?.request ? navigator.locks.request('shiji.backup.target.' + id, fn) : fn();
+    const task = prior.catch(()=>{}).then(invoke);
+    jobs.set(id, task);
+    return task.finally(()=>{ if (jobs.get(id) === task) jobs.delete(id); });
+  }
+  function snapshot() {
+    if (!window.BackupData?.writable()) throw Error('本机记录暂时无法可靠读取，备份与清理已暂停。');
+    return BackupData.capture();
+  }
+  function captureTime(now=Date.now()) {
+    return {createdAt:new Date(now).toISOString(),localDay:localDay(now),
+      timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || '',timezoneOffset:-new Date(now).getTimezoneOffset()};
+  }
+  function changed(reason) {
+    epoch++; lastHash = null;
+    update(c=>{ c.seq++; }).catch(err=>console.warn('食记备份变更序号尚未保存'));
+    signal();
+    if (started) {
+      if (tickPromise) tickAgain=true;
+      else requestTick(250);
+    }
+  }
+  function requestTick(delay = 0) {
+    clearTimeout(wakeTimer);
+    if (document.visibilityState === 'hidden') return;
+    wakeTimer = setTimeout(()=>{ tick().catch(()=>{}); }, Math.max(0, delay));
+  }
+  async function devices(id) {
+    await init(); known(id);
+    let rows;
+    try { rows = await BackupTransport.io(id).list(''); }
+    catch (err) { if (err.status !== 404) throw err; rows = []; }
+    const names = rows.filter(r => r.isDir && devicePattern.test(r.name)).map(r=>r.name);
+    const foreign=[...new Set(names.filter(n=>n!==config.device))];
+    const all=names.includes(config.device)?[config.device,...foreign]:[...foreign,config.device];
+    return all.map(name=>({id:name,label:name===config.device?'本机（当前设备）':'设备 '+name.slice(-8),exists:names.includes(name)}));
+  }
+  async function block(id, code, source = config.device) {
+    await update(c=>{ const t=targetState(c,id); t.blocked=code; t.referenceDevice=source; t.everNonempty=true; t.error=''; });
+    signal();
+  }
+  async function verifyDestination(id, empty) {
+    let t = targetState(controls,id);
+    if (t.blocked) return false;
+    if (!t.initialized && id !== 'local') {
+      const sources = await devices(id);
+      for (const source of sources.filter(x => x.exists)) {
+        const h = history(id,source.id);
+        const versions = await h.list();
+        if (versions.length || (await h.monthlyYears()).length) {
+          await block(id, empty?'empty':'existing',source.id);
+          return false;
+        }
+      }
+      await update(c=>{ targetState(c,id).initialized=true; });
+      t = targetState(controls,id);
+    }
+    if (id !== 'local' && empty && t.everNonempty && !t.allowEmpty) {
+      await block(id,'empty'); return false;
+    }
+    return true;
+  }
+  function inQueue(c, target) {
+    return Object.entries(c.outbox).filter(([,item])=>item.targets.includes(target))
+      .sort((a,b)=>a[1].createdAt.localeCompare(b[1].createdAt));
+  }
+  function stagedPath(target) {
+    if(!/^[a-zA-Z0-9_-]{1,160}$/.test(target))throw Error('备份连接编号无效。');
+    return '_app/staged/'+target+'.json.gz';
+  }
+  async function readStage(target) {
+    try {
+      const item=JSON.parse((await localIO.read(stagedPath(target))).text);
+      if(item.version!==1 || item.target!==target || !item.meta?.id ||
+          !['ordinary','protection','send-protection'].includes(item.kind))throw Error('待传文件的格式无法识别。');
+      if(await BackupHistory.hash(item.payload)!==item.hash)throw Error('待传备份未通过校验，请保留已有历史。');
+      return item;
+    } catch(err) { if(err.status===404)return null;throw err; }
+  }
+  async function finishStage(target,item) {
+    const result=await history(target).save(item.payload,item.meta);
+    await update(c=>{
+      const t=targetState(c,target);
+      if(t.appliedStage===item.meta.id)return;
+      if(item.kind==='ordinary') {
+        const same=t.hash===item.hash;
+        t.hash=item.hash;t.ackSeq=item.meta.changeSeq;t.everNonempty ||= item.visible;
+        if(!result.unchanged||!same||!t.lastSuccess)t.lastSuccess=new Date().toISOString();
+        if(item.visible)t.allowEmpty=false;
+      } else if(item.kind==='protection') {
+        t.hasProtection=true;
+        const destinations=item.destinations.filter(id=>config.targets.some(t=>t.id===id));
+        if(destinations.length)c.outbox[result.id]={localId:result.id,reason:item.meta.reason,createdAt:item.meta.createdAt,
+          localDay:item.meta.localDay,timezone:item.meta.timezone,timezoneOffset:item.meta.timezoneOffset,
+          protectedUntil:item.meta.protectedUntil,changeSeq:item.meta.changeSeq,targets:destinations};
+      } else {
+        const queued=c.outbox[item.queueId];
+        if(queued) {
+          queued.targets=queued.targets.filter(id=>id!==target);
+          if(!queued.targets.length)delete c.outbox[item.queueId];
+        }
+      }
+      t.error='';t.appliedStage=item.meta.id;
+    });
+    await localIO.remove(stagedPath(target));
+    return result;
+  }
+  async function saveStage(target,kind,payload,meta,extra={}) {
+    const previous=await readStage(target);
+    if(previous)await finishStage(target,previous);
+    const item={version:1,target,kind,payload,meta:{...meta,id:meta.id||BackupTransport.uuid()},
+      hash:await BackupHistory.hash(payload),...extra};
+    await localIO.mkdir('_app/staged');
+    await localIO.write(stagedPath(target),JSON.stringify(item),{ifNoneMatch:'*'});
+    return finishStage(target,item);
+  }
+  async function sendProtected(target) {
+    // Even while the empty-state guard is active, an already authorized,
+    // nonempty pre-delete snapshot can safely be appended to this stream.
+    const state=targetState(controls,target);
+    if(!state.initialized || (state.blocked && state.blocked!=='empty'))return;
+    for(const [key,item] of inQueue(controls,target)) {
+      const doc=await history('local').restore(item.localId);
+      const payload=await BackupHistory.decodeFull(doc),stats=BackupData.stats(payload);
+      if(state.blocked && stats.empty)continue;
+      const expiry=Math.max(Date.parse(item.protectedUntil),Date.now()+30*DAY);
+      await saveStage(target,'send-protection',payload,{id:item.localId,
+        createdAt:item.createdAt,localDay:item.localDay,timezone:item.timezone,timezoneOffset:item.timezoneOffset,
+        changeSeq:item.changeSeq,appVersion:VERSION,reason:item.reason,force:true,nonempty:!stats.visibleEmpty,
+        protectedUntil:new Date(expiry).toISOString()},{queueId:key});
+    }
+  }
+  async function protect(reason,original) {
+    await init();
+    const payload=original||snapshot(),stamp=captureTime();
+    return serial('local',async()=>{
+      const meta={...stamp,appVersion:VERSION,reason:String(reason||'操作前保护'),
+        protectedUntil:new Date(Date.parse(stamp.createdAt)+30*DAY).toISOString(),
+        force:true,changeSeq:controls.seq,nonempty:!BackupData.stats(payload).visibleEmpty};
+      const destinations=config.targets.filter(t=>t.id!=='local'&&targetState(controls,t.id).enabled).map(t=>t.id);
+      const entry=await saveStage('local','protection',payload,meta,{destinations});
+      signal();return entry;
+    });
+  }
+  async function perform(target, manual, captured) {
+    known(target);
+    let state=targetState(controls,target);
+    if(!manual && !state.enabled && target!=='local') return;
+    const empty = captured.empty, now=Date.now();
+    if (target!=='local' && navigator.onLine===false) {
+      throw Error('当前离线，联网后将继续备份。');
+    }
+    if (!manual && (failedAttempts.get(target)?.retryAt||0)>now) return;
+    const staged=await readStage(target);
+    // An interrupted publication has already been authorized. Complete it with
+    // the original immutable bytes before calculating a backup of later edits.
+    if(staged && (!state.blocked || staged.kind==='send-protection'))await finishStage(target,staged);
+    state=targetState(controls,target);
+    if (!state.initialized || state.blocked || (target!=='local' && captured.visibleEmpty && state.everNonempty && !state.allowEmpty)) {
+      await verifyDestination(target,captured.visibleEmpty);
+    }
+    state=targetState(controls,target);
+    const elapsed = state.lastSuccess ? now - Date.parse(state.lastSuccess) : Infinity;
+    if (elapsed < -5*60000) throw Error('本机时间早于上次成功备份，请核对系统时间。');
+    if (target!=='local' && (manual || elapsed>=HOUR || state.blocked==='empty')) await sendProtected(target);
+    if (state.blocked) { if(manual) throw Error('请先查看已有历史并确认如何继续。'); return; }
+
+    let result;
+    if ((manual || state.enabled) && (!empty || state.allowEmpty || (target==='local' && state.everNonempty)) &&
+        (manual || (!state.lastSuccess || elapsed>=HOUR)) && (manual || state.hash!==captured.hash)) {
+      result=await saveStage(target,'ordinary',captured.payload,{
+        ...captured.stamp,appVersion:VERSION,changeSeq:captured.seq,nonempty:!captured.visibleEmpty,reason:manual?'手动备份':'自动备份'
+      },{visible:!captured.visibleEmpty});
+    } else if (manual && empty && !state.everNonempty && !state.allowEmpty) {
+      return {unchanged:true,empty:true,message:'当前没有可备份的记录。'};
+    }
+    const daily=localDay();
+    // Don't remove anything from an unreadable/empty-guarded or conflicting stream.
+    if ((state.enabled || manual || state.lastSuccess || state.hasProtection) && (state.maintained!==daily || manual)) {
+      const queued=Object.values(controls.outbox);
+      const maintenance=await history(target).maintain({keepIds:target==='local'?queued.map(r=>r.localId):[],
+        pendingMonths:target==='local'?[]:queued.filter(r=>r.targets.includes(target)).map(r=>r.localDay.slice(0,7))});
+      await update(c=>{const t=targetState(c,target);t.maintained=daily;t.cleanupHeld=!!maintenance.held;});
+    }
+    if(state.error) await update(c=>{targetState(c,target).error='';});
+    failedAttempts.delete(target);
+    return result && !result.unchanged ? {...result,message:'备份已保存。'} : {unchanged:true,message:'当前内容与上次备份相同。'};
+  }
+  async function runTarget(id,manual,captured) {
+    try { return await perform(id,manual,captured); }
+    catch(err) {
+      const failures=(failedAttempts.get(id)?.count||0)+1;
+      failedAttempts.set(id,{count:failures,retryAt:Date.now()+Math.min(60,2**Math.min(6,failures-1))*60000});
+      await update(c=>{targetState(c,id).error=message(err);}).catch(()=>{});
+      throw err;
+    } finally { signal(); }
+  }
+  async function captureCurrent() {
+    await init(); await controlTail;
+    const seq=controls.seq, token=epoch, payload=snapshot(), stamp=captureTime();
+    const hash=await BackupHistory.hash(payload);
+    const {empty,visibleEmpty}=BackupData.stats(payload);
+    // Permission to keep a particular empty journal ends when it is populated.
+    if(!visibleEmpty && Object.values(controls.targets).some(t=>t.allowEmpty)){
+      await update(c=>{for(const t of Object.values(c.targets))t.allowEmpty=false;});
+    }
+    if(token===epoch)lastHash={hash,empty,visibleEmpty};
+    return {payload,hash,empty,visibleEmpty,seq,stamp};
+  }
+  function nextWake() {
+    const now=Date.now(),nextDay=new Date(now); nextDay.setHours(24,0,1,0);
+    let wake=+nextDay;
+    for(const t of config.targets) {
+      const state=targetState(controls,t.id);
+      if(!state.enabled)continue;
+      const retry=failedAttempts.get(t.id)?.retryAt;
+      if(retry&&retry>now){wake=Math.min(wake,retry);continue;}
+      if(state.blocked || !lastHash || (state.hash===lastHash.hash&&!inQueue(controls,t.id).length))continue;
+      const due=Date.parse(state.lastSuccess||'')+HOUR;
+      if(due>now)wake=Math.min(wake,due);
+    }
+    requestTick(Math.max(200,wake-now));
+  }
+  function tick() {
+    if(tickPromise){tickAgain=true;return tickPromise;}
+    tickPromise=(async()=>{
+      await init();
+      do {
+        tickAgain=false;
+        if(document.visibilityState==='hidden'||!BackupData.writable())return;
+        const captured=await captureCurrent();
+        await Promise.allSettled(config.targets.filter(t=>t.id==='local'||targetState(controls,t.id).enabled)
+          .map(t=>serial(t.id,()=>runTarget(t.id,false,captured))));
+      } while(tickAgain);
+    })().finally(()=>{
+      tickPromise=null;
+      if(config&&controls)nextWake();
+    });
+    return tickPromise;
+  }
+  async function status() {
+    await init(); await controlTail;
+    if(!lastHash && window.BackupData?.writable())await captureCurrent();
+    return {device:config.device,targets:config.targets.map(t=>{
+      const state=targetState(controls,t.id);
+      const pending=!!inQueue(controls,t.id).length || !!(lastHash && lastHash.hash!==state.hash &&
+        (!lastHash.empty || state.everNonempty || state.allowEmpty));
+      const blockMessage=state.blocked==='empty'?'本机当前为空，网盘已有历史。可恢复已有版本，也可确认保留当前空库。':
+        state.blocked?'这个目录已有备份。请查看已有版本，或确认以本机数据开启独立历史。':'';
+      return {...t,...clone(state),pending,working:jobs.has(t.id),blockMessage};
+    })};
+  }
+  async function backupNow(id) {
+    await init(); known(id);
+    return serial(id,async()=>runTarget(id,true,await captureCurrent()));
+  }
+  async function enable(id, value) {
+    await init(); known(id);
+    await update(c=>{targetState(c,id).enabled=!!value;});
+    signal();
+    if(value)await tick();
+    return status();
+  }
+  async function setup(provider,id) {
+    await init();
+    const result=await BackupTransport.call('setup',{provider,...(id?{id}:{})});
+    if(result?.cancelled || result?.canceled)return {...await status(),cancelled:true};
+    const next=await BackupTransport.call('config'),oldIds=config.targets.map(t=>t.id);
+    config=next;
+    await update(c=>{
+      for(const t of next.targets) if(!oldIds.includes(t.id)) targetState(c,t.id).enabled=true;
+      if(id&&!next.targets.some(t=>t.id===id)) discard(c,id);
+    });
+    failedAttempts.clear(); signal(); await tick();
+    return status();
+  }
+  function discard(c,id) {
+    delete c.targets[id];
+    for(const [key,item] of Object.entries(c.outbox)){
+      item.targets=item.targets.filter(v=>v!==id);
+      if(!item.targets.length)delete c.outbox[key];
+    }
+  }
+  async function forget(id) {
+    await init(); known(id);
+    if(id==='local')throw Error('本机历史始终可用。');
+    return serial(id,async()=>{
+      await BackupTransport.call('forget',{target:id});
+      config=await BackupTransport.call('config');
+      await update(c=>discard(c,id)); signal(); return status();
+    });
+  }
+  async function accept(id) {
+    await init(); known(id);
+    const empty=BackupData.stats(snapshot()).visibleEmpty;
+    await update(c=>{
+      const t=targetState(c,id); t.initialized=true;t.blocked=null;t.allowEmpty=empty;t.error='';
+    });
+    signal();failedAttempts.delete(id);requestTick(0);
+  }
+  async function browse(id,device) { await init();known(id);checkDevice(device);return history(id,device); }
+  async function versions(id,device,year) {
+    const h=await browse(id,device);return year?h.listMonthly(String(year)):h.list();
+  }
+  async function years(id,device){return (await browse(id,device)).monthlyYears();}
+  async function openVersion(id,device,snapshotId){return (await browse(id,device)).restore(snapshotId);}
+  async function lock(id,device,snapshotId,value){
+    await init();known(id);if(device!==config.device)throw Error('只能修改本机创建版本的锁定状态。');
+    return serial(id,async()=>{const result=await history(id).lock(snapshotId,!!value);signal();return result;});
+  }
+  async function repair(id,device){
+    await init();known(id);
+    if(device!==config.device)throw Error('只能修复本机负责写入的设备目录。');
+    if(!BackupData.writable())throw Error('请先确认本机存储可正常读取。');
+    return serial(id,async()=>{
+      const result=await history(id).repair();
+      failedAttempts.delete(id);
+      await update(c=>{const t=targetState(c,id);t.error='';t.cleanupHeld=!!result.held;delete t.maintained;});
+      signal();return result;
+    });
+  }
+  async function makeFull(){
+    // Manual export is also the rescue path for a usable in-memory journal.
+    if(!JournalStore.state || JournalStore.readonly || (JournalStore.mode!=='memory' && !BackupData.writable()))
+      throw Error('本机记录未能完整读取，无法生成可靠的完整备份。');
+    const payload=BackupData.capture();
+    return BackupHistory.makeFull(payload,{...captureTime(),appVersion:VERSION,reason:'手工导出'});
+  }
+  function start(){
+    if(started)return;
+    started=true;
+    const resume=()=>{if(document.visibilityState!=='hidden'){failedAttempts.clear();requestTick(0);}};
+    window.addEventListener('online',resume);
+    window.addEventListener('shiji-backup-resume',resume);
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('storage',()=>{lastHash=null;requestTick(250);});
+    init().then(()=>{signal();requestTick(0);}).catch(()=>signal());
+  }
+  return {start,status,tick,changed,protect,enable,setup,forget,backupNow,devices,versions,years,
+    openVersion,lock,repair,makeFull,continueCurrent:accept,acceptRestored:accept,
+    test:async id=>{await init();known(id);return BackupTransport.call('test',{target:id});}};
+})();
+
+App.start().then(()=>{ShijiBackup.start();BackupUI.start();ShijiUpdates.start();}).catch(error=>{
   const box=document.querySelector('#main');box.textContent='日记未能打开。'+(error?.message||'请使用系统浏览器重新打开。');
 });
 

@@ -10,6 +10,8 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -54,6 +56,11 @@ public final class MainActivity extends Activity {
     private JournalFiles files;
     private ReleaseUpdates updates;
     private OriginalPhotos photos;
+    private BackupNative backup;
+    private BackupBridgeTransfer backupTransfer;
+    private volatile long backupPageGeneration;
+    private ConnectivityManager backupConnectivity;
+    private ConnectivityManager.NetworkCallback backupNetworkCallback;
     private PhotoViewer photoViewer;
     private ChatAuth auth;
     private MealEstimator estimator;
@@ -90,6 +97,7 @@ public final class MainActivity extends Activity {
         photoViewer = new PhotoViewer(this, photos);
         estimator = new MealEstimator(auth, photos);
         files = new JournalFiles(this, estimates, state);
+        backup = new BackupNative(this);
         openEstimateOnPageReady = getIntent() != null && getIntent().getBooleanExtra("openEstimate",false);
         updates = new ReleaseUpdates(this, new ReleaseUpdates.Listener() {
             public void result(JSONObject message) {
@@ -131,6 +139,39 @@ public final class MainActivity extends Activity {
         super.onResume();
         notifyClockChange();
         notifyEstimateChange();
+        notifyBackupResume();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        backupConnectivity=getSystemService(ConnectivityManager.class);
+        if(backupConnectivity==null || backupNetworkCallback!=null)return;
+        ConnectivityManager.NetworkCallback callback=new ConnectivityManager.NetworkCallback(){
+            @Override public void onAvailable(Network network) {
+                // Registration belongs only to the visible Activity. Ignore
+                // callbacks already queued when its onStop has run.
+                runOnUiThread(()->{if(backupNetworkCallback==this)notifyBackupResume();});
+            }
+        };
+        backupNetworkCallback=callback;
+        try{backupConnectivity.registerDefaultNetworkCallback(callback);}
+        catch(RuntimeException unavailable){backupNetworkCallback=null;}
+    }
+
+    @Override protected void onStop() {
+        if(backupNetworkCallback!=null && backupConnectivity!=null){
+            ConnectivityManager.NetworkCallback callback=backupNetworkCallback;
+            backupNetworkCallback=null;
+            try{backupConnectivity.unregisterNetworkCallback(callback);}
+            catch(RuntimeException ignored){}
+        }
+        backupConnectivity=null;
+        super.onStop();
+    }
+
+    private void notifyBackupResume() {
+        if (!closing && trustedPage && web != null)
+            web.evaluateJavascript("window.dispatchEvent(new Event('shiji-backup-resume'))", null);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -196,7 +237,11 @@ public final class MainActivity extends Activity {
                 return files.choose(params, callback);
             }
         });
-        web.addJavascriptInterface(new Bridge(), "ShijiNative");
+        final WebView owner=web;
+        backupTransfer=new BackupBridgeTransfer(owner,
+                () -> trustedPage && !closing && owner==web,
+                (op,raw,reply)->dispatchBackup(owner,op,raw,reply));
+        web.addJavascriptInterface(new Bridge(web,backupTransfer), "ShijiNative");
         web.loadUrl(JOURNAL_URL);
     }
 
@@ -265,6 +310,9 @@ public final class MainActivity extends Activity {
         }
         @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             if (view != web || closing) return;
+            backupPageGeneration++;
+            if (backupTransfer != null) backupTransfer.reset();
+            if (trustedPage && backup != null) backup.rendererGone();
             trustedPage = isJournal(Uri.parse(url));
             if (!trustedPage) view.stopLoading();
         }
@@ -278,10 +326,13 @@ public final class MainActivity extends Activity {
         @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (view != web || closing) return true;
             trustedPage = false;
+            backupPageGeneration++;
+            if (backupTransfer != null) backupTransfer.close();
             web = null;
             cancelActive(null);
             photoViewer.dismiss();
             files.releaseRenderer();
+            backup.rendererGone();
             root.removeView(view);
             view.destroy();
             // The Android service and committed AI session survive this renderer.
@@ -313,6 +364,20 @@ public final class MainActivity extends Activity {
     }
 
     private final class Bridge {
+        private final WebView owner;
+        private final BackupBridgeTransfer transfer;
+        Bridge(WebView owner,BackupBridgeTransfer transfer) { this.owner=owner;this.transfer=transfer; }
+        @JavascriptInterface public void backupRequest(String id, String operation, String arguments) {
+            if (!validRequest(id) || owner != web || backup == null) return;
+            transfer.single(id,operation,arguments);
+        }
+        @JavascriptInterface public boolean backupRequestChunk(String id,String operation,int offset,int total,String piece) {
+            return validRequest(id) && owner==web && backup!=null &&
+                    transfer.chunk(id,operation,offset,total,piece);
+        }
+        @JavascriptInterface public void backupCancelTransfer(String id) {
+            if(validRequest(id) && owner==web) transfer.cancel(id);
+        }
         @JavascriptInterface public boolean isConnected() { return trustedPage && !closing && auth.connected(); }
         @JavascriptInterface public String deviceTimeZone() { return TimeZone.getDefault().getID(); }
         @JavascriptInterface public void journalReady() {
@@ -555,6 +620,43 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void dispatchBackup(WebView owner,String op,String raw,BackupNative.Reply reply) {
+        if(closing||!trustedPage||owner!=web)return;
+        final long page=backupPageGeneration;
+        if(!"exportFile".equals(op)){backup.request(op,raw,reply);return;}
+        // Large manual JSON/XLSX exports reuse the bridge and the existing
+        // Storage Access Framework picker without a giant JNI argument.
+        try {
+            JSONObject args=new JSONObject(raw);
+            String name=args.getString("name"), mime=args.optString("mime",""), data=args.getString("base64");
+            String lower=name.toLowerCase(java.util.Locale.ROOT);
+            if(name.isEmpty()||name.length()>240||(!lower.endsWith(".json")&&!lower.endsWith(".xlsx")) ||
+                    data.length()>((BackupDav.MAX_FILE+2L)/3)*4 || !validExportBase64(data))
+                throw new IOException();
+            for(int i=0;i<name.length();i++) if(Character.isISOControl(name.charAt(i)))throw new IOException();
+            runOnUiThread(()->{
+                if(closing||!trustedPage||owner!=web||page!=backupPageGeneration)return;
+                files.save(name,mime,data);
+                reply.done(true,new JSONObject());
+            });
+        } catch(Exception failure) {
+            try { reply.done(false,new JSONObject().put("status",400).put("message","无法导出文件：格式或大小无效。")); }
+            catch(Exception ignored) {}
+        }
+    }
+
+    private static boolean validExportBase64(String data) {
+        if(data.isEmpty()||data.length()%4!=0)return false;
+        int padding=0;
+        for(int i=0;i<data.length();i++) {
+            char ch=data.charAt(i);
+            if(ch=='='){if(++padding>2 || i<data.length()-2)return false;}
+            else if(padding>0 || !(ch>='A'&&ch<='Z' || ch>='a'&&ch<='z' ||
+                    ch>='0'&&ch<='9' || ch=='+' || ch=='/'))return false;
+        }
+        return (data.length()/4L)*3-padding<=BackupDav.MAX_FILE;
+    }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (files != null) files.onActivityResult(request, result, data);
@@ -582,6 +684,8 @@ public final class MainActivity extends Activity {
         unregisterReceiver(clockChanges);
         unregisterReceiver(estimateChanges);
         if (updates != null) updates.close();
+        if (backupTransfer != null) backupTransfer.close();
+        if (backup != null) backup.close();
         if (photoViewer != null) photoViewer.close();
         cancelActive(null);
         worker.shutdownNow();

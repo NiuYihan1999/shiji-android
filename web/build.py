@@ -24,6 +24,8 @@ from custom_trends_v14 import enhance as enhance_custom_trends
 from food_names_v14 import enhance as enhance_food_names
 from estimate_portions_v14 import enhance as enhance_estimate_portions
 from export_v14 import enhance as enhance_workbook
+from backup_data_patch import enhance as enhance_backup_data
+from backup_ui_patch import enhance as enhance_backup_ui
 
 ROOT = Path(__file__).resolve().parent
 
@@ -151,6 +153,18 @@ def build(base, output):
     h = enhance_food_names(h)
     h = enhance_estimate_portions(h)
     h = enhance_workbook(h)
+    h = enhance_backup_data(h)
+    h = enhance_backup_ui(h)
+    h = replace(h,
+        "window.ShijiNative.saveFile(filename,blob.type.split(';')[0]||'application/octet-stream',result.slice(result.indexOf(',')+1));",
+        """const mime=blob.type.split(';')[0]||'application/octet-stream', base64=result.slice(result.indexOf(',')+1);
+        if(base64.length>32768 && typeof window.ShijiNative.backupRequestChunk==='function'){
+          BackupTransport.call('exportFile',{name:filename,mime,base64}).catch(err=>toast(err.message||'无法保存导出文件。'));
+        }else window.ShijiNative.saveFile(filename,mime,base64);""")
+    entry = 'App.start().then(()=>{ShijiUpdates.start();BackupUI.start();})'
+    components = ['backup_transport.js', 'backup_history.js', 'backup_controller.js']
+    scripts = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in components)
+    h = replace(h, entry, scripts + '\nApp.start().then(()=>{ShijiBackup.start();BackupUI.start();ShijiUpdates.start();})')
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(h, encoding='utf-8')
 
