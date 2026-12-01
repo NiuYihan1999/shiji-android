@@ -50,6 +50,7 @@ import java.util.concurrent.Future;
 /** All journal pages are a single, packaged, fixed-origin document. */
 public final class MainActivity extends Activity {
     private static final String JOURNAL_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final String PLAN_PHOTOS_URL = "https://appassets.androidplatform.net/assets/plans/";
     private static final int CHROME_COLOR = Color.rgb(247, 248, 244);
     private FrameLayout root;
     private WebView web;
@@ -302,6 +303,15 @@ public final class MainActivity extends Activity {
                 } catch (IOException ignored) { }
             }
             if ("GET".equals(request.getMethod()) && !request.isForMainFrame()) {
+                String url = request.getUrl().toString();
+                if (url.startsWith(PLAN_PHOTOS_URL)) {
+                    String name = url.substring(PLAN_PHOTOS_URL.length());
+                    if (name.matches("[a-z][a-z0-9_-]{0,39}\\.webp")) {
+                        try {
+                            return new WebResourceResponse("image/webp", null, getAssets().open("plans/" + name));
+                        } catch (IOException ignored) { }
+                    }
+                }
                 WebResourceResponse photo = photos.serve(request.getUrl());
                 if (photo != null) return photo;
             }
@@ -673,6 +683,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("(function(){"
             + "const d=document.querySelector('#delete-dialog[open]');if(d){d.querySelector('#delete-cancel').click();return true;}"
             + "if(window.ShijiDatePicker?.back()||window.ShijiAI?.back())return true;"
+            + "if(window.PlanViews?.back()||window.ExerciseViews?.back())return true;"
             + "if(document.querySelector('#sheet[open]')){App.closeModal();return true;}"
             + "const n=document.querySelector('#mobile-nav [data-nav=diary]');"
             + "if(n && !n.hasAttribute('aria-current')){n.click();return true;}return false;})()",

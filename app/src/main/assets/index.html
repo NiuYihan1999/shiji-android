@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wkSU2rss6wfEMZZ410nze0Tty0KaTnjufIOl+cqlSgg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tFI4fHRUlPCRFVTfpcXJd39WnqCRMd3yDFGeC/CgP2w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#163f36">
 <meta name="application-name" content="食记">
@@ -621,6 +621,129 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 .bk-choice p{font-size:.84rem;color:var(--muted);margin:0;line-height:1.5}
 .bk-list-empty{padding:15px 5px;color:var(--muted);text-align:center;font-size:.9rem}
 
+.diary-budget{overflow:hidden;border:1px solid #ccded2;border-radius:var(--radius);background:white;color:var(--ink);font-variant-numeric:tabular-nums}
+.db-energy{background:#194d3d;color:#fff;padding:12px 20px 0;--db-fill:#9ae0b7}
+.db-top,.db-numbers{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.db-plan,.db-average{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;border-radius:12px;color:inherit}
+.db-plan{background:#e1f1e5;color:#1b513c;font-size:.87rem;font-weight:730;padding:5px 10px;min-width:0}
+.db-plan span{overflow-wrap:anywhere}.db-average{white-space:nowrap;color:#e3f1e6;font-size:.8rem;padding:5px 3px}
+.db-numbers{margin:13px 0 10px;align-items:flex-end}
+.db-numbers>div,.db-ledger>div,.db-ledger>button{display:grid;gap:2px}
+.db-numbers span,.db-ledger span{font-size:.82rem;color:#d2e5d8}
+.db-numbers strong{line-height:1.13;font-size:clamp(1.95rem,7vw,2.65rem);letter-spacing:-.025em}
+.db-numbers small,.db-ledger b small{font-size:.76rem;font-weight:500;letter-spacing:0}
+.db-limit{text-align:right}.db-limit b{font-size:1.17rem}
+.db-track{height:8px;overflow:hidden;border-radius:12px;background:#ffffff35}.db-track i{display:block;height:100%;background:var(--db-fill);border-radius:inherit}
+.db-over{--db-fill:#f4bb8c}
+.db-ledger{margin-top:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.db-ledger>div,.db-ledger>button{align-content:center;min-height:55px;padding:6px 0 9px;min-width:0}
+.db-ledger button{position:relative;color:white;text-align:left;padding-left:14px}.db-ledger button:before{content:'';position:absolute;background:#ffffff32;width:1px;top:11px;bottom:12px;left:0}
+.db-ledger button span,.db-ledger>div span{display:flex;align-items:center;gap:5px}.db-ledger span small{font-size:.7rem;color:#c4d8cc}.db-ledger b{font-size:1.05rem}
+.db-macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 18px 14px}
+.db-macro{min-width:0}.db-macro>span{color:var(--ink);font-size:.83rem;font-weight:650}
+.db-macro .db-track{background:#e9eeea;height:5px;margin:6px 0}
+.db-carb{--db-fill:#927325}.db-protein{--db-fill:#ad6548}.db-fat{--db-fill:#3b8469}
+.db-macro b{font-size:.94rem}.db-macro small{color:var(--muted);font-size:.76rem;white-space:normal}
+.db-plan:focus-visible,.db-average:focus-visible,.db-ledger button:focus-visible{outline:2px solid #bbeace;outline-offset:-2px}
+@media(max-width:400px){.db-energy{padding:10px 14px 0}.db-macros{padding:11px 13px 12px;gap:8px}.db-numbers{margin-top:9px}}
+
+/* Compact offline plan screens, within the existing responsive sheet. */
+.pv{display:grid;gap:13px;min-width:0}
+.pv h3{font-size:1rem;margin:0}
+.pv small{font-size:.78rem;font-weight:500}
+.pv-photo{color:white;background-color:#31574b;background-image:linear-gradient(90deg,rgba(14,35,29,.88),rgba(14,35,29,.52) 72%,rgba(14,35,29,.46)),var(--pv-photo);background-position:center;background-size:cover;border-radius:15px;overflow:hidden;text-align:left}
+.pv-current,.pv-tile{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;gap:10px}
+.pv-current{min-height:94px}
+.pv-current>span:first-child,.pv-tile>span:first-child{display:grid;gap:4px;min-width:0}
+.pv-current small,.pv-tile small,.pv-detail-hero small{color:#f0f6f2;line-height:1.4}
+.pv-current strong{font-size:1.36rem;line-height:1.24}
+.pv-arrow{font-size:1.7rem;flex:none;line-height:1}
+.pv-block{border:1px solid var(--line);border-radius:15px;padding:13px 14px;background:#fff;min-width:0}
+.pv-section-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pv-reset{font-size:.82rem;min-height:38px;padding:4px 0}
+.pv-energy{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#f6f9f6;border-radius:11px;padding:5px 10px;color:var(--muted);font-size:.86rem}
+.pv input{border:0;border-radius:8px;background:transparent;color:var(--ink);min-width:0;width:100%;padding:6px 5px;min-height:39px;font:inherit;font-variant-numeric:tabular-nums;outline-offset:2px}
+.pv-energy input{font-size:1.55rem;font-weight:700;padding:2px 5px}
+.pv-note{color:var(--muted);font-size:.79rem;line-height:1.5;margin:7px 0 0}
+.pv-footer-note{margin:0;text-align:center}
+.pv-macro-head,.pv-macro{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.85fr) minmax(0,.8fr);gap:8px;align-items:center}
+.pv-macro-head{font-size:.75rem;color:var(--muted);padding:5px 0}
+.pv-macro-head>span:last-child,.pv-macro>strong{text-align:right}
+.pv-macro{min-height:51px;border-bottom:1px solid #e7ede8;font-size:.86rem}
+.pv-macro>span:first-child{display:flex;gap:6px;align-items:center;line-height:1.3}
+.pv-macro i{width:9px;height:9px;border-radius:50%;flex:none}
+.pv-ratio{display:flex;align-items:center;gap:1px;background:#f5f8f5;border:1px solid var(--line);border-radius:8px;padding-right:5px}
+.pv-ratio input{padding:4px 3px;text-align:center;font-size:1rem;font-weight:650}
+.pv-ratio small{color:var(--muted)}
+.pv-macro>strong{font-variant-numeric:tabular-nums;font-size:.91rem;overflow-wrap:anywhere}
+.pv-total{color:var(--green);font-size:.79rem;font-weight:650;text-align:right;margin:9px 0 0}
+.pv-total.pv-bad,.pv-error{color:#9a4031}
+.pv-error{font-size:.85rem;line-height:1.5;padding:10px 12px;background:#fff4ef;border-radius:9px;margin:0}
+.pv-error[hidden]{display:none}
+.pv-back{justify-self:start;justify-content:start;min-height:38px;padding:2px 0;margin:-7px 0 -2px}
+.pv-profile h3 small,.pv-catalog-head small{color:var(--muted);margin-left:3px}
+.pv-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pv-profile-fields label{display:grid;gap:5px;font-size:.8rem;font-weight:650;color:var(--muted)}
+.pv-profile-fields label>span{display:flex;align-items:center;background:#f6f9f6;border:1px solid var(--line);border-radius:9px;padding:0 6px;gap:2px}
+.pv-profile-fields input{font-size:1rem}
+.pv-profile-fields input:disabled{opacity:.4}
+.pv-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.pv-choice button{min-height:42px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-weight:650;font-size:.81rem;padding:5px 3px;white-space:nowrap}
+.pv-choice button[aria-pressed=true]{background:#e6f0e9;color:var(--green);border-color:#b3cfbf}
+.pv-catalog{display:grid;gap:8px}
+.pv-catalog-head{padding:1px 2px}
+.pv-tile{min-height:78px;padding:12px 14px}
+.pv-tile strong{font-size:1.08rem;line-height:1.2}
+.pv-tile small{white-space:normal}
+.pv-selected{flex:none;color:#f3faf4;border:1px solid #ffffff80;border-radius:999px;padding:5px 7px;font-size:.68rem;white-space:nowrap}
+.pv-detail-hero{display:flex;align-items:center;justify-content:space-between;padding:18px 14px;gap:8px;min-height:128px}
+.pv-detail-hero>div{display:grid;gap:6px;min-width:0}
+.pv-detail-hero strong{font-size:1.45rem;line-height:1.18}
+.pv-select{background:#eaf5ec;color:#205d46;font-size:.82rem;flex:none;padding:10px 8px;max-width:48%}
+.pv-select:disabled{background:#ffffff28;border-color:#ffffff60;color:white;opacity:.85;cursor:default}
+.pv-bar{margin:13px 0 3px}
+.pv-bar>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.87rem}
+.pv-bar b{margin-left:6px}
+.pv-bar strong{font-variant-numeric:tabular-nums}
+.pv-track{background:#eef2ee;height:8px;border-radius:15px;overflow:hidden;margin-top:7px}
+.pv-track>i{height:100%;display:block;border-radius:15px}
+.pv-description>p,.pv-source>p{font-size:.88rem;line-height:1.65;margin:9px 0 0}
+.pv-source{margin-top:13px;border-top:1px solid var(--line);padding-top:11px;color:var(--muted);font-size:.82rem}
+@media(max-width:359px){.pv{gap:10px}.pv-block{padding:11px 9px}.pv-macro-head,.pv-macro{gap:5px}.pv-macro{font-size:.78rem}.pv-macro>span:first-child{gap:4px}.pv-current,.pv-tile{padding:11px}.pv-detail-hero{padding:14px 10px}.pv-detail-hero strong{font-size:1.3rem}.pv-choice button{font-size:.77rem}.pv-selected{padding:4px;font-size:.64rem}}
+.pv-note.pv-bad{color:#9a4031}
+.pv input{min-height:42px}
+.pv-credit{margin-top:12px;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+.pv-credit summary{cursor:pointer;min-height:32px;line-height:32px}
+.pv-credit p{margin:5px 0;user-select:text}
+.pv-tile small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.exercise-list-v16{display:grid;gap:14px;min-width:0}
+.exercise-total-v16{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px;background:#edf5ee;border:1px solid #dce9df;border-radius:14px}
+.exercise-total-v16>div{display:grid;gap:3px;min-width:0;color:var(--green);font-weight:650}
+.exercise-total-v16>div>span,.exercise-count-v16{font-size:13px;color:var(--muted)}
+.exercise-total-v16 strong{font-size:26px;line-height:1.1;overflow-wrap:anywhere}
+.exercise-total-v16 strong small{font-size:13px;font-weight:500}
+.exercise-count-v16{flex:none}
+.exercise-rows-v16{display:grid;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.exercise-row-v16{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 16px;align-items:center;text-align:left;gap:8px;padding:12px 11px;min-height:64px;color:var(--ink);background:white}
+.exercise-row-v16:not(:last-child){border-bottom:1px solid var(--line)}
+.exercise-row-v16:active,.exercise-row-v16:hover{background:#eef5ef}
+.exercise-row-v16:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.exercise-row-title{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.exercise-row-title strong{font-size:15px;font-weight:650}
+.exercise-row-title small{display:flex;gap:4px;align-items:center;color:var(--muted);font-size:12px}
+.exercise-row-energy{text-align:right;font-weight:650;color:var(--green);font-size:15px;overflow-wrap:anywhere;max-width:105px}
+.exercise-row-energy small{font-size:11px;font-weight:500;color:var(--muted)}
+.exercise-row-v16>.ic{color:var(--muted)}
+.exercise-empty-v16{padding:20px 12px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.exercise-empty-v16 strong{display:block;color:var(--ink);font-size:15px;margin-bottom:5px}
+.exercise-empty-v16 p{font-size:13px;margin:0}
+.exercise-date-grid-v16{min-width:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:9px}
+.exercise-date-grid-v16 input{padding:9px 8px}
+.exercise-editor-actions-v16{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+.exercise-delete-v16{justify-self:center;color:#a44631}
+@media(max-width:350px){.exercise-date-grid-v16{grid-template-columns:minmax(0,1fr)}.exercise-row-energy{max-width:86px}.exercise-total-v16{padding:12px}}
+
 </style>
 </head>
 <body>
@@ -660,7 +783,7 @@ body.shiji-undo-visible #toast {bottom:calc(var(--shiji-nav-height,0px) + 75px)}
 <noscript>请使用已启用 JavaScript 的浏览器打开此文件。</noscript>
 <script>
 'use strict';
-const SHIJI_APP_VERSION = "1.5.2";
+const SHIJI_APP_VERSION = "1.6.0";
 const foodPinyinSyllable = (() => {
   'use strict';
   /* Modified extract: Unicode 15.1.0 Unihan kMandarin readings, default pronunciations,
@@ -901,9 +1024,116 @@ const legacyFoodGrouping=(()=>{
 
 /* A dietary day is a view of an immutable civil date and clock time.
  * The device timezone is only consulted when making a new record. */
+// The catalogue and calculation rules ship with the app. Ratios are always in
+// carbohydrate, protein, fat order. They describe energy shares, not food weights.
+const PlanBudget=(()=>{
+  'use strict';
+  const plans = [
+    {
+      id:'balanced', name:'日常均衡', intro:'谷物、蔬果、鱼蛋奶豆搭配着吃', ratios:[55,15,30],
+      details:['一餐搭配主食、蔬菜和一种蛋白质来源。主食可用一部分全谷物或杂豆替代精制米面，鱼、蛋、奶、肉和豆制品轮换着吃。',
+        '食记在中国成人宏量营养素参考范围内选择碳水 55%、蛋白质 15%、脂肪 30% 作为起点。默认热量用于维持日常活动，当天另记的运动单独加入预算。'],
+      source:'国家卫生健康委《中国居民膳食营养素参考摄入量 第1部分：宏量营养素》（WS/T 578.1）。'
+    },
+    {
+      id:'lighter', name:'温和减脂', intro:'保留主食和蛋白质，适度调整总量', ratios:[55,20,25],
+      details:['控制总量时仍保留谷物、豆类、蛋奶和蔬菜。选择瘦肉、鱼和豆制品，用蒸煮、炖焖等做法减少额外用油。',
+        '此预设采用 55% 碳水、20% 蛋白质和 25% 脂肪。只有同时有身高和体重、且成人 BMI 达到 24 时，才从估算维持量中最多下调 300 kcal。自动下调以 1500 kcal 为下限，维持估算更低时沿用维持值。300 kcal 是食记选取的温和起点。'],
+      source:'国家卫生健康委《体重管理指导原则（2024年版）》限制能量饮食部分。'
+    },
+    {
+      id:'training', name:'力量训练', intro:'为规律训练搭配主食和蛋白质', ratios:[50,25,25],
+      details:['训练日保留充足主食，每餐搭配奶、豆、蛋、鱼或瘦肉。可以把蛋白质分到几餐，也可以把主食安排在训练前后。',
+        '有体重资料时，食记用约 1.6 g/kg 蛋白质作为分配起点，根据推荐基础热量折算成整数供能比例，并限定在 15%–30%。脂肪预留 25%，其余分给碳水。体重未知时，蛋白质采用 25%。运动按记录另外计入预算。'],
+      source:'美国国立卫生研究院膳食补充剂办公室《运动与运动表现》综述中的运动人群蛋白质参考范围。预设比例由食记换算。'
+    },
+    {
+      id:'dash', name:'DASH 少盐', intro:'多选蔬果、全谷与低脂奶，少用盐', ratios:[55,18,27],
+      details:['DASH 饮食强调蔬菜、水果、全谷物和低脂奶，也包括豆类、坚果、鱼和禽肉。日常可以少放盐和咸味酱料，比较包装食品标签上的钠含量。',
+        '食记采用经典 DASH 研究使用的供能比例。选择这一方案会调整三大营养素预算。钠仍按食品实际录入的数值统计，可在日记的「营养合计」中查看。'],
+      source:'美国国立心肺血液研究所《Your Guide to Lowering Your Blood Pressure with DASH》，经典 DASH 研究营养目标。'
+    },
+    {
+      id:'mediterranean', name:'地中海饮食', intro:'以全谷、豆类、鱼和不饱和脂肪为主', ratios:[50,20,30],
+      details:['日常以蔬果、豆类、全谷物和坚果为基础，常选鱼和海鲜。做饭时可用橄榄油等植物油，减少加工肉制品。',
+        '地中海饮食主要描述食物的选择，没有统一的宏量营养素比例。食记用 50% 碳水、20% 蛋白质和 30% 脂肪来绘制进度条，可按自己的饮食习惯调整。'],
+      source:'美国心脏协会《What is the Mediterranean Diet?》。'
+    }
+  ];
+  const defaults = () => ({planId:'balanced',heightCm:null,weightKg:null,weightMode:'fixed',energyOverride:null,ratiosOverride:null});
+  const validEnergy = value => Number.isFinite(value) && value>0 && value<=30000;
+  function validateConfig(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('饮食计划格式无效。');
+    const {planId,heightCm,weightKg,weightMode,energyOverride,ratiosOverride}=input;
+    if(!plans.some(p=>p.id===planId))throw Error('无法识别饮食方案。');
+    if(!['fixed','latest'].includes(weightMode))throw Error('请选择体重来源。');
+    if(heightCm!==null&&!(Number.isFinite(heightCm)&&heightCm>0&&heightCm<=300))throw Error('请输入有效的身高（厘米），或留空。');
+    if(weightKg!==null&&!(Number.isFinite(weightKg)&&weightKg>0&&weightKg<=700))throw Error('请输入有效的体重（千克），或留空。');
+    if(energyOverride!==null&&!validEnergy(energyOverride))throw Error('每日基础热量应大于 0 且不超过 30000 kcal。');
+    if(ratiosOverride!==null&&!(Array.isArray(ratiosOverride)&&ratiosOverride.length===3&&
+       ratiosOverride.every(n=>Number.isFinite(n)&&n>=0&&n<=100)&&
+       Math.abs(ratiosOverride.reduce((a,b)=>a+b,0)-100)<0.000001))throw Error('三项供能比例的合计必须为 100%。');
+    return {planId,heightCm,weightKg,weightMode,energyOverride,ratiosOverride:ratiosOverride?.slice()??null};
+  }
+
+  function lastWeight(state,day){
+    const rows=Model.measurements(state,'weight').filter(r=>Number.isFinite(r.weight_kg)&&r.weight_kg>0);
+    // Use the most recent measurement available to that diary day. Undated
+    // initial reports are only a fallback when it has no dated measurement.
+    const inRange=rows.filter(r=>{
+      const recorded=DietClock.effectiveDay(state,r);
+      return recorded&&recorded<=day;
+    });
+    return (inRange.at(-1)||rows.filter(r=>!DietClock.effectiveDay(state,r)).at(-1))?.weight_kg??null;
+  }
+
+  function estimate(planId,height,weight){
+    if(height===null&&weight===null)return {energy:2000,method:'未填写身高和体重时，使用成人营养标签通用参考 2000 kcal。“人类平均”表示使用通用参考，全球人均实际需要量没有统一数值。'};
+    // Mifflin–St Jeor estimates resting energy. The app does not collect age
+    // or sex: use an explicit 35-year reference and the mean of the two
+    // equation intercepts. Separately logged exercise is not in this baseline.
+    const h=height??164,w=weight??64.3;
+    let energy=(10*w+6.25*h-5*35-78)*1.2;
+    if(energy<1200||h<120||w<35)return {energy:2000,method:'这组资料超出食记通用成人估算的适用范围，暂用 2000 kcal 参考值。可手动填入适合自己的每日目标。'};
+    const parts=['按 Mifflin–St Jeor 公式粗估。年龄按 35 岁，取男女公式均值，按少运动的日常活动乘 1.2。'];
+    if(height===null)parts.push('未填身高，暂用参考身高 164 cm。');
+    if(weight===null)parts.push('暂无体重，暂用参考体重 64.3 kg。');
+    if(planId==='lighter'){
+      if(height!==null&&weight!==null&&weight/(height/100)**2>=24){
+        const adjusted=Math.min(energy,Math.max(1500,energy-300));
+        parts.push('本方案从维持估算中下调约 '+Math.round(energy-adjusted)+' kcal。');
+        energy=adjusted;
+      }else parts.push('当前资料按维持热量估算。');
+    }
+    return {energy:Math.round(energy/10)*10,method:parts.join('')};
+  }
+
+  function evaluate(state,day,config){
+    config=validateConfig(config??Model.planAt(state,day)?.plan??defaults());
+    const plan=plans.find(p=>p.id===config.planId),latestWeight=lastWeight(state,day);
+    const weight=config.weightMode==='latest'?latestWeight:config.weightKg;
+    const result=estimate(plan.id,config.heightCm,weight);
+    const recommendedEnergy=result.energy;
+    let recommendedRatios=plan.ratios.slice();
+    if(plan.id==='training'&&weight!==null){
+      const protein=Math.max(15,Math.min(30,Math.round(1.6*weight*4/recommendedEnergy*100)));
+      recommendedRatios=[75-protein,protein,25];
+    }
+    const ratios=config.ratiosOverride??recommendedRatios;
+    const custom=config.ratiosOverride!==null;
+    const reference=config.heightCm===null&&weight===null&&config.energyOverride===null;
+    return {config,plan,latestWeight,weight,recommendedEnergy,baseEnergy:config.energyOverride??recommendedEnergy,
+      ratios,recommendedRatios,reference,custom,label:(custom?'自定义':plan.name)+(reference?'（人类平均）':''),method:result.method};
+  }
+  function grams(energy,ratios){
+    return ratios.map((r,i)=>energy*r/100/(i===2?9:4));
+  }
+  return {plans,defaults,validateConfig,validEnergy,evaluate,grams};
+})();
+
 const DietClock=(()=>{
   'use strict';
-  const timedTypes=new Set(['meal','weight','waist','custom_measurement']);
+  const timedTypes=new Set(['meal','weight','waist','custom_measurement','exercise']);
   const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
   const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
   const validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -972,7 +1202,7 @@ const DietClock=(()=>{
   function legacyWall(doc,r){
     const originalDay=validDay(r.diet_date)?r.diet_date:null;
     if(!timedTypes.has(r.type))return {day:originalDay,time:null,timezone:null};
-    const original=r[r.type==='meal'?'occurred_at':'measured_at'];
+    const original=r[['meal','exercise'].includes(r.type)?'occurred_at':'measured_at'];
     const precision=String(r.time_precision??'').toLowerCase();
     const dateOnly=typeof original==='string'&&validDay(original)?original:null;
     if(['day','date','day_only','date_only','unknown','unknown_time','none'].includes(precision)||
@@ -1287,6 +1517,8 @@ const Model=(()=>{
         need(validDay(x.diet_date)&&object(x.totals),`${path} 每日汇总无效`);validateNutrients(x.totals,`${path}.totals`);
       }else if(x.type==='weight'||x.type==='waist'){
         const field=x.type==='weight'?'weight_kg':'waist_cm';need((x.diet_date===null||validDay(x.diet_date))&&(x[field]===null||positive(x[field])),`${path} 测量日期或数值无效`);
+      }else if(['exercise','diet_plan'].includes(x.type)){
+        validateBudgetRecord(x,path);
       }else if(x.type==='custom_parameter'){
         need(text(x.name)&&text(x.unit),path+' 参数名称或单位无效');
       }else if(x.type==='custom_measurement'){
@@ -1302,16 +1534,16 @@ const Model=(()=>{
     const format=object(doc.format)?doc.format.schema:doc.format;
     if(format==='shiji-backup-v1'||(!own(doc,'format')&&object(doc.foodsDoc)&&object(doc.logDoc))){need(object(doc.foodsDoc)&&object(doc.logDoc),'统一备份缺少所需文档');return 'backup';}
     if(format==='food-library/1.0'||(own(doc,'foods')&&!own(doc,'records')))return 'foods';
-    if(format==='diet-log/1.0'||(own(doc,'records')&&!own(doc,'foods')))return 'records';
+    if(['diet-log/1.0','diet-log/1.1'].includes(format)||(own(doc,'records')&&!own(doc,'foods')))return 'records';
     throw new Error('无法识别 JSON 文档类型');
   }
   function validateDoc(doc,kind){
     need(object(doc)&&Array.isArray(doc[kind]),`${kind==='foods'?'食品':'日志'}文档缺少数组`);
     if(own(doc,'state'))need(object(doc.state),'文档 state 无效');
     if(kind==='foods'&&own(doc,'grouping'))need(groupingVersion(doc.grouping),'不支持的食物分组格式');
-    const expected=kind==='foods'?'food-library/1.0':'diet-log/1.0';
-    if(object(doc.format)&&own(doc.format,'schema'))need(doc.format.schema===expected,`不支持的文档版本：${doc.format.schema}`);
-    if(typeof doc.format==='string')need(doc.format===expected,`不支持的文档版本：${doc.format}`);
+    const expected=kind==='foods'?['food-library/1.0']:['diet-log/1.0','diet-log/1.1'];
+    if(object(doc.format)&&own(doc.format,'schema'))need(expected.includes(doc.format.schema),`不支持的文档版本：${doc.format.schema}`);
+    if(typeof doc.format==='string')need(expected.includes(doc.format),`不支持的文档版本：${doc.format}`);
     for(let i=0;i<doc[kind].length;i++)validateRecord(doc[kind][i],kind,`${kind}[${i}]`);
   }
   function project(arr,kind){
@@ -2166,7 +2398,7 @@ const Model=(()=>{
   }
   function recordedDays(s){
     const active=activeRecords(s),days=new Set(dayProjection(s,active).keys());
-    for(const r of active)if(!['day_summary','custom_parameter','custom_measurement'].includes(r.type)){
+    for(const r of active)if(!['day_summary','custom_parameter','custom_measurement','diet_plan'].includes(r.type)){
       const day=DietClock.effectiveDay(s,r);if(validDay(day))days.add(day);
     }
     return days;
@@ -2273,6 +2505,7 @@ const Model=(()=>{
     syncLogDates(s);
   }
   function syncLogDates(s){
+    markBudgetSchema(s);
     const l=s.logDoc.state??={},rows=activeRecords(s);
     l.meal_count=rows.filter(r=>r.type==='meal').length;
     const days=[...dayProjection(s,rows).keys()].sort().reverse();
@@ -2324,7 +2557,7 @@ const Model=(()=>{
     // Keep the original assignment for audit and older readers; annotate
     // the effective date under the exported cutoff for modern consumers.
     for(const r of copy.logDoc.records)
-      if(['meal','weight','waist','custom_measurement'].includes(r.type))r.effective_diet_date=DietClock.effectiveDay(copy,r);
+      if(['meal','weight','waist','custom_measurement','exercise'].includes(r.type))r.effective_diet_date=DietClock.effectiveDay(copy,r);
     copy.logDoc.effective_day_summaries={
       day_cutoff:DietClock.cutoff(copy),
       timezone_policy:'recorded_local_time',
@@ -2653,7 +2886,7 @@ const Model=(()=>{
   function addMeasurement(s,{day,type,value,at,wall,timeSource,notes}){
     need(['weight','waist'].includes(type)&&positive(Number(value)),'请选择测量类型并输入有效数值');const timing=recordTime(s,day,at,wall,timeSource), {time,now,details}=timing;day=timing.day;const d=s.logDoc, record={type,diet_date:day,record_id:nextId(d,'records',`next_${type}_id`,`${type}-`),[type==='weight'?'weight_kg':'waist_cm']:Number(value),measured_at:time,reported_at:now,conditions:notes||null,source:'user',...details,revision:1,status:'active'};if(type==='weight')record.measurement_kind='weighed';d.records.push(record);syncState(s);return record;
   }
-  function removeRecord(s,id,type){const record=activeRecords(s).find(x=>x.record_id===id&&['meal','weight','waist','custom_parameter','custom_measurement'].includes(x.type)&&(!type||x.type===type));if(!record)return false;replaceLatest(s.logDoc.records,record,{...clone(record),revision:rev(record,record.type)+1,status:'void',void_reason:'用户删除',updated_at:stamp()});if(record.type==='meal')updateDay(s,DietClock.effectiveDay(s,record));syncState(s);return true;}
+  function removeRecord(s,id,type){const record=activeRecords(s).find(x=>x.record_id===id&&['meal','weight','waist','custom_parameter','custom_measurement','exercise'].includes(x.type)&&(!type||x.type===type));if(!record)return false;replaceLatest(s.logDoc.records,record,{...clone(record),revision:rev(record,record.type)+1,status:'void',void_reason:'用户删除',updated_at:stamp()});if(record.type==='meal')updateDay(s,DietClock.effectiveDay(s,record));syncState(s);return true;}
 
   // Physical deletion is separate from the existing single-record void operation.
   const generatedLogState=new Set([
@@ -3185,7 +3418,73 @@ const Model=(()=>{
     }
     need(Object.keys(d.cacheFields).every(k=>undoGenerated.has(k)&&(k.startsWith('latest_')||k.startsWith('active_')||k==='recent_diet_dates')),bad);
   }
-  return {validateDoc,validateUndoDescriptor,restoreUndoDescriptor,customToken:canon,customParameters,customMeasurements,saveCustomParameter,saveCustomMeasurement,deleteCustomParameter,deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,foodByName,hasDuplicateNames,archiveDuplicateNames,foodIdentityName,nameContent,nameUpdateSelected,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
+  // A plan is an effective-dated fact, independent of the moving cutoff.
+  const budgetTypes=new Set(['diet_plan','exercise']);
+  const budgetRecordId=day=>'diet-plan-'+day.replaceAll('-','');
+  const budgetToken=row=>row==null?null:canon(row);
+  const validExerciseEnergy=value=>num(value)&&value<=Number.MAX_SAFE_INTEGER;
+  function validatePlanConfig(config){
+    const value=PlanBudget.validateConfig(config);
+    return clone(value);
+  }
+  function validateBudgetRecord(row,path){
+    if(row.type==='diet_plan'){
+      need(validDay(row.effective_from_diet_date)&&row.record_id===budgetRecordId(row.effective_from_diet_date),path+' 计划生效日期或编号无效');
+      need(object(row.plan),path+' 饮食计划无效');
+      need(same(validatePlanConfig(row.plan),row.plan),path+' 饮食计划配置无效');
+    }else if(row.type==='exercise'){
+      need(validDay(row.diet_date)&&text(row.name)&&validExerciseEnergy(row.energy_kcal)&&
+        DietClock.validWall(row.wall_time)&&validDay(row.wall_time.day),path+' 运动日期、名称或数值无效');
+      need(row.occurred_at===null||typeof row.occurred_at==='string'&&Number.isFinite(Date.parse(row.occurred_at)),path+' 运动时间无效');
+    }
+  }
+  function planAt(s,day){
+    need(validDay(day),'饮食日无效');
+    return activeRecords(s).filter(r=>r.type==='diet_plan'&&r.effective_from_diet_date<=day)
+      .sort((a,b)=>a.effective_from_diet_date.localeCompare(b.effective_from_diet_date)).at(-1)||null;
+  }
+  function putPlan(s,{day,config,expected}){
+    need(validDay(day),'饮食日无效');
+    const applicable=planAt(s,day);
+    if(expected!==undefined)need(budgetToken(applicable)===expected,'计划已变化，请重新打开编辑。');
+    const plan=validatePlanConfig(config);
+    const record_id=budgetRecordId(day);
+    const prev=project(s.logDoc.records,'records').find(r=>r.type==='diet_plan'&&r.record_id===record_id);
+    if(prev&&isActive(prev)&&same(prev.plan,plan))return prev;
+    const revision=prev?rev(prev,prev.type)+1:1,now=stamp();
+    need(Number.isSafeInteger(revision),'记录版本号超出支持范围');
+    const next={type:'diet_plan',record_id,revision,status:'active',effective_from_diet_date:day,plan,created_at:prev?.created_at||now,updated_at:now};
+    replaceLatest(s.logDoc.records,prev,next);syncState(s);return next;
+  }
+  function exercisesOn(s,day){
+    return activeRecords(s).filter(r=>r.type==='exercise'&&DietClock.effectiveDay(s,r)===day).sort((a,b)=>DietClock.compare(s,a,b));
+  }
+  function saveExercise(s,{id,expected,day,name,kcal,at,wall,timeSource}){
+    need(text(name)&&validExerciseEnergy(kcal),'请输入运动名称及有效的运动热量记录。');
+    const prev=id?activeRecords(s).find(r=>r.type==='exercise'&&r.record_id===id):null;
+    if(id)need(prev,'运动记录已删除，请重新查看。');
+    if(expected!==undefined)need(budgetToken(prev)===expected,'运动记录已变化，请重新打开编辑。');
+    const timing=recordTime(s,day,at,wall,timeSource),now=timing.now;
+    const revision=prev?rev(prev,prev.type)+1:1;
+    need(Number.isSafeInteger(revision),'记录版本号超出支持范围');
+    const row={...prev,type:'exercise',record_id:id||customId(s,'exercise'),revision,status:'active',
+      name:name.trim(),energy_kcal:kcal,diet_date:timing.day,occurred_at:timing.time,
+      reported_at:prev?.reported_at||now,...timing.details,created_at:prev?.created_at||now,updated_at:now};
+    replaceLatest(s.logDoc.records,prev,row);syncState(s);return row;
+  }
+  function deleteExercise(s,id,expected){
+    const row=activeRecords(s).find(r=>r.type==='exercise'&&r.record_id===id);
+    need(row&&(expected===undefined||budgetToken(row)===expected),'运动记录已变化，请重新确认删除。');
+    return removeRecord(s,id,'exercise');
+  }
+  function markBudgetSchema(s){
+    const doc=s.logDoc;
+    if(!doc.records.some(r=>budgetTypes.has(r.type)))return;
+    if(object(doc.format))doc.format.schema='diet-log/1.1';
+    else doc.format='diet-log/1.1';
+  }
+
+  return {validateDoc,validateUndoDescriptor,restoreUndoDescriptor,planAt,putPlan,exercisesOn,saveExercise,deleteExercise,customToken:budgetToken,customParameters,customMeasurements,saveCustomParameter,saveCustomMeasurement,deleteCustomParameter,deletionUndo,mealDeletionUndo,empty,importFiles,retrofitLegacyFoodGrouping,foodByName,hasDuplicateNames,archiveDuplicateNames,foodIdentityName,nameContent,nameUpdateSelected,setDayCutoff,migrateTime,exportLog,recordedDays,daySummaries,activeFoods,orderedFoods,foodSortMode,setFoodSortMode,moveFood,foodTree,foodGroupId,groupToken,createGroup,renameGroup,removeGroup,moveNode,setFoodGroup,activeRecords,mealsOn,measurements,summary,dietDay,periodEnergy,timeForDay,addFood,addFoods,editFood,foodEditToken,addMeal,editMeal,mealEditToken,addMeasurement,removeRecord,deletionPlan,applyDeletion,nutrientKeys,validDay,unitLabel};
 })();
 
 const JournalStore = (() => {
@@ -3423,6 +3722,20 @@ const JournalExcel=(()=>{
       }
       sheets.push({name:'自定义测量',rows:values,widths:[28,18,16,18,18,14,25,32,46,46]});
     }
+    const exerciseRows=[['所属饮食日','运动名称','记录运动热量 (kcal)','实际当地日期','当地时间','记录时区','原录入饮食日','发生时间','记录 ID','版本','状态']];
+    for(const r of records.filter(r=>r.type==='exercise').sort(byDate)){
+      const w=DietClock.wall(state,r);
+      exerciseRows.push([DietClock.effectiveDay(state,r),r.name,r.energy_kcal,w.day,w.time,w.timezone,r.diet_date,r.occurred_at,r.record_id,r.revision,r.status]);
+    }
+    if(exerciseRows.length>1)sheets.push({name:'运动记录',rows:exerciseRows,widths:[18,32,25,18,16,24,18,28,46,12,12]});
+    const planRows=[['生效饮食日','饮食计划','基础方案','身高 (cm)','参考体重 (kg)','体重来源','当日基础热量 (kcal)','热量来源','碳水供能 (%)','蛋白质供能 (%)','脂肪供能 (%)','修改时间','记录 ID','版本','状态']];
+    for(const r of records.filter(r=>r.type==='diet_plan').sort((a,b)=>a.effective_from_diet_date.localeCompare(b.effective_from_diet_date))){
+      const p=r.plan,estimate=PlanBudget.evaluate(state,r.effective_from_diet_date,p);
+      planRows.push([r.effective_from_diet_date,estimate.label,estimate.plan.name,p.heightCm,estimate.weight,
+        p.weightMode==='latest'?'沿用最新体重':'固定体重',estimate.baseEnergy,p.energyOverride===null?'方案推荐':'手动设定',
+        ...estimate.ratios,r.updated_at,r.record_id,r.revision,r.status]);
+    }
+    if(planRows.length>1)sheets.push({name:'饮食计划历史',rows:planRows,widths:[18,26,18,16,18,18,24,16,16,16,16,28,30,12,12]});
     return sheets;
   }
 
@@ -4313,7 +4626,7 @@ const Forms = (() => {
     const isKnown=v=>typeof v==='number'&&Number.isFinite(v);
     const known = nutrients.filter(([k])=>isKnown(n?.[k])||isKnown(partial?.[k]));
     if (!known.length) return '<span class="muted">暂无营养数据</span>';
-    return known.map(([k,l,u])=>'<span class="ef-nutrient"><span>'+l+'</span> <b>'+(isKnown(n?.[k])?round(n[k]):'≥'+round(partial[k]))+'</b> '+u+'</span>').join('');
+    return known.map(([k,l,u])=>'<span class="ef-nutrient"><span>'+l+'</span> <b>'+(isKnown(n?.[k])?round(n[k]):round(partial[k]))+'</b> '+u+'</span>').join('');
   }
   function preview(food, q) {
     return Object.fromEntries(Object.entries(food.nutrients_per_basis || {}).filter(([,n])=>typeof n==='number' && Number.isFinite(n)).map(([k,n])=>[k,n*q/food.basis.amount]));
@@ -4884,14 +5197,44 @@ const App = (() => {
     return '<div class="date-control"><button type="button" class="date-step" data-action="prev" aria-label="前一天">'+icon('back',17)+'</button><label class="date-label">'+icon('calendar',16)+'<span>'+esc(labelDate(day))+'</span><input id="choose-date" type="date" aria-label="选择饮食日" value="'+esc(day)+'" required></label><button type="button" class="date-step" data-action="next" aria-label="后一天">'+icon('chevron',17)+'</button></div>';
   }
   const amountText=(a,u)=> (num(a)?PortionUnits.decimal(a):'')+' '+unit(u);
-  const val=(summary,k,n=1)=>(num(summary.totals?.[k])&&summary.partial?.[k]?'≥':'')+fmt(summary.totals?.[k],n);
+  const val=(summary,k,n=1)=>fmt(summary.totals?.[k],n);
+  function budgetBar(label, amount, target, unit) {
+    const fraction=target>0?amount/target:amount>0?1:0;
+    const percent=amount==null?0:Math.min(100,Math.max(0,fraction*100));
+    const aria=amount==null?'尚未记录':fmt(amount,1)+' / '+fmt(target,1)+' '+unit;
+    return '<div class="db-track" role="progressbar" aria-label="'+esc(label)+'" aria-valuemin="0" aria-valuemax="100" '+
+      (amount==null?'':'aria-valuenow="'+Math.round(percent)+'" ')+'aria-valuetext="'+esc(aria)+'">'+
+      '<i style="width:'+percent+'%"></i></div>';
+  }
   function hero(s,count) {
-    const macros=[['protein_g','蛋白质','p'],['carbohydrate_g','碳水','c'],['fat_g','脂肪','f']];
-    const dailyLink='<button type="button" class="hero-average-link" data-action="type-energy">'+icon('trend',16)+'日均摄入</button>';
-    return '<div class="hero"><div class="hero-top"><span class="hero-caption">'+icon('fire',17)+'摄入热量</span><span class="hero-meta"><span class="hero-count">'+(count===null?'当日汇总':count+' 笔饮食')+'</span>'+dailyLink+'</span></div><div class="hero-value">'+val(s,'energy_kcal',0)+'<span>kcal</span></div><div class="hero-macros">'+macros.map(([k,t,c])=>'<div><div class="macro-label"><i class="dot '+c+'"></i>'+t+'</div><div class="macro-value">'+val(s,k)+'<small>g</small></div></div>').join('')+'</div></div>';
+    const plan=PlanBudget.evaluate(state(),day);
+    const exercise=Model.exercisesOn(state(),day).reduce((sum,r)=>sum+r.energy_kcal,0);
+    const budget=plan.baseEnergy+exercise, targets=PlanBudget.grams(budget,plan.ratios);
+    // An empty day has zero intake. With existing meals, keep truly unknown
+    // totals distinct from a measured zero; partial values are known subtotals.
+    const recorded=key=>num(s.totals[key])?s.totals[key]:(count===0&&!s.standalone?0:null);
+    const intake=recorded('energy_kcal'), left=intake===null?null:budget-intake;
+    const over=left!==null&&left<0, remaining=left===null?null:Math.abs(left);
+    const planButton='<button type="button" class="db-plan" data-action="diet-plan" aria-label="设置饮食计划：'+esc(plan.label)+'">'+
+      icon('leaf',15)+'<span>'+esc(plan.label)+'</span>'+icon('chevron',13)+'</button>';
+    const macros=[['carbohydrate_g','碳水','carb'],['protein_g','蛋白质','protein'],['fat_g','脂肪','fat']];
+    return '<section class="diary-budget" aria-label="当日饮食预算"><div class="db-energy'+(over?' db-over':'')+'">'+
+      '<div class="db-top">'+planButton+'<button type="button" class="db-average" data-action="type-energy">'+icon('trend',15)+'日均摄入</button></div>'+
+      '<div class="db-numbers"><div><span>'+(over?'超出预算':'剩余可摄入')+'</span><strong data-budget-remaining>'+fmt(remaining,1)+' <small>kcal</small></strong></div>'+
+      '<div class="db-limit"><span>当日预算</span><b data-budget-total>'+fmt(budget,1)+' <small>kcal</small></b></div></div>'+
+      budgetBar('饮食摄入进度',intake,budget,'kcal')+
+      '<div class="db-ledger"><div><span>饮食摄入 <small>'+(count===null?'汇总':count+' 笔')+'</small></span>'+
+      '<b data-intake>'+fmt(intake,1)+' <small>kcal</small></b></div>'+
+      '<button type="button" data-action="exercise-log" aria-label="运动消耗 '+esc(fmt(exercise,1))+' kcal，查看或记录运动">'+
+      '<span>运动消耗 '+icon('chevron',13)+'</span><b data-exercise-total>+'+fmt(exercise,1)+' <small>kcal</small></b></button></div></div>'+
+      '<div class="db-macros" aria-label="营养素摄入与当日目标">'+macros.map(([key,label,cls],i)=>{
+        const actual=recorded(key),target=targets[i];
+        return '<div class="db-macro db-'+cls+'"><span>'+label+'</span>'+budgetBar(label+'摄入进度',actual,target,'g')+
+          '<div><b>'+fmt(actual,1)+'</b><small> / '+fmt(target,1)+' g</small></div></div>';
+      }).join('')+'</div></section>';
   }
   function nutrientTiles(s) {
-    return '<div class="nutri-list">'+nutrients.map(([k,t,u])=>'<div><span>'+t+'</span><strong>'+val(s,k,k==='energy_kcal'||k==='sodium_mg'?0:1)+' <small>'+u+'</small></strong></div>').join('')+'</div><p class="coverage-note">— 表示未记录。带 ≥ 的数值是已知部分的小计。</p>';
+    return '<div class="nutri-list">'+nutrients.map(([k,t,u])=>'<div><span>'+t+'</span><strong>'+val(s,k,k==='energy_kcal'||k==='sodium_mg'?0:1)+' <small>'+u+'</small></strong></div>').join('')+'</div><p class="coverage-note">按已记录的数值合计，— 表示未记录。</p>';
   }
   function mealCard(r) {
     const foods=Array.isArray(r.foods)?r.foods:[];
@@ -4899,8 +5242,8 @@ const App = (() => {
     const when=ShijiTimeUI.clockLabel(state(),r);
     const sub=names.join('、')||r.time_description||'手动记录';
     const v=r.totals?.energy_kcal,kv=r.known_nutrient_subtotals?.energy_kcal;
-    return '<details class="meal-row" data-meal-id="'+esc(r.record_id)+'"><summary><span class="item-mark">'+icon('utensils',18)+'</span><span class="meal-txt"><strong>'+esc(displayMealLabel(r.meal_label))+'</strong><span>'+esc(sub)+'</span></span><span class="meal-when">'+esc(when||'')+'</span><span class="meal-energy">'+(num(v)?fmt(v,0):num(kv)?'≥'+fmt(kv,0):'—')+' <small>kcal</small></span>'+icon('down',15)+'</summary><div class="meal-detail">'+foods.map((f,index)=>{
-      const quantity=f.consumed_quantity||{},n=f.nutrients||{};
+    return '<details class="meal-row" data-meal-id="'+esc(r.record_id)+'"><summary><span class="item-mark">'+icon('utensils',18)+'</span><span class="meal-txt"><strong>'+esc(displayMealLabel(r.meal_label))+'</strong><span>'+esc(sub)+'</span></span><span class="meal-when">'+esc(when||'')+'</span><span class="meal-energy">'+(num(v)?fmt(v,0):num(kv)?fmt(kv,0):'—')+' <small>kcal</small></span>'+icon('down',15)+'</summary><div class="meal-detail">'+foods.map((f,index)=>{
+      const quantity=f.consumed_quantity||{},n={...f.known_nutrient_subtotals,...Object.fromEntries(Object.entries(f.nutrients||{}).filter(([,v])=>num(v)))};
       const portion=[quantity.amount!=null||quantity.unit?amountText(quantity.amount,quantity.unit).trim():'',f.is_estimate?'估算':''].filter(Boolean).join(' · ');
       const assumptions=f.is_estimate&&Array.isArray(f.assumptions)?f.assumptions.filter(v=>typeof v==='string'&&v.trim()).join(' '):'';
       return '<div class="detail-food" data-item-index="'+index+'"><div><b>'+esc(f.name||'未命名食物')+'</b>'+(portion?'<span>'+esc(portion)+'</span>':'')+'</div><p>'+nutrients.filter(([k])=>num(n[k])).map(([k,t,u])=>t+' '+fmt(n[k],k==='energy_kcal'?0:1)+' '+u).join(' · ')+'</p>'+(assumptions?'<p class="wrap">'+esc(assumptions)+'</p>':'')+'</div>';
@@ -5300,9 +5643,8 @@ const App = (() => {
     if(!energyDays){
       return rangeLine+empty('fire','暂无可计算的能量',foodDays?'这段时间有 '+fmt(foodDays,0)+' 天记了饮食，这些餐次的热量均未填写。':'这段时间没有饮食记录。');
     }
-    const metric=(label,average,denominator,lowerBound)=> {
-      const lower=average<Number.MAX_SAFE_INTEGER/10?Math.floor(average*10)/10:average;
-      const text=num(average)&&lowerBound?'≥ '+fmt(lower,1):fmt(average,1);
+    const metric=(label,average,denominator)=> {
+      const text=fmt(average,1);
       return '<div class="period-metric"><span>'+label+'</span><p><strong>'+text+'</strong> <small>kcal/天</small></p><span>已知能量 ÷ '+fmt(denominator,0)+' 天</span></div>';
     };
     const coverage=[];
@@ -5310,10 +5652,10 @@ const App = (() => {
     if(foodDays>energyDays)coverage.push(fmt(foodDays-energyDays,0)+' 天记了饮食但热量未知');
     if(days>foodDays)coverage.push(fmt(days-foodDays,0)+' 天未记饮食');
     return rangeLine+'<div class="period-metrics">'+
-      metric('有热量记录日的日均',recordedAverage,energyDays,partialDays>0)+
-      metric('按整个时段折算的日均',calendarAverage,days,partialDays>0||energyDays<days)+'</div>'+
+      metric('有热量记录日的日均',recordedAverage,energyDays)+
+      metric('按整个时段折算的日均',calendarAverage,days)+'</div>'+
       '<p class="period-coverage">已知能量合计 <strong>'+fmt(total,1)+' kcal</strong>，共 <strong>'+fmt(energyDays,0)+' 天</strong>有热量记录。</p>'+
-      (coverage.length?'<p class="coverage-note">'+coverage.join('，')+'。带 ≥ 的数值仅计入已知热量。</p>':'');
+      (coverage.length?'<p class="coverage-note">'+coverage.join('，')+'。</p>':'');
   }
   function energyReferenceDay(){
     return today();
@@ -5753,6 +6095,8 @@ const App = (() => {
       case 'next':day=shift(day,1);followToday=day===today();break;
       case 'today':day=today();break;
       case 'day-cutoff':followToday=followToday||day===today();ShijiTimeUI.openCutoff();return;
+      case 'diet-plan':PlanViews.open(day);return;
+      case 'exercise-log':ExerciseViews.open(day);return;
       case 'entry':Forms.entry();return;
       case 'single':Forms.entry(undefined,'manual');return;
       case 'paste':EstimateInput.open();return;
@@ -5799,6 +6143,7 @@ const App = (() => {
       date.onchange=()=>{if(/^\d{4}-\d\d-\d\d$/.test(date.value)){day=date.value;followToday=day===today();render();}};
       
     }
+    window.ExerciseViews?.refresh();
     if(page==='foods')bindFoodOrder();else $('#main').classList.remove('food-selecting');
   }
   async function start() {
@@ -5813,10 +6158,13 @@ const App = (() => {
       return true;
     });
     $('#sheet-close').innerHTML=icon('close',19);
-    $('#sheet-close').onclick=closeModal;
-    $('#sheet').addEventListener('cancel',()=>{ShijiAI.deactivate();pendingImport=null;document.body.classList.remove('modal-open');});
+    const closeSheet=()=>{if(!window.PlanViews?.close())closeModal();};
+    $('#sheet-close').onclick=closeSheet;
+    $('#sheet').addEventListener('cancel',e=>{
+      if(window.PlanViews?.back()||window.ExerciseViews?.back()){e.preventDefault();return;}
+      ShijiAI.deactivate();pendingImport=null;document.body.classList.remove('modal-open');});
     $('#sheet').addEventListener('close',()=>document.body.classList.remove('modal-open'));
-    $('#sheet').addEventListener('click',e=>{if(e.target===$('#sheet')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeModal();}});
+    $('#sheet').addEventListener('click',e=>{if(e.target===$('#sheet')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeSheet();}});
     const deletionDialog=$('#delete-dialog');
     $('#delete-cancel').onclick=()=>dismissConfirmation('cancel');
     $('#delete-accept').onclick=()=>dismissConfirmation('confirm');
@@ -7165,8 +7513,9 @@ window.BackupData=(()=>{
     const s=payload.journal,active=Model.activeRecords(s),foods=Model.activeFoods(s).length;
     const meals=active.filter(r=>r.type==='meal').length;
     const measurements=active.filter(r=>['weight','waist','custom_measurement'].includes(r.type)).length;
+    const exercises=active.filter(r=>r.type==='exercise').length,plans=active.filter(r=>r.type==='diet_plan').length;
     const cached=['latest_reported_weight_kg','latest_reported_waist_cm','active_bmr_kcal','active_tdee_kcal'].some(k=>s.logDoc.state?.[k]!=null);
-    const visibleEmpty=!(foods||meals||measurements||active.some(r=>['custom_parameter','energy_setting'].includes(r.type))||Model.daySummaries(s).length);
+    const visibleEmpty=!(foods||meals||measurements||exercises||plans||active.some(r=>['custom_parameter','energy_setting'].includes(r.type))||Model.daySummaries(s).length);
     const fs=s.foodsDoc.state||{},ls=s.logDoc.state||{};
     // Empty visible state is deliberately more conservative than empty
     // business state: trash, void revisions and tombstones remain valuable.
@@ -7178,7 +7527,7 @@ window.BackupData=(()=>{
       payload.recentlyDeleted.length||cached||meaningfulState||meaningfulPrefs||fs.sort_mode&&fs.sort_mode!=='manual'||
       fs.grouping_merge?.deleted_group_ids?.length||fs.grouping_merge?.known_food_ids?.length||
       DietClock.cutoff(s)!==DietClock.cutoff(Model.empty()));
-    return {meals,foods,measurements,empty,visibleEmpty};
+    return {meals,foods,measurements,exercises,plans,empty,visibleEmpty};
   }
   function writable(){return !!JournalStore.state&&!JournalStore.readonly&&JournalStore.mode!=='memory'&&own(JournalStore.state,LOCAL)&&!JournalStore.backupUnavailable;}
   function isFullBackup(doc){return object(doc)&&(typeof doc.format==='string'&&doc.format.startsWith('shiji-backup')||object(doc.foodsDoc)&&object(doc.logDoc));}
@@ -7325,6 +7674,7 @@ window.BackupData=(()=>{
     if(r.type==='meal')return '饮食 · '+(r.meal_label||'用餐')+' · '+(r.diet_date||'');
     if(r.type==='weight')return '体重 · '+(r.diet_date||'日期未记');
     if(r.type==='waist')return '腰围 · '+(r.diet_date||'日期未记');
+    if(r.type==='exercise')return '运动 · '+(r.name||'')+' · '+(r.diet_date||'');
     if(r.type==='custom_measurement')return '自定义测量 · '+(r.diet_date||'');
     return label;
   }
@@ -7663,13 +8013,13 @@ const BackupUI=(()=>{
   }
   async function exportCurrent(){App.toast('正在生成完整备份…');exportDoc(await api().makeFull());}
   function statsTable(p){
-    const keys=[['食物','foods'],['饮食','meals'],['测量','measurements']];
+    const keys=[['食物','foods'],['饮食','meals'],['测量','measurements'],['运动','exercises'],['饮食计划','plans']];
     return '<table class="bk-counts"><thead><tr><th>记录类别</th><th>当前本机</th><th>所选版本</th><th>精确恢复变化</th></tr></thead><tbody>'+keys.map(([name,key])=>{const a=p.currentStats[key]||0,b=p.stats[key]||0,d=b-a;return '<tr><th>'+name+'</th><td>'+a+'</td><td>'+b+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';}).join('')+'</tbody></table>';
   }
   function mergeSummary(p){
     if(p.mergeError)return String(p.mergeError.message||p.mergeError);
     const m=p.merge||{},after=m.state?db().stats({...p.payload,journal:m.state}):null;
-    return '新增 '+(m.added??0)+' · 更新 '+(m.updated??0)+' · 跳过 '+(m.skipped??0)+' · 冲突 '+(m.conflicts??0)+'。'+(after?' 合并后：食物 '+after.foods+' · 饮食 '+after.meals+' · 测量 '+after.measurements+'。':'');
+    return '新增 '+(m.added??0)+' · 更新 '+(m.updated??0)+' · 跳过 '+(m.skipped??0)+' · 冲突 '+(m.conflicts??0)+'。'+(after?' 合并后：食物 '+after.foods+' · 饮食 '+after.meals+' · 测量 '+after.measurements+' · 运动 '+after.exercises+' · 计划 '+after.plans+'。':'');
   }
   async function showPreview(doc,options={},verified){
     const p=verified||await inspect(doc,options.guard);if(!p||options.guard&&!options.guard())return false;
@@ -8150,7 +8500,7 @@ globalThis.BackupHistory = (() => {
     const keys=new Set(['format','schema_version','snapshot_id','kind','app_version','created_at','timezone','local_day','required_features','state_sha256','change_seq','reason','nonempty','timezone_offset_minutes',...(kind==='full'?['payload']:['patch','base_id','base_state_sha256'])]);
     need(Object.keys(doc).every(k=>keys.has(k)),'备份包含当前版本无法无损识别的版本头，请升级食记。','unsupported');
     need(Array.isArray(doc.required_features),'备份缺少所需格式能力说明');
-    const allowed=kind==='diff'?new Set(['cumulative-diff-v1']):new Set();
+    const allowed=new Set(['diet-plan-exercise-v1',...(kind==='diff'?['cumulative-diff-v1']:[])]);
     need(doc.required_features.every(s=>allowed.has(s)),'备份需要当前版本尚不支持的能力，请升级食记。','unsupported');
   }
   function checkHeader(doc,kind){
@@ -8159,9 +8509,17 @@ globalThis.BackupHistory = (() => {
       validDay(doc.local_day)&&typeof doc.timezone==='string'&&SHA.test(doc.state_sha256),'备份版本头无法验证');
     if(kind==='diff')need(doc.required_features.includes('cumulative-diff-v1')&&ID.test(doc.base_id)&&SHA.test(doc.base_state_sha256),'差异版本缺少基准信息');
   }
+  // Explicit feature requirement prevents earlier readers from treating
+  // exercise-only or plan-only snapshots as empty and losing their meaning.
+  function recordFeatures(p){
+    const isNew=r=>r?.type==='exercise'||r?.type==='diet_plan';
+    const records=p?.journal?.logDoc?.records||[];
+    const trash=p?.recentlyDeleted||[];
+    return records.some(isNew)||trash.some(d=>(d?.descriptor?.records?.changes||[]).some(c=>(c.old||[]).some(isNew)||(c.now||[]).some(isNew)))?['diet-plan-exercise-v1']:[];
+  }
   async function makeFull(payload,meta={}){
     need(obj(payload),'备份数据容器无效');
-    const p=clone(payload);return {...header(meta),state_sha256:await hash(p),payload:p};
+    const p=clone(payload);return {...header(meta),required_features:recordFeatures(p),state_sha256:await hash(p),payload:p};
   }
   async function decodeFull(doc){
     if(typeof doc==='string')doc=JSON.parse(doc);
@@ -8237,7 +8595,7 @@ globalThis.BackupHistory = (() => {
     const restored=applyPatch(payload,doc.patch);
     need(await hash(restored)===doc.state_sha256,'累计差异恢复后的业务数据校验失败');
     const {base_id,base_state_sha256,patch,kind,required_features,...head}=doc;
-    return {...head,kind:'full',required_features:[],payload:restored};
+    return {...head,kind:'full',required_features:recordFeatures(restored),payload:restored};
   }
   async function compressedSize(text){
     if(typeof CompressionStream!=='undefined'&&typeof Blob!=='undefined'&&typeof Response!=='undefined')try{
@@ -8530,7 +8888,7 @@ globalThis.BackupHistory = (() => {
           try{
             const baseDoc=await readBase(base),patch=buildPatch(baseDoc.payload,frozen);
             const {payload:_,...head}=full;
-            const diff={...head,kind:'diff',required_features:['cumulative-diff-v1'],base_id:base.id,base_state_sha256:base.stateSha256,patch};
+            const diff={...head,kind:'diff',required_features:['cumulative-diff-v1',...full.required_features],base_id:base.id,base_state_sha256:base.stateSha256,patch};
             const proposed=canonical(diff);
             if((await compressedSize(proposed))<0.8*(await compressedSize(text))){
               // Verify the lossless representation locally before storing it.
@@ -9385,6 +9743,371 @@ window.ShijiBackup = (() => {
   return {start,status,tick,changed,protect,enable,setup,forget,backupNow,devices,versions,years,
     openVersion,lock,repair,makeFull,continueCurrent:accept,acceptRestored:accept,
     test:async id=>{await init();known(id);return BackupTransport.call('test',{target:id});}};
+})();
+
+const PLAN_PHOTO_CREDITS={"balanced": {"title": "宫保鸡丁, HowToCook contributors", "source": "https://github.com/Anduin2017/HowToCook/blob/58c1b9af7900a9489c340bca39ef94a9a62314b1/dishes/meat_dish/%E5%AE%AB%E4%BF%9D%E9%B8%A1%E4%B8%81/%E5%AE%AB%E4%BF%9D%E9%B8%A1%E4%B8%81.jpg", "license": "The Unlicense", "licenseUrl": "https://github.com/Anduin2017/HowToCook/blob/58c1b9af7900a9489c340bca39ef94a9a62314b1/LICENSE"}, "lighter": {"title": "“-365 old school (28557332802).jpg”, terri_bateman", "source": "https://commons.wikimedia.org/wiki/File:-365_old_school_%2828557332802%29.jpg", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"}, "training": {"title": "“Roasted chicken half, Frauenstein.jpg”, Gerda Arendt", "source": "https://commons.wikimedia.org/wiki/File:Roasted_chicken_half,_Frauenstein.jpg", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"}, "dash": {"title": "“Pumpkin soup in dish with spoon.jpg”, o.tacke", "source": "https://commons.wikimedia.org/wiki/File:Pumpkin_soup_in_dish_with_spoon.jpg", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"}, "mediterranean": {"title": "“A Italian Seafood pasta.jpg”, Peachyeung316", "source": "https://commons.wikimedia.org/wiki/File:A_Italian_Seafood_pasta.jpg", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"}};
+// Offline planner: one editing session keeps the draft across all in-sheet views.
+window.PlanViews=(()=>{
+  const names=['碳水化合物','蛋白质','脂肪'];
+  const colors=['#c19b4a','#ba795a','#619b82'];
+  const esc=x=>App.esc(String(x??''));
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  let session=null;
+  const evaluate=config=>PlanBudget.evaluate(App.state,session.day,config||session.draft);
+  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const validEnergy=PlanBudget.validEnergy;
+  const format=(x,d=0)=>Number.isFinite(x)?String(Number(x.toFixed(d))):'—';
+  const bg=id=>'style="--pv-photo:url(\'plans/'+esc(id)+'.webp\')"';
+  const errorMarkup='<p class="pv-error" role="alert" hidden></p>';
+  function heading(title,view){
+    session.view=view;
+    const body=App.modal(title,session.day+' · 此饮食日起生效');
+    const wrap=document.createElement('div');wrap.className='pv';body.append(wrap);
+    wrap.innerHTML=(view==='editor'?'':'<button type="button" class="pv-back text-btn">‹ 返回'+(view==='catalog'?'目标设置':'方案列表')+'</button>');
+    if(view!=='editor')wrap.querySelector('.pv-back').onclick=()=>back();
+    return wrap;
+  }
+  function fail(wrap,message){
+    const el=wrap.querySelector('.pv-error');if(el){el.hidden=false;el.textContent=message;}else App.toast(message);
+  }
+  function clearError(wrap){
+    const el=wrap.querySelector('.pv-error');if(el){el.hidden=true;el.textContent='';}
+  }
+  async function commit(wrap,config,message,onSuccess){
+    if(!session||session.busy)return;
+    clearError(wrap);
+    let normalized;
+    try{normalized=PlanBudget.validateConfig(config);}catch(e){fail(wrap,e.message);return;}
+    const active=session,buttons=Array.from(wrap.querySelectorAll('button')),disabled=buttons.map(b=>b.disabled);
+    active.busy=true;buttons.forEach(b=>b.disabled=true);
+    try{
+      const ok=await App.mutate(s=>Model.putPlan(s,{day:active.day,config:normalized,expected:active.expected}),message);
+      if(!ok||session!==active)return;
+      const row=Model.planAt(App.state,active.day);
+      active.expected=row?Model.customToken(row):null;
+      active.draft=clone(normalized);active.original=clone(normalized);
+      active.raw=null;active.profileRaw=null;
+      onSuccess();
+    }finally{
+      active.busy=false;buttons.forEach((b,i)=>{if(b.isConnected)b.disabled=disabled[i];});
+    }
+  }
+  function currentConfig(){
+    const raw=session.raw;
+    if(!raw)return PlanBudget.validateConfig(session.draft);
+    const value=Number(raw.energy),ratios=raw.ratios.map(Number);
+    if(raw.energy.trim()===''||!validEnergy(value))throw Error('请填写有效的每日基础热量（大于 0，最多 30000 kcal）。');
+    if(raw.ratios.some(x=>x.trim()==='')||ratios.some(x=>!Number.isFinite(x)||x<0||x>100))throw Error('请输入 0–100 的三个营养比例。');
+    if(Math.abs(ratios.reduce((a,b)=>a+b,0)-100)>1e-6)throw Error('三项比例的合计必须为 100%。');
+    return PlanBudget.validateConfig({...session.draft,
+      energyOverride:raw.autoEnergy?null:value,
+      ratiosOverride:raw.presetRatios?null:ratios,
+    });
+  }
+  function editor(){
+    const e=evaluate(),wrap=heading('每日目标','editor');
+    if(!session.raw)session.raw={energy:String(e.baseEnergy),autoEnergy:session.draft.energyOverride==null,ratios:e.ratios.map(String),presetRatios:session.draft.ratiosOverride==null};
+    const raw=session.raw;
+    wrap.innerHTML=`<button type="button" class="pv-current pv-photo" ${bg(e.plan.id)} data-catalog>
+      <span><small>当前饮食方案</small><strong data-current-name>${esc(e.custom?'自定义':e.plan.name)}</strong><small data-current-intro>${e.custom?'基于 '+esc(e.plan.name):esc(e.plan.intro)}</small></span><span class="pv-arrow" aria-hidden="true">›</span></button>
+      <section class="pv-block"><div class="pv-section-head"><h3>每日基础热量</h3><button type="button" class="text-btn pv-reset" data-recommended>使用推荐热量</button></div>
+      <label class="pv-energy"><input name="energy" aria-label="每日基础热量" type="number" inputmode="decimal" step="any" min="0" max="30000" value="${esc(raw.energy)}"><span>kcal</span></label>
+      <p class="pv-note">推荐 ${format(e.recommendedEnergy)} kcal · <span data-energy-mode></span>。当天记录的运动另加。</p><p data-energy-error class="pv-note pv-bad" role="status" hidden>每日基础热量须大于 0，最多 30000 kcal。</p>
+      <p class="pv-note">${esc(e.method||'')}</p></section>
+      <section class="pv-block"><div class="pv-section-head"><h3>营养素分配</h3><button type="button" class="text-btn pv-reset" data-ratio-reset>恢复方案比例</button></div>
+      <div class="pv-macro-head"><span>营养素</span><span>热量比例</span><span>目标克数</span></div>
+      ${names.map((name,i)=>`<label class="pv-macro"><span><i style="background:${colors[i]}"></i>${name}</span><span class="pv-ratio"><input type="number" inputmode="decimal" min="0" max="100" step="any" aria-label="${name}比例" data-ratio="${i}" value="${esc(raw.ratios[i])}"><small>%</small></span><strong data-gram="${i}">—</strong></label>`).join('')}
+      <p class="pv-total" data-total aria-live="polite"></p></section>
+      ${errorMarkup}
+      <button type="button" class="btn primary full" data-save>保存每日目标</button>
+      <p class="pv-note pv-footer-note">目标从所选饮食日起生效。热量估算适用于一般成年人。</p>`;
+    const energy=wrap.querySelector('[name=energy]'),ratios=Array.from(wrap.querySelectorAll('[data-ratio]'));
+    function preview(){
+      const r=raw.ratios.map(Number),v=Number(raw.energy);
+      const valid=raw.ratios.every(x=>x.trim()!=='')&&r.every(x=>Number.isFinite(x)&&x>=0&&x<=100);
+      const total=r.reduce((a,b)=>a+b,0),remaining=100-total,complete=valid&&Math.abs(remaining)<=1e-6;
+      const sum=wrap.querySelector('[data-total]');
+      sum.classList.toggle('pv-bad',!complete);
+      sum.textContent=!valid?'请填写三个有效百分比':complete?'比例合计 100% · 已分配完成':'比例合计 '+format(total,2)+'% · '+(remaining>0?'剩余 '+format(remaining,2)+'%':'超出 '+format(-remaining,2)+'%');
+      const g=valid&&validEnergy(v)?PlanBudget.grams(v,r):null;
+      wrap.querySelectorAll('[data-gram]').forEach((el,i)=>el.textContent=g?format(g[i],1)+' g':'—');
+      wrap.querySelector('[data-energy-mode]').textContent=raw.autoEnergy?'沿用建议热量':'手动设定';
+      const custom=!raw.presetRatios;
+      wrap.querySelector('[data-current-name]').textContent=custom?'自定义':e.plan.name;
+      wrap.querySelector('[data-current-intro]').textContent=custom?'基于 '+e.plan.name:e.plan.intro;
+      wrap.querySelector('[data-energy-error]').hidden=validEnergy(v);
+      wrap.querySelector('[data-save]').disabled=!complete||!validEnergy(v);
+    }
+    energy.oninput=()=>{raw.energy=energy.value;raw.autoEnergy=false;clearError(wrap);preview();};
+    ratios.forEach((el,i)=>el.oninput=()=>{
+      raw.ratios[i]=el.value;
+      raw.presetRatios=raw.ratios.every(x=>x.trim()!=='')&&equal(raw.ratios.map(Number),e.recommendedRatios);
+      clearError(wrap);preview();
+    });
+    wrap.querySelector('[data-recommended]').onclick=()=>{raw.energy=String(e.recommendedEnergy);raw.autoEnergy=true;energy.value=raw.energy;preview();clearError(wrap);};
+    wrap.querySelector('[data-ratio-reset]').onclick=()=>{raw.ratios=e.recommendedRatios.map(String);raw.presetRatios=true;ratios.forEach((el,i)=>el.value=raw.ratios[i]);preview();clearError(wrap);};
+    wrap.querySelector('[data-catalog]').onclick=()=>{
+      try{session.draft=currentConfig();session.raw=null;catalog();}catch(err){fail(wrap,err.message);}
+    };
+    wrap.querySelector('[data-save]').onclick=()=>{
+      try{commit(wrap,currentConfig(),'已保存每日目标',()=>finish());}catch(err){fail(wrap,err.message);}
+    };
+    preview();
+  }
+  function catalog(){
+    const e=evaluate(),wrap=heading('饮食方案','catalog');
+    if(!session.profileRaw)session.profileRaw={height:String(session.draft.heightCm??''),weight:String(session.draft.weightKg??''),mode:session.draft.weightMode};
+    const raw=session.profileRaw;
+    wrap.insertAdjacentHTML('beforeend',`<section class="pv-block pv-profile">
+      <div class="pv-section-head"><h3>基础资料 <small>选填</small></h3><button type="button" class="text-btn pv-reset" data-save-profile>保存资料</button></div>
+      <div class="pv-profile-fields"><label>身高<span><input type="number" inputmode="decimal" step="any" aria-label="身高" name="height" value="${esc(raw.height)}" placeholder="选填"><small>cm</small></span></label>
+      <label>固定体重<span><input type="number" inputmode="decimal" step="any" aria-label="固定体重" name="weight" value="${esc(raw.weight)}" placeholder="选填"><small>kg</small></span></label></div>
+      <div class="pv-choice" role="group" aria-label="体重来源"><button type="button" data-mode="latest">沿用最新体重</button><button type="button" data-mode="fixed">使用固定体重</button></div>
+      <p class="pv-note">最新记录：${Number.isFinite(e.latestWeight)?format(e.latestWeight,1)+' kg':'暂无'}</p></section>
+      ${errorMarkup}
+      <div class="pv-section-head pv-catalog-head"><h3>可选饮食方案</h3></div>
+      <div class="pv-catalog">${PlanBudget.plans.map(p=>`<button type="button" data-plan="${esc(p.id)}" class="pv-photo pv-tile" ${bg(p.id)}><span><strong>${esc(p.name)}</strong><small>${esc(p.intro)}</small></span>${p.id===session.draft.planId?'<span class="pv-selected">当前基础方案</span>':'<span class="pv-arrow" aria-hidden="true">›</span>'}</button>`).join('')}</div>`);
+    const height=wrap.querySelector('[name=height]'),weight=wrap.querySelector('[name=weight]');
+    height.oninput=()=>{raw.height=height.value;clearError(wrap);};
+    weight.oninput=()=>{raw.weight=weight.value;clearError(wrap);};
+    function modes(){
+      wrap.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===raw.mode)));
+      weight.disabled=raw.mode==='latest';
+    }
+    wrap.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{raw.mode=b.dataset.mode;modes();});
+    modes();
+    wrap.querySelector('[data-save-profile]').onclick=()=>{
+      try{commit(wrap,profileConfig(),'已保存基础资料及当前目标',()=>catalog());}catch(err){fail(wrap,err.message);}
+    };
+    wrap.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{
+      try{session.draft=profileConfig();session.profileRaw=null;detail(b.dataset.plan);}catch(err){fail(wrap,err.message);}
+    });
+  }
+  function profileConfig(){
+    const raw=session.profileRaw;
+    return raw?PlanBudget.validateConfig({...session.draft,heightCm:raw.height.trim()===''?null:Number(raw.height),weightKg:raw.weight.trim()===''?null:Number(raw.weight),weightMode:raw.mode}):PlanBudget.validateConfig(session.draft);
+  }
+  function detail(id){
+    session.detailId=id;
+    const selected=evaluate(),plan=PlanBudget.plans.find(p=>p.id===id);
+    if(!plan){catalog();return;}
+    const preset={...session.draft,planId:id,ratiosOverride:null};
+    const target=evaluate(preset),active=id===session.draft.planId&&!selected.custom;
+    const wrap=heading('方案详情','detail'),energy=selected.baseEnergy;
+    const grams=PlanBudget.grams(energy,target.recommendedRatios);
+    const photo=PLAN_PHOTO_CREDITS[id];
+    wrap.insertAdjacentHTML('beforeend',`<section class="pv-photo pv-detail-hero" ${bg(plan.id)}><div><small>饮食方案</small><strong>${esc(plan.name)}</strong></div><button type="button" class="btn pv-select" data-select ${active?'disabled':''}>${active?'已选择该方案':'选择该方案'}</button></section>
+      <section class="pv-block"><div class="pv-section-head"><h3>推荐营养比例</h3></div><p class="pv-note">${'按当前每日基础热量 '+format(energy,1)+' kcal 计算'}</p>
+      ${target.recommendedRatios.map((r,i)=>`<div class="pv-bar"><div><span>${names[i]} <b>${format(r,1)}%</b></span><strong>${format(grams[i],1)} g</strong></div><div class="pv-track"><i style="width:${Math.max(0,Math.min(100,r))}%;background:${colors[i]}"></i></div></div>`).join('')}</section>
+      <section class="pv-block pv-description"><h3>方案介绍</h3>${(Array.isArray(plan.details)?plan.details:[plan.details]).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('')}${plan.source?'<div class="pv-source"><strong>参考来源</strong><p>'+esc(plan.source)+'</p></div>':''}<details class="pv-credit"><summary>图片署名</summary><p>${esc(photo.title)} · ${esc(photo.license)}。食记已裁切、调色并转为 WebP。</p><p>${esc(photo.source)}</p><p>${esc(photo.licenseUrl)}</p></details></section>${errorMarkup}`);
+    wrap.querySelector('[data-select]').onclick=()=>commit(wrap,preset,'已选择'+plan.name,()=>editor());
+  }
+  function finish(){session=null;App.closeModal();}
+  function dirty(s){
+    const original=s.original;
+    if(!equal(s.draft,original))return true;
+    if(s.raw){
+      const previous=evaluate(original),raw=s.raw;
+      if(raw.autoEnergy!==(original.energyOverride===null)||raw.presetRatios!==(original.ratiosOverride===null))return true;
+      if(raw.energy!==String(previous.baseEnergy)||!equal(raw.ratios,previous.ratios.map(String)))return true;
+    }
+    if(!s.profileRaw)return false;
+    return !equal(s.profileRaw,{height:String(original.heightCm??''),weight:String(original.weightKg??''),mode:original.weightMode});
+  }
+  async function closeRoot(){
+    if(!session||session.busy||session.confirming)return;
+    const active=session;
+    if(dirty(active)){
+      active.confirming=true;
+      try{
+        const ok=await App.confirmAction({title:'放弃未保存的目标更改？',description:'未保存的资料及目标不会应用到饮食日。',confirmLabel:'放弃更改',cancelLabel:'继续编辑'});
+        if(!ok||session!==active)return;
+      }finally{active.confirming=false;}
+    }
+    finish();
+  }
+  function back(){
+    if(!session||!document.querySelector('#sheet[open] .pv')){session=null;return false;}
+    if(session.busy)return true;
+    if(session.view==='detail')catalog();
+    else if(session.view==='catalog'){
+      const wrap=document.querySelector('#sheet .pv');
+      try{session.draft=profileConfig();session.profileRaw=null;session.raw=null;editor();}catch(err){fail(wrap,err.message);}
+    }else closeRoot();
+    return true;
+  }
+  function open(day){
+    const row=Model.planAt(App.state,day);
+    const config=PlanBudget.validateConfig(row?.plan??PlanBudget.defaults());
+    session={day,original:clone(config),draft:clone(config),expected:row?Model.customToken(row):null,busy:false,raw:null,profileRaw:null};
+    editor();
+  }
+  function close(){
+    if(!session||!document.querySelector('#sheet[open] .pv'))return false;
+    closeRoot();return true;
+  }
+  return {open,back,close};
+})();
+
+/* Day-scoped exercise records, using the same civil clock and transactional
+ * deletion/undo service as the other journal editors. */
+window.ExerciseViews=(()=>{
+  'use strict';
+  const esc=v=>App.esc(String(v??''));
+  const money=v=>App.fmt(v,2);
+  const icon=(name,size)=>App.icon(name,size);
+  let listDay=null, activeEditor=null;
+  const getList=()=>document.querySelector('#sheet[open] .exercise-list-v16');
+  const getEditor=()=>document.querySelector('#sheet[open] .exercise-editor-v16');
+
+  function renderList(host,day){
+    const rows=Model.exercisesOn(App.state,day);
+    const signature=rows.map(row=>Model.customToken(row)).join('\n');
+    if(host._signature===signature)return;
+    host._signature=signature;
+    const total=rows.reduce((sum,row)=>sum+row.energy_kcal,0);
+    host.innerHTML='<div class="exercise-total-v16"><div><span>当日运动消耗</span>'+
+      '<strong>'+esc(money(total))+' <small>kcal</small></strong></div><span class="exercise-count-v16">'+rows.length+' 笔记录</span></div>'+
+      (rows.length?'<div class="exercise-rows-v16" aria-label="运动记录">'+rows.map(row=>{
+        const clock=ShijiTimeUI.clockLabel(App.state,row)||'时间未指定';
+        return '<button class="exercise-row-v16" type="button" data-exercise-id="'+esc(row.record_id)+'">'+
+          '<span class="exercise-row-title"><strong>'+esc(row.name)+'</strong><small>'+icon('clock',13)+esc(clock)+'</small></span>'+
+          '<span class="exercise-row-energy">'+esc(money(row.energy_kcal))+' <small>kcal</small></span>'+icon('chevron',16)+'</button>';
+      }).join('')+'</div>':'<div class="exercise-empty-v16"><strong>暂无运动记录</strong><p>新增本日已完成的运动记录。</p></div>')+
+      '<button type="button" class="btn primary full exercise-add-v16">'+icon('plus',19)+'新增运动</button>';
+    host.onclick=e=>{
+      if(e.target.closest('.exercise-add-v16'))return edit(day,null);
+      const hit=e.target.closest('[data-exercise-id]');
+      if(!hit)return;
+      const row=Model.exercisesOn(App.state,day).find(r=>r.record_id===hit.dataset.exerciseId);
+      if(!row){renderList(host,day);App.toast('该运动记录已变化，请重新查看。');return;}
+      edit(day,row);
+    };
+  }
+  function open(day=App.day){
+    if(!Model.validDay(day)){App.toast('饮食日无效。');return false;}
+    listDay=day;activeEditor=null;
+    const body=App.modal('运动记录',day+' · 饮食日');
+    const host=document.createElement('section');
+    host.className='exercise-list-v16';
+    body.append(host);renderList(host,day);
+    return true;
+  }
+  function refresh(){
+    const host=getList();
+    if(host&&listDay)renderList(host,listDay);
+  }
+  function back(){
+    if(!getEditor()||!activeEditor)return false;
+    if(!activeEditor.busy)open(activeEditor.listDay);
+    return true;
+  }
+
+  function edit(day,original){
+    const state=App.state,cutoff=DietClock.cutoff(state),openedAt=new Date();
+    const oldDay=original?DietClock.effectiveDay(state,original):day;
+    const initial=original?{day:oldDay,at:original.occurred_at,wall:DietClock.wall(state,original),timeSource:original.time_source||'user'}:
+      DietClock.fromDietSelection(state,day,null,openedAt);
+    const expected=original?Model.customToken(original):undefined;
+    const initialTime=initial.wall.time||'';
+    const body=App.modal(original?'编辑运动':'新增运动','记录已完成的运动及其消耗热量。');
+    body.innerHTML='<form class="ef-form exercise-editor-v16" novalidate>'+
+      '<label class="field ef-field"><span>运动名称</span><input type="text" name="name" autocomplete="off" required placeholder="例如：散步" value="'+esc(original?.name)+'"></label>'+
+      '<label class="field ef-field"><span>消耗热量（kcal）</span><input type="text" inputmode="decimal" name="kcal" required autocomplete="off" placeholder="填写运动记录值" value="'+esc(original?.energy_kcal)+'"></label>'+
+      '<section class="ef-meal-edit-meta exercise-date-v16">'+
+        '<div class="exercise-date-grid-v16"><label class="field ef-field"><span>所属饮食日</span><input type="date" name="day" required value="'+esc(oldDay)+'"></label>'+
+        '<label class="field ef-field"><span>时间</span><input type="time" name="time" '+(original&&!initialTime?'':'required')+' value="'+esc(initialTime)+'" aria-describedby="exercise-time-hint"></label></div>'+
+        '<p class="ef-hint" id="exercise-time-hint" aria-live="polite"></p></section>'+
+      '<p class="ef-error" role="alert" hidden></p>'+
+      '<div class="exercise-editor-actions-v16"><button type="button" class="btn secondary" data-back>返回</button><button type="submit" class="btn primary">保存运动</button></div>'+
+      (original?'<button type="button" class="text-btn danger exercise-delete-v16" data-delete>'+icon('trash',17)+'删除运动记录</button>':'')+
+      '</form>';
+    const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('.ef-error');
+    const ctx={listDay:day,busy:false};
+    activeEditor=ctx;
+    let explicitTime=Boolean(original), defaultTiming=initial;
+    function isMounted(){return form.isConnected&&getEditor()===form&&activeEditor===ctx;}
+    function feedback(message=''){
+      error.textContent=message;error.hidden=!message;
+    }
+    function busy(flag){
+      ctx.busy=flag;
+      for(const control of form.querySelectorAll('button,input'))control.disabled=flag;
+    }
+    function updateHint(){
+      const value=fields.time.value;
+      form.querySelector('#exercise-time-hint').textContent=value?ShijiTimeUI.mealHint(App.state,value):'未指定时间；仅保留所属饮食日。';
+    }
+    function applyDefault(){
+      if(explicitTime||!Model.validDay(fields.day.value))return;
+      defaultTiming=DietClock.fromDietSelection(App.state,fields.day.value,null,new Date());
+      fields.time.value=defaultTiming.wall.time;
+    }
+    fields.day.addEventListener('input',()=>{try{applyDefault();}catch(err){feedback(err.message);}updateHint();});
+    fields.time.addEventListener('input',()=>{explicitTime=true;updateHint();});
+    updateHint();
+    form.querySelector('[data-back]').onclick=back;
+
+    function timingFor(s,selectedDay,selectedTime){
+      if(DietClock.cutoff(s)!==cutoff)throw Error('换日时间已变化，请返回后重新打开。');
+      // Name/energy edits must never reinterpret an imported or travel-time
+      // record in a new device timezone, nor invent a previously absent time.
+      if(original){
+        if(selectedDay===oldDay&&selectedTime===initialTime)return initial;
+        return {...DietClock.editedMealWall(s,original,selectedDay,selectedTime||null),timeSource:'user'};
+      }
+      // Capture the default at editor/date selection, not when Save happens.
+      if(!explicitTime&&selectedDay===defaultTiming.day&&selectedTime===defaultTiming.wall.time)return defaultTiming;
+      return {...DietClock.fromDietSelection(s,selectedDay,selectedTime),timeSource:'user'};
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();if(ctx.busy||!isMounted())return;
+      feedback();
+      try{
+        const name=fields.name.value.trim(),raw=fields.kcal.value.trim(),kcal=Number(raw);
+        const selectedDay=fields.day.value, selectedTime=fields.time.value;
+        if(!name){fields.name.focus();throw Error('请填写运动名称。');}
+        if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||!Number.isFinite(kcal)||kcal<0||kcal>Number.MAX_SAFE_INTEGER){fields.kcal.focus();throw Error('请填写有效的非负运动热量。');}
+        if(!Model.validDay(selectedDay)){fields.day.focus();throw Error('请选择有效的饮食日。');}
+        if(!selectedTime&&(!original||initialTime)){fields.time.focus();throw Error('请选择运动时间。');}
+        const timing=timingFor(App.state,selectedDay,selectedTime);
+        busy(true);
+        let failure;
+        const ok=await App.mutate(s=>{
+          try{
+            if(DietClock.cutoff(s)!==cutoff)throw Error('换日时间已变化，请返回后重新打开。');
+            return Model.saveExercise(s,{id:original?.record_id,expected,name,kcal,...timing});
+          }catch(err){failure=err;throw err;}
+        },original?'运动修改已保存':'运动已保存');
+        if(!isMounted())return;
+        if(ok)open(day);
+        else {busy(false);feedback(failure?.message||'保存失败，请重试。');}
+      }catch(err){if(isMounted()){busy(false);feedback(err.message||'保存失败，请重试。');}}
+    };
+    const del=form.querySelector('[data-delete]');
+    if(del)del.onclick=async()=>{
+      if(ctx.busy||!isMounted())return;
+      feedback();busy(true);
+      try{
+        const accepted=await App.confirmDeletion({
+          title:'删除「'+original.name+'」？',
+          description:[oldDay,ShijiTimeUI.clockLabel(App.state,original),money(original.energy_kcal)+' kcal'].filter(Boolean).join(' · '),
+          note:'删除后可短暂撤销，也可在最近删除中找回。'
+        });
+        if(!isMounted())return;
+        if(!accepted){busy(false);return;}
+        let failure;
+        const ok=await App.mutate(s=>{
+          try{return Model.deleteExercise(s,original.record_id,expected);}
+          catch(err){failure=err;throw err;}
+        },'运动记录已删除',{label:'已删除运动记录'});
+        if(!isMounted())return;
+        if(ok)open(day);
+        else {busy(false);feedback(failure?.message||'删除失败，请重试。');}
+      }catch(err){if(isMounted()){busy(false);feedback(err.message||'删除失败，请重试。');}}
+    };
+  }
+  return {open,back,refresh};
 })();
 
 App.start().then(()=>{ShijiBackup.start();BackupUI.start();ShijiUpdates.start();}).catch(error=>{

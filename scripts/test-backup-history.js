@@ -39,6 +39,27 @@ function memory(){
 
   const m=memory(),h=H.open(m.io,'device-test-source');
   const data={journal:{foodsDoc:{foods:Array.from({length:50},(_,i)=>({food_id:'F'+i,rev:1,opaque:crypto.createHash('sha512').update(String(i)).digest('hex').repeat(8)}))},logDoc:{records:[{type:'meal',record_id:'M1',value:0},{type:'meal',record_id:'M1',revision:2,value:null}]}},prefs:{day:'2025-01-31'}};
+  const feature='diet-plan-exercise-v1', nf=structuredClone(data);
+  nf.journal.logDoc.records.push({type:'exercise',record_id:'E1'},{type:'diet_plan',record_id:'D1'});
+  const withRecords=await H.makeFull(nf,{timezone:'UTC'});
+  assert.deepEqual(withRecords.required_features,[feature]);
+  assert.deepEqual(await H.decodeFull(withRecords),nf);
+  const onlyTrash={journal:{logDoc:{records:[]}},recentlyDeleted:[{descriptor:{records:{changes:[{old:[{type:'exercise'}],now:[]}]}}}]};
+  assert.deepEqual((await H.makeFull(onlyTrash,{timezone:'UTC'})).required_features,[feature]);
+  const featureMemory=memory(),featureHistory=H.open(featureMemory.io,'feature-source');
+  await featureHistory.save(data,featureMemory.date('2025-01-31T08:00:00Z',{id:'base'}));
+  const change=await featureHistory.save(nf,featureMemory.date('2025-01-31T10:00:00Z',{id:'feature'}));
+  assert.equal(change.kind,'diff');
+  const diffDoc=JSON.parse(featureMemory.entries.get('feature-source/'+change.path).text);
+  assert.deepEqual(diffDoc.required_features,['cumulative-diff-v1',feature]);
+  const restoredFeature=await featureHistory.restore('feature');
+  assert.deepEqual(restoredFeature.required_features,[feature]);
+  assert.deepEqual(restoredFeature.payload,nf);
+  featureMemory.date('2025-02-01T01:00:00Z');await featureHistory.maintain();
+  const sealedFeature=await featureHistory.restore((await featureHistory.listMonthly(2025))[0].id);
+  assert.deepEqual(sealedFeature.required_features,[feature]);
+  assert.deepEqual(sealedFeature.payload,nf);
+
   const p1=structuredClone(data);p1.journal.foodsDoc.foods[0].name='a';
   const p2=structuredClone(p1);p2.journal.foodsDoc.foods[0].name='b';
   const p3=structuredClone(p2);p3.journal.logDoc.records.splice(1,1);p3.journal.foodsDoc.foods.reverse();

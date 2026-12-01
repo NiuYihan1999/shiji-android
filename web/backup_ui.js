@@ -261,13 +261,13 @@ const BackupUI=(()=>{
   }
   async function exportCurrent(){App.toast('正在生成完整备份…');exportDoc(await api().makeFull());}
   function statsTable(p){
-    const keys=[['食物','foods'],['饮食','meals'],['测量','measurements']];
+    const keys=[['食物','foods'],['饮食','meals'],['测量','measurements'],['运动','exercises'],['饮食计划','plans']];
     return '<table class="bk-counts"><thead><tr><th>记录类别</th><th>当前本机</th><th>所选版本</th><th>精确恢复变化</th></tr></thead><tbody>'+keys.map(([name,key])=>{const a=p.currentStats[key]||0,b=p.stats[key]||0,d=b-a;return '<tr><th>'+name+'</th><td>'+a+'</td><td>'+b+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';}).join('')+'</tbody></table>';
   }
   function mergeSummary(p){
     if(p.mergeError)return String(p.mergeError.message||p.mergeError);
     const m=p.merge||{},after=m.state?db().stats({...p.payload,journal:m.state}):null;
-    return '新增 '+(m.added??0)+' · 更新 '+(m.updated??0)+' · 跳过 '+(m.skipped??0)+' · 冲突 '+(m.conflicts??0)+'。'+(after?' 合并后：食物 '+after.foods+' · 饮食 '+after.meals+' · 测量 '+after.measurements+'。':'');
+    return '新增 '+(m.added??0)+' · 更新 '+(m.updated??0)+' · 跳过 '+(m.skipped??0)+' · 冲突 '+(m.conflicts??0)+'。'+(after?' 合并后：食物 '+after.foods+' · 饮食 '+after.meals+' · 测量 '+after.measurements+' · 运动 '+after.exercises+' · 计划 '+after.plans+'。':'');
   }
   async function showPreview(doc,options={},verified){
     const p=verified||await inspect(doc,options.guard);if(!p||options.guard&&!options.guard())return false;

@@ -1,0 +1,26 @@
+.exercise-list-v16{display:grid;gap:14px;min-width:0}
+.exercise-total-v16{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px;background:#edf5ee;border:1px solid #dce9df;border-radius:14px}
+.exercise-total-v16>div{display:grid;gap:3px;min-width:0;color:var(--green);font-weight:650}
+.exercise-total-v16>div>span,.exercise-count-v16{font-size:13px;color:var(--muted)}
+.exercise-total-v16 strong{font-size:26px;line-height:1.1;overflow-wrap:anywhere}
+.exercise-total-v16 strong small{font-size:13px;font-weight:500}
+.exercise-count-v16{flex:none}
+.exercise-rows-v16{display:grid;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.exercise-row-v16{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 16px;align-items:center;text-align:left;gap:8px;padding:12px 11px;min-height:64px;color:var(--ink);background:white}
+.exercise-row-v16:not(:last-child){border-bottom:1px solid var(--line)}
+.exercise-row-v16:active,.exercise-row-v16:hover{background:#eef5ef}
+.exercise-row-v16:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.exercise-row-title{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.exercise-row-title strong{font-size:15px;font-weight:650}
+.exercise-row-title small{display:flex;gap:4px;align-items:center;color:var(--muted);font-size:12px}
+.exercise-row-energy{text-align:right;font-weight:650;color:var(--green);font-size:15px;overflow-wrap:anywhere;max-width:105px}
+.exercise-row-energy small{font-size:11px;font-weight:500;color:var(--muted)}
+.exercise-row-v16>.ic{color:var(--muted)}
+.exercise-empty-v16{padding:20px 12px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.exercise-empty-v16 strong{display:block;color:var(--ink);font-size:15px;margin-bottom:5px}
+.exercise-empty-v16 p{font-size:13px;margin:0}
+.exercise-date-grid-v16{min-width:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:9px}
+.exercise-date-grid-v16 input{padding:9px 8px}
+.exercise-editor-actions-v16{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+.exercise-delete-v16{justify-self:center;color:#a44631}
+@media(max-width:350px){.exercise-date-grid-v16{grid-template-columns:minmax(0,1fr)}.exercise-row-energy{max-width:86px}.exercise-total-v16{padding:12px}}

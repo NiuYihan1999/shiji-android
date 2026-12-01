@@ -28,6 +28,8 @@ from estimate_portions_v14 import enhance as enhance_estimate_portions
 from export_v14 import enhance as enhance_workbook
 from backup_data_patch import enhance as enhance_backup_data
 from backup_ui_patch import enhance as enhance_backup_ui
+from budget_records_v16 import enhance as enhance_budget_records
+from budget_ui_v16 import enhance as enhance_budget_ui
 
 ROOT = Path(__file__).resolve().parent
 
@@ -157,6 +159,7 @@ def build(base, output):
     h = enhance_workbook(h)
     h = enhance_backup_data(h)
     h = enhance_backup_ui(h)
+    h = enhance_budget_records(h)
     # Android bundles the journal locally. Storage failures use the journal's
     # global warning banner, shared by all four tabs.
     start = h.index("  let offlineStatus=")
@@ -175,6 +178,7 @@ def build(base, output):
     scripts = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in components)
     h = replace(h, entry, scripts + '\nApp.start().then(()=>{ShijiBackup.start();BackupUI.start();ShijiUpdates.start();})')
     output.parent.mkdir(parents=True, exist_ok=True)
+    h = enhance_budget_ui(h)
     output.write_text(h, encoding='utf-8')
 
 

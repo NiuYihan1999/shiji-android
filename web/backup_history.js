@@ -109,7 +109,7 @@ globalThis.BackupHistory = (() => {
     const keys=new Set(['format','schema_version','snapshot_id','kind','app_version','created_at','timezone','local_day','required_features','state_sha256','change_seq','reason','nonempty','timezone_offset_minutes',...(kind==='full'?['payload']:['patch','base_id','base_state_sha256'])]);
     need(Object.keys(doc).every(k=>keys.has(k)),'备份包含当前版本无法无损识别的版本头，请升级食记。','unsupported');
     need(Array.isArray(doc.required_features),'备份缺少所需格式能力说明');
-    const allowed=kind==='diff'?new Set(['cumulative-diff-v1']):new Set();
+    const allowed=new Set(['diet-plan-exercise-v1',...(kind==='diff'?['cumulative-diff-v1']:[])]);
     need(doc.required_features.every(s=>allowed.has(s)),'备份需要当前版本尚不支持的能力，请升级食记。','unsupported');
   }
   function checkHeader(doc,kind){
@@ -118,9 +118,17 @@ globalThis.BackupHistory = (() => {
       validDay(doc.local_day)&&typeof doc.timezone==='string'&&SHA.test(doc.state_sha256),'备份版本头无法验证');
     if(kind==='diff')need(doc.required_features.includes('cumulative-diff-v1')&&ID.test(doc.base_id)&&SHA.test(doc.base_state_sha256),'差异版本缺少基准信息');
   }
+  // Explicit feature requirement prevents earlier readers from treating
+  // exercise-only or plan-only snapshots as empty and losing their meaning.
+  function recordFeatures(p){
+    const isNew=r=>r?.type==='exercise'||r?.type==='diet_plan';
+    const records=p?.journal?.logDoc?.records||[];
+    const trash=p?.recentlyDeleted||[];
+    return records.some(isNew)||trash.some(d=>(d?.descriptor?.records?.changes||[]).some(c=>(c.old||[]).some(isNew)||(c.now||[]).some(isNew)))?['diet-plan-exercise-v1']:[];
+  }
   async function makeFull(payload,meta={}){
     need(obj(payload),'备份数据容器无效');
-    const p=clone(payload);return {...header(meta),state_sha256:await hash(p),payload:p};
+    const p=clone(payload);return {...header(meta),required_features:recordFeatures(p),state_sha256:await hash(p),payload:p};
   }
   async function decodeFull(doc){
     if(typeof doc==='string')doc=JSON.parse(doc);
@@ -196,7 +204,7 @@ globalThis.BackupHistory = (() => {
     const restored=applyPatch(payload,doc.patch);
     need(await hash(restored)===doc.state_sha256,'累计差异恢复后的业务数据校验失败');
     const {base_id,base_state_sha256,patch,kind,required_features,...head}=doc;
-    return {...head,kind:'full',required_features:[],payload:restored};
+    return {...head,kind:'full',required_features:recordFeatures(restored),payload:restored};
   }
   async function compressedSize(text){
     if(typeof CompressionStream!=='undefined'&&typeof Blob!=='undefined'&&typeof Response!=='undefined')try{
@@ -489,7 +497,7 @@ globalThis.BackupHistory = (() => {
           try{
             const baseDoc=await readBase(base),patch=buildPatch(baseDoc.payload,frozen);
             const {payload:_,...head}=full;
-            const diff={...head,kind:'diff',required_features:['cumulative-diff-v1'],base_id:base.id,base_state_sha256:base.stateSha256,patch};
+            const diff={...head,kind:'diff',required_features:['cumulative-diff-v1',...full.required_features],base_id:base.id,base_state_sha256:base.stateSha256,patch};
             const proposed=canonical(diff);
             if((await compressedSize(proposed))<0.8*(await compressedSize(text))){
               // Verify the lossless representation locally before storing it.

@@ -58,8 +58,9 @@ window.BackupData=(()=>{
     const s=payload.journal,active=Model.activeRecords(s),foods=Model.activeFoods(s).length;
     const meals=active.filter(r=>r.type==='meal').length;
     const measurements=active.filter(r=>['weight','waist','custom_measurement'].includes(r.type)).length;
+    const exercises=active.filter(r=>r.type==='exercise').length,plans=active.filter(r=>r.type==='diet_plan').length;
     const cached=['latest_reported_weight_kg','latest_reported_waist_cm','active_bmr_kcal','active_tdee_kcal'].some(k=>s.logDoc.state?.[k]!=null);
-    const visibleEmpty=!(foods||meals||measurements||active.some(r=>['custom_parameter','energy_setting'].includes(r.type))||Model.daySummaries(s).length);
+    const visibleEmpty=!(foods||meals||measurements||exercises||plans||active.some(r=>['custom_parameter','energy_setting'].includes(r.type))||Model.daySummaries(s).length);
     const fs=s.foodsDoc.state||{},ls=s.logDoc.state||{};
     // Empty visible state is deliberately more conservative than empty
     // business state: trash, void revisions and tombstones remain valuable.
@@ -71,7 +72,7 @@ window.BackupData=(()=>{
       payload.recentlyDeleted.length||cached||meaningfulState||meaningfulPrefs||fs.sort_mode&&fs.sort_mode!=='manual'||
       fs.grouping_merge?.deleted_group_ids?.length||fs.grouping_merge?.known_food_ids?.length||
       DietClock.cutoff(s)!==DietClock.cutoff(Model.empty()));
-    return {meals,foods,measurements,empty,visibleEmpty};
+    return {meals,foods,measurements,exercises,plans,empty,visibleEmpty};
   }
   function writable(){return !!JournalStore.state&&!JournalStore.readonly&&JournalStore.mode!=='memory'&&own(JournalStore.state,LOCAL)&&!JournalStore.backupUnavailable;}
   function isFullBackup(doc){return object(doc)&&(typeof doc.format==='string'&&doc.format.startsWith('shiji-backup')||object(doc.foodsDoc)&&object(doc.logDoc));}
@@ -218,6 +219,7 @@ window.BackupData=(()=>{
     if(r.type==='meal')return '饮食 · '+(r.meal_label||'用餐')+' · '+(r.diet_date||'');
     if(r.type==='weight')return '体重 · '+(r.diet_date||'日期未记');
     if(r.type==='waist')return '腰围 · '+(r.diet_date||'日期未记');
+    if(r.type==='exercise')return '运动 · '+(r.name||'')+' · '+(r.diet_date||'');
     if(r.type==='custom_measurement')return '自定义测量 · '+(r.diet_date||'');
     return label;
   }

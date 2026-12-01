@@ -4,7 +4,13 @@
 
 ## 在手机上使用
 
-已安装安卓版时，直接打开 APK，按系统提示更新。版本号为 1.5.2，versionCode 为 11，沿用原包名、签名和私有存储。
+已安装安卓版时，直接打开 APK，按系统提示更新。版本号为 1.6.0，versionCode 为 12，沿用原包名、签名和私有存储。
+
+日记顶部显示已摄入、剩余可摄入和当日预算，以及碳水、蛋白质、脂肪各自已记录和目标的克数。点「运动消耗」可以分次补记、修改或删除运动。每一笔消耗都加到所选饮食日的预算中。比如基础目标 1800 kcal，运动 300 kcal，当天预算就是 2100 kcal。若碳水占 50%，目标随之变为 262.5 g。
+
+点左上角的方案名，可以调整每日基础热量或三项供能比例，分别一键恢复推荐值。点照片可以设置身高、固定体重或沿用饮食日当时的最新测量，浏览日常均衡、温和减脂、力量训练、DASH 少盐、地中海五种方案。资料、图片及推荐规则均可离线使用。自设热量保留方案名，调整比例后显示「自定义」。修改从当前选中的饮食日起生效。计划和运动都随完整备份、饮食记录 JSON 和 Excel 导出。
+
+资料全空且使用推荐热量时，名称后的「人类平均」表示按营养标签通用成人参考值 2000 kcal 起步。填写资料后，食记以 Mifflin–St Jeor 公式估算，采用 35 岁、男女公式均值和低活动系数 1.2。只填一项时用 164 cm 或 64.3 kg 补足另一项。方案详情说明各个比例及热量调整的依据。[营养标签参考值](https://www.fda.gov/food/nutrition-facts-label/how-understand-and-use-nutrition-facts-label) · [估算公式原文](https://pubmed.ncbi.nlm.nih.gov/2305711/) · [中国居民调查](https://www.xinhuanet.com/politics/2020-12/24/c_1126899999.htm)
 
 在日记页右下点「AI 估算」，确认打开浏览器即可用 ChatGPT 登录。在估算面板中，可以让食记自动选择模型和推理强度，也可以按账号当前支持的选项指定。手选模型和该模型的档位会保存在本机。面板显示准备使用的模型及档位，核对页还会展示服务返回的模型信息。目录或回包缺少档位时，会标明可确认的信息。
 
@@ -62,7 +68,7 @@ bash build-apk.sh . ./out/食记.apk "/路径/更新签名备份/食记更新签
 
 ## 发布更新
 
-正式版以版本号命名，如 `dist/Shiji-1.5.2.apk` 和标签 `v1.5.2`。公开项目包括源代码、界面资源、构建脚本、签名校验和已签名的 APK。签名文件和密码由维护者单独保管。
+正式版以版本号命名，如 `dist/Shiji-1.6.0.apk` 和标签 `v1.6.0`。公开项目包括源代码、界面资源、构建脚本、签名校验和已签名的 APK。签名文件和密码由维护者单独保管。
 
 维护者在 `main` 上修改并审阅源代码，提高 Manifest 中的两个版本号。用原签名执行以下命令，脚本会重新生成界面、构建、验证、提交并推送该版本。
 
@@ -86,6 +92,7 @@ bash scripts/publish-release.sh
 | `web/build.py`、`prepare-ui.py` | 把安卓交互接入原界面，重建随 APK 分发的 `assets/index.html` |
 | `web/trends_v13.*`、`web/ui_v13.*`、`web/undo*v13.*` | 趋势范围、时间滚轮、数据页与删除撤销 |
 | `web/*v14.*` | 餐次日期和分类编辑、分量换算、同名冲突处理、自定义测量、估算提示词和表格导出 |
+| `web/*v16.*`、`app/src/main/assets/plans/` | 日记预算、饮食方案、运动记录及[方案配图署名](app/src/main/assets/plans/credits.md) |
 | `web/ai_session_v13.py`、`EstimateSessions.java`、`EstimateService.java` | 恢复估算草稿、后台接收和核对保存 |
 | `web/backup_*.js`、`web/backup_*patch.py`、`web/backup_ui.css` | 完整/累计差异备份、保留规则、恢复预览、调度、最近删除和备份界面 |
 | `BackupNative.java`、`BackupDav.java`、`BackupHttp.java`、`BackupLocal.java`、`BackupCredentials.java`、`BackupBridgeTransfer.java`、`BackupChunkBuffer.java` | 原生 HTTPS WebDAV、应用私有目录存储、凭据保护与界面桥接 |
