@@ -43,25 +43,34 @@ def enhance(h):
     function choose(o) {
       if(selected?.food_id===o.food_id)return;
       selected=JSON.parse(JSON.stringify(o));
-      const options=PortionUnits.choices(selected);pickedUnit=options[0].unit;
+      const basis=selected.basis;
+      const options=[
+        {label:'一份基准',unit:basis.unit,default_amount:basis.amount},
+        {label:'半份基准',unit:basis.unit,default_amount:basis.amount/2},
+        ...PortionUnits.normalize(selected)
+      ].filter(row=>row.default_amount>0);
+      pickedUnit=basis.unit;
       pick.hidden=false;
-      pick.innerHTML='<div class="ef-section-title"><h3>'+esc(o.name)+'</h3><small>基准：'+round(o.basis.amount)+' '+esc(unitLabel(o.basis.unit))+'</small></div>'+
+      pick.innerHTML='<div class="ef-section-title"><h3>'+esc(o.name)+'</h3><small>基准：'+esc(PortionUnits.decimal(basis.amount))+' '+esc(unitLabel(basis.unit))+'</small></div>'+
         '<label class="field ef-field"><span>实际食用量</span><span class="ef-number-wrap"><input name="portion" inputmode="decimal" aria-label="实际食用量" value="'+esc(PortionUnits.decimal(o.basis.amount))+'"><small class="ef-unit ef-picked-unit">'+esc(unitLabel(o.basis.unit))+'</small></span></label>'+
-        '<div class="ef-chips" role="group" aria-label="食用单位">'+options.map((row,i)=>'<button type="button" data-portion-choice="'+i+'" aria-pressed="'+String(i===0)+'">'+(i===0?'一份基准 · ':'')+esc(PortionUnits.decimal(row.default_amount))+' '+esc(unitLabel(row.unit))+'</button>').join('')+'</div>'+
+        '<div class="ef-chips" role="group" aria-label="快捷选择食用量">'+options.map((row,i)=>'<button type="button" data-portion-choice="'+i+'" aria-pressed="false">'+(row.label?esc(row.label)+' · ':'')+esc(PortionUnits.decimal(row.default_amount))+' '+esc(unitLabel(row.unit))+'</button>').join('')+'</div>'+
         '<div class="ef-preview" aria-live="polite"></div><button class="btn secondary ef-add" type="button" data-act="addFood">'+App.icon('plus',18)+' 加入本餐</button>';
+      const buttons=pick.querySelectorAll('[data-portion-choice]');
       function update() {
+        let quantity;
         try{
-          const n=amount(form.elements.portion.value,'实际食用量：'),r=PortionUnits.ratio(selected,n,pickedUnit);
+          quantity=amount(form.elements.portion.value,'实际食用量：');
+          const r=PortionUnits.ratio(selected,quantity,pickedUnit);
           pick.querySelector('.ef-preview').innerHTML=nutrientSummary(PortionUnits.scaleMap(selected.nutrients_per_basis,r),PortionUnits.scaleMap(selected.known_nutrient_subtotals,r));
         }catch(e){pick.querySelector('.ef-preview').textContent=e.message;}
+        buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(options[i].unit===pickedUnit&&options[i].default_amount===quantity)));
       }
       form.elements.portion.addEventListener('input',update);
-      pick.querySelectorAll('[data-portion-choice]').forEach(btn=>btn.addEventListener('click',()=>{
-        const row=options[Number(btn.dataset.portionChoice)];
+      buttons.forEach((btn,i)=>btn.addEventListener('click',()=>{
+        const row=options[i];
         pickedUnit=row.unit;form.elements.portion.value=PortionUnits.decimal(row.default_amount);
         pick.querySelector('.ef-picked-unit').textContent=unitLabel(pickedUnit);
-        pick.querySelectorAll('[data-portion-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
-        update();
+        clearError(body);update();
       }));
       update();foodList();
     }
