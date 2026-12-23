@@ -9,11 +9,11 @@
       openDataSections.add(menu.dataset.dataSection);
     }
   }
-  function dataSection(key, title, cls = '', description = '') {
+  function dataSection(key, title, cls = '', description = '', status = '') {
     const attention = key === 'export'
       ? '<small class="data-menu-attention" id="backup-menu-attention" aria-live="polite" hidden></small>' : '';
-    return '<details class="panel v13-data-section '+cls+'" data-data-section="'+key+'"'+
-      (openDataSections.has(key)?' open':'')+'><summary><h2>'+title+'</h2>'+attention+icon('down',18)+
+    return '<details id="'+key+'-menu" class="panel v13-data-section '+cls+'" data-data-section="'+key+'"'+
+      (openDataSections.has(key)?' open':'')+'><summary><h2>'+title+'</h2>'+attention+status+icon('down',18)+
       '</summary><div class="v13-section-content">'+
       (description?'<p class="muted v13-section-description">'+description+'</p>':'');
   }
@@ -69,5 +69,12 @@
       BackupUI.recentGroup()+end;
 
     const settings = dataSection('settings','备份设置')+BackupUI.settingsGroups()+end;
-    return head('数据管理','')+'<div class="data-layout">'+overview+save+recover+settings+cleanupMarkup()+'</div>';
+    const appearance = dataSection('appearance','外观设置','','',
+      '<small class="appearance-summary" data-appearance-summary>'+ShijiTheme.summary()+'</small>')+
+      '<div class="appearance-options" role="radiogroup" aria-label="显示模式">'+
+      Object.entries(ShijiTheme.labels).map(([value,label])=>
+        '<label><input type="radio" name="appearance-mode" value="'+value+'"'+
+        (ShijiTheme.mode===value?' checked':'')+'><span>'+label+'</span></label>'
+      ).join('')+'</div>'+end;
+    return head('数据管理','')+'<div class="data-layout">'+overview+appearance+save+recover+settings+cleanupMarkup()+'</div>';
   }

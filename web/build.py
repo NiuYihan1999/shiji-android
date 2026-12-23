@@ -179,6 +179,14 @@ def build(base, output):
     h = replace(h, entry, scripts + '\nApp.start().then(()=>{ShijiBackup.start();BackupUI.start();ShijiUpdates.start();})')
     output.parent.mkdir(parents=True, exist_ok=True)
     h = enhance_budget_ui(h)
+    # Apply the saved appearance before first paint. prepare-ui.py includes
+    # this inline script in the packaged document's content security policy.
+    theme = (ROOT / 'appearance.js').read_text(encoding='utf-8')
+    h = replace(h, '<meta name="theme-color" content="#163f36">',
+                '<meta name="color-scheme" content="light dark">\n<meta name="theme-color" content="#f7f8f4">\n'
+                + '<script>\n' + theme + '</script>')
+    css = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in ('appearance_setting.css', 'appearance.css'))
+    h = replace(h, '</style>', css + '\n</style>')
     output.write_text(h, encoding='utf-8')
 
 

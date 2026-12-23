@@ -1,0 +1,216 @@
+/* Loaded after the component styles. The root attribute is the resolved
+   theme, so a manual choice also takes precedence over WebView defaults. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121916;
+  --ink: #f0f6f2;
+  --muted: #b7c9bf;
+  --line: #394e44;
+  --deep: #164739;
+  --green: #8ce1bb;
+  --soft: #26362f;
+  --surface: #1c2823;
+  --bg: var(--paper);
+  --border: var(--line);
+  --accent: var(--green);
+  --field: #141f1a;
+  --control-line: #658375;
+  --active: #274d3d;
+  --on-green: #0c3226;
+  --warning: #ffd093;
+  --warning-bg: #402f1f;
+  --danger: #ffaf9e;
+  --danger-bg: #482925;
+  --danger-line: #97594f;
+  accent-color: var(--green);
+}
+html[data-theme="dark"] body { background: var(--paper); color: var(--ink); }
+html[data-theme="dark"] :is(.topbar, .mobile-nav, .panel, .date-control, .diary-budget,
+  .food-card, .food-tile, .exercise-row-v16, .pv-block, .sheet, .sheet-heading,
+  .sp-dialog, .delete-dialog, .skip, .food-selection-bar, .ai-footer, .ei-footer),
+html[data-theme="dark"] #sheet,
+html[data-theme="dark"] #food-rows:has(.empty-state) {
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] :is(.sheet, .delete-dialog, .sp-dialog)::backdrop,
+html[data-theme="dark"] .confirm-fallback::before { background: #030806b8; }
+html[data-theme="dark"] .sheet-wrap::before { background: var(--control-line); }
+html[data-theme="dark"] :is(.ai-footer, .ei-footer) { box-shadow: 0 -4px 8px var(--surface); }
+html[data-theme="dark"] :is(.food-selection-bar, .shiji-undo-action),
+html[data-theme="dark"] #toast { box-shadow: 0 4px 18px #0007; }
+html[data-theme="dark"] .shiji-undo-action,
+html[data-theme="dark"] #toast { background: #245941; border-color: var(--control-line); }
+html[data-theme="dark"] :is(.day-line > span:nth-child(2), .day-line .v12-cutoff,
+  .nutri-list > div, .meal-row + .meal-row, .hist-row + .hist-row, .row-button, .tech-line,
+  .ei-nutrient, .pv-macro, .data-layout > details[open] > summary, .bk-group + .bk-group,
+  .bk-target-row + .bk-target-row, .bk-file-row + .bk-file-row, .bk-target, .bk-choice,
+  .bk-counts th, .bk-counts td) { border-color: var(--line); }
+
+/* Navigation, actions and shared states */
+html[data-theme="dark"] :is(.btn.secondary, .period-options button) {
+  background: var(--surface);
+  border-color: var(--control-line);
+}
+html[data-theme="dark"] :is(.btn.ghost, .icon-btn, .nav-item:hover, .icon-btn:hover,
+  .date-step:hover, .row-button:hover, .segment, .ef-tabs, .portion-row-actions button,
+  .food-edit:hover, .exercise-row-v16:hover,
+  .exercise-row-v16:active, .sp-arrow, .sp-day),
+html[data-theme="dark"] .food-move-tools button:hover:not(:disabled) { background: var(--soft); }
+html[data-theme="dark"] :is(.btn.secondary:hover, .btn.ghost:hover, .nav-item.selected,
+  .segment .active, .ef-tabs button[aria-selected="true"], .sp-jump, .sp-day.recorded,
+  .pv-choice button[aria-pressed="true"], .ef-chips [aria-pressed="true"],
+  .food-group-toggle:hover, .ai-entry-actions .ai-primary, .bk-badge) {
+  color: var(--green);
+  background: var(--active);
+  border-color: var(--control-line);
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.btn.primary, .period-options button[aria-pressed="true"],
+  .shiji-undo-action button, .sp-day.selected, .pv-select, .db-plan) {
+  color: var(--on-green);
+  background: var(--green);
+  border-color: var(--green);
+}
+html[data-theme="dark"] .btn.primary:hover { background: #a1ebca; }
+html[data-theme="dark"] :is(.btn.primary, .period-options button[aria-pressed="true"],
+  .shiji-undo-action button, .sp-day.selected, .pv-select, .db-plan):focus-visible {
+  outline-color: var(--on-green);
+}
+html[data-theme="dark"] :is(.icon-btn.small, .measure-box b small, .coverage-note, .chart figcaption,
+  .ef-field small, .ef-section-title small, .ef-tabs button, .ef-search, .ef-food-option small,
+  .ef-hint, .ef-empty, .ef-nutrient, .ef-cart-item small, .ef-group-toggle small,
+  .food-drop-inside > span, .v13-wheel-item) { color: var(--muted); }
+
+/* Form controls and composed fields */
+html[data-theme="dark"] :is(input, select, textarea, option, .ef-form, .ef-food-option,
+  .ef-number-wrap, .ef-nutrient b, .ef-group-toggle) { color: var(--ink); }
+html[data-theme="dark"] :is(.search-field, .ef-search, .ef-search:focus-within,
+  .ef-number-wrap, .period-field input, .ef-form input, .ef-form select, .ef-form textarea,
+  .ei-host textarea, .ei-meal-meta input, .ei-qty, .ei-card select, .ai-panel input:not([type=file]),
+  .ai-panel textarea, .ai-panel select, .pv-energy, .pv-ratio, .pv-profile-fields label > span,
+  .food-sort-tools select, .sp-select, .custom-chooser select, .same-name-choices select,
+  [data-import-food-conflict], .bk-filter select, option) {
+  background-color: var(--field);
+  border-color: var(--control-line);
+}
+html[data-theme="dark"] :is(.ef-number-wrap, .ef-search, .ei-qty) :is(input, select) {
+  background: transparent;
+}
+html[data-theme="dark"] :is(input, textarea)::placeholder { color: #9bada3; opacity: 1; }
+html[data-theme="dark"] :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+html[data-theme="dark"] :is(.ai-panel input:read-only, .ai-panel input:disabled, .pv-profile-fields input:disabled) {
+  background-color: var(--soft);
+  color: var(--muted);
+  opacity: 1;
+}
+html[data-theme="dark"] :is(.btn, .sp-day, .food-move-tools button, .ai-panel button):disabled { opacity: .62; }
+
+/* Diary, plan photographs and progress bars */
+html[data-theme="dark"] :is(.empty-icon, .item-mark, .food-stamp, .food-add) {
+  background: var(--soft);
+  color: var(--green);
+}
+html[data-theme="dark"] :is(.measure-box, .meal-detail, .period-metric, .import-nudge,
+  .exercise-total-v16, .local-count > div, .import-numbers > div,
+  .import-groups, .data-picker, .delete-counts > div, .bk-version),
+html[data-theme="dark"] .local-box .local-count > button {
+  background: var(--soft);
+  border-color: var(--line);
+}
+html[data-theme="dark"] :is(.meal-row:nth-child(even) .item-mark, .measure-box:nth-child(2)) {
+  background: #3b302a;
+}
+html[data-theme="dark"] .meal-row:nth-child(even) .item-mark { color: var(--salmon); }
+html[data-theme="dark"] :is(.db-energy, .period-metric:first-child) { background: var(--deep); }
+html[data-theme="dark"] :is(.db-macro .db-track, .pv-track) { background: var(--line); }
+html[data-theme="dark"] .db-carb { --db-fill: #e3c675; }
+html[data-theme="dark"] .db-protein { --db-fill: #f1ab8d; }
+html[data-theme="dark"] .db-fat { --db-fill: #88d2b6; }
+html[data-theme="dark"] .pv-photo {
+  background-image: linear-gradient(90deg, #091a14ed, #091a14a8 72%, #091a1499), var(--pv-photo);
+}
+html[data-theme="dark"] .pv-photo button.pv-select:disabled {
+  background: #172b22cc;
+  border-color: #ffffff70;
+  color: var(--ink);
+  opacity: 1;
+}
+html[data-theme="dark"] .pv-selected { background: #12241bcc; }
+
+/* SVG presentation attributes are overridden only inside the trend plot. */
+html[data-theme="dark"] .chart text { fill: var(--muted); }
+html[data-theme="dark"] .chart line { stroke: var(--control-line); }
+html[data-theme="dark"] .chart path { stroke: var(--green); }
+html[data-theme="dark"] .chart circle { fill: var(--surface); stroke: var(--green); }
+html[data-theme="dark"] .v13-wheel {
+  background: linear-gradient(var(--field), var(--soft) 40%, var(--soft) 60%, var(--field));
+}
+html[data-theme="dark"] .v13-wheel-band { border-color: var(--control-line); background: #274d3db8; }
+html[data-theme="dark"] .v13-wheel-item.selected { color: var(--green); }
+
+/* Meal editor, portions, AI estimates and import review */
+html[data-theme="dark"] :is(.ef-picked, .ef-cart, .ef-basis, .ef-group-toggle, .ei-card,
+  .ai-auth, .ai-thumb, .ai-resolved, .ai-diary-day, .ai-review-day) {
+  background: var(--soft);
+  border-color: var(--line);
+}
+html[data-theme="dark"] :is(.ef-food-option, .ef-nutrient, .ef-cart-item, .portion-editor-row) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .ef-chips button { color: var(--green); background: var(--surface); border-color: var(--control-line); }
+html[data-theme="dark"] .ef-food-option.is-selected { background: var(--active); border-color: var(--green); }
+html[data-theme="dark"] :is(.ef-count, .skip) { color: var(--green); }
+html[data-theme="dark"] :is(.ei-status, .ai-status) { color: var(--ink); background: var(--active); }
+html[data-theme="dark"] .ai-remove { background: #0b2119e6; }
+
+/* Food library and drag targets */
+html[data-theme="dark"] .food-card .food-tile { background: transparent; }
+html[data-theme="dark"] :is(.food-tile:hover, .food-card:focus-within, .food-card:hover) {
+  border-color: var(--green);
+}
+html[data-theme="dark"] :is(.food-group, .food-drop-inside, .food-drag-active .food-drop-slot,
+  .food-drag-active .food-drop-root-tail) { background: var(--soft); border-color: var(--control-line); }
+html[data-theme="dark"] :is(.food-group-members, .ef-group-children) { border-color: var(--control-line); }
+html[data-theme="dark"] :is(.food-drop-target, .food-drag-active .food-drop-slot.food-drop-target),
+html[data-theme="dark"] #food-rows .food-group-head.food-drop-target::after {
+  background: var(--active);
+  color: var(--green);
+  border-color: var(--green);
+}
+html[data-theme="dark"] #food-rows .food-select-check span { border-color: var(--muted); }
+html[data-theme="dark"] #food-rows .food-select-check[aria-checked="true"] span::after { border-color: var(--on-green); }
+html[data-theme="dark"] #food-rows .food-select-check[aria-checked="mixed"] span::after { background: var(--on-green); }
+
+/* Data, backup and destructive actions */
+html[data-theme="dark"] .local-count > button:is(:hover, :focus-visible, :active) {
+  background: var(--active);
+  border-color: var(--green);
+}
+html[data-theme="dark"] .bk-auto[aria-checked="true"]::after { background: var(--on-green); }
+html[data-theme="dark"] :is(.status-banner, .bk-attention, .ai-followup) {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: #926c40;
+}
+html[data-theme="dark"] .data-menu-attention { color: var(--warning); }
+html[data-theme="dark"] :is(.text-btn.danger, .icon-btn.small:hover, .food-delete, .ef-remove,
+  .ei-amount-message, .pv-total.pv-bad, .pv-note.pv-bad, .exercise-delete-v16) { color: var(--danger); }
+html[data-theme="dark"] :is(.inline-error, .period-error, .ef-error, .ei-status.is-error,
+  .ai-status.is-error, .pv-error, .food-delete:hover, .clear-category, .clear-outline,
+  .clear-wide:last-child .clear-outline, .btn.danger,
+  .portion-row-actions .portion-remove) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-line);
+}
+html[data-theme="dark"] .danger-solid {
+  color: #41160e;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+html[data-theme="dark"] .danger-solid:focus-visible { outline-color: #41160e; }

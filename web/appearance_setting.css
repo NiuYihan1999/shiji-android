@@ -1,0 +1,43 @@
+.appearance-summary {
+  margin-inline-start:auto;
+  color:var(--muted);
+  font-size:.85rem;
+  font-weight:500;
+}
+.appearance-options {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+  max-width:30rem;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--paper);
+}
+.appearance-options label {position:relative; min-width:0; cursor:pointer}
+.appearance-options input {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:inherit;
+}
+.appearance-options span {
+  display:grid;
+  min-height:44px;
+  place-items:center;
+  padding:3px;
+  border-radius:10px;
+  color:var(--muted);
+  text-align:center;
+  font-size:.92rem;
+  line-height:1.35;
+}
+.appearance-options input:checked + span {
+  background:var(--green);
+  color:var(--on-green,white);
+  font-weight:700;
+}
+.appearance-options input:focus-visible + span {outline:2px solid currentColor; outline-offset:-3px}

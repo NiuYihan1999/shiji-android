@@ -2,14 +2,17 @@ package cn.shiji.journal;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Color;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.Uri;
@@ -19,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -51,8 +55,10 @@ import java.util.concurrent.Future;
 public final class MainActivity extends Activity {
     private static final String JOURNAL_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final String PLAN_PHOTOS_URL = "https://appassets.androidplatform.net/assets/plans/";
-    private static final int CHROME_COLOR = Color.rgb(247, 248, 244);
+    private SharedPreferences appearance;
+    private boolean dark;
     private FrameLayout root;
+    private LinearLayout reopenPanel;
     private WebView web;
     private JournalFiles files;
     private ReleaseUpdates updates;
@@ -91,6 +97,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        appearance = getSharedPreferences("appearance", MODE_PRIVATE);
+        dark = useDarkPalette();
+        setTheme(dark ? R.style.JournalDark : R.style.JournalLight);
         super.onCreate(state);
         estimates = EstimateSessions.get(getApplicationContext());
         auth = estimates.auth;
@@ -122,8 +131,8 @@ public final class MainActivity extends Activity {
             }
         });
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
         setContentView(root);
+        applyAppearance(true);
         fitSystemBars(root);
         IntentFilter clockFilter = new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);
         clockFilter.addAction(Intent.ACTION_TIME_CHANGED);
@@ -138,9 +147,95 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        syncAppearance();
         notifyClockChange();
         notifyEstimateChange();
         notifyBackupResume();
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        syncAppearance();
+    }
+
+    private boolean systemDark() {
+        // A pinned Android 12+ application theme can mask the device setting.
+        // Once released, onConfigurationChanged re-syncs from the activity,
+        // including any automatic or scheduled change made while pinned.
+        Resources resources = Build.VERSION.SDK_INT >= 31 && !"system".equals(appearanceMode())
+                ? Resources.getSystem() : getResources();
+        return (resources.getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void updateLaunchTheme(String mode) {
+        // Only a user preference change writes to Android. Configuration and
+        // foreground callbacks only read it, so they cannot trigger a loop.
+        if (Build.VERSION.SDK_INT < 31) return;
+        UiModeManager manager = getSystemService(UiModeManager.class);
+        if (manager == null) return;
+        int value = "dark".equals(mode) ? UiModeManager.MODE_NIGHT_YES
+                : "light".equals(mode) ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_AUTO;
+        try {
+            manager.setApplicationNightMode(value);
+        } catch (RuntimeException unavailable) {
+            // The journal preference still works on devices without this service.
+        }
+    }
+
+    private String appearanceMode() {
+        String mode = appearance.getString("mode", "system");
+        return "dark".equals(mode) || "light".equals(mode) ? mode : "system";
+    }
+
+    private boolean useDarkPalette() {
+        String mode = appearanceMode();
+        return "system".equals(mode) ? systemDark() : "dark".equals(mode);
+    }
+
+    private int backgroundColor() {
+        return getColor(dark ? R.color.journal_dark : R.color.journal_light);
+    }
+
+    private void syncAppearance() {
+        if (closing || root == null) return;
+        applyAppearance(false);
+        if (trustedPage && web != null)
+            web.evaluateJavascript("window.ShijiTheme && window.ShijiTheme.sync()", null);
+    }
+
+    private void applyAppearance(boolean initial) {
+        boolean previous = dark;
+        dark = useDarkPalette();
+        Window window = getWindow();
+        if (initial || previous != dark) {
+            setTheme(dark ? R.style.JournalDark : R.style.JournalLight);
+            int color = backgroundColor();
+            window.setBackgroundDrawableResource(dark ? R.color.journal_dark : R.color.journal_light);
+            root.setBackgroundColor(color);
+            if (web != null) web.setBackgroundColor(color);
+            if (backup != null) backup.refreshSetupAppearance();
+            if (reopenPanel != null) {
+                root.removeView(reopenPanel);
+                showReopen();
+            }
+            // Android 15 draws the bars over the root's inset padding.
+            if (Build.VERSION.SDK_INT < 35) {
+                window.setStatusBarColor(color);
+                window.setNavigationBarColor(color);
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            int icons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) controller.setSystemBarsAppearance(dark ? 0 : icons, icons);
+        } else {
+            int icons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | (dark ? 0 : icons));
+        }
     }
 
     @Override protected void onStart() {
@@ -200,7 +295,7 @@ public final class MainActivity extends Activity {
     private void requestEstimateNotifications() {
         if (Build.VERSION.SDK_INT < 33 || closing ||
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
-        android.content.SharedPreferences prefs = getSharedPreferences("estimate-notification", MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences("estimate-notification", MODE_PRIVATE);
         if (prefs.getBoolean("asked",false)) return;
         prefs.edit().putBoolean("asked",true).apply();
         // Starting a foreground service does not require this permission. It is
@@ -218,10 +313,13 @@ public final class MainActivity extends Activity {
         if (closing) return;
         web = new WebView(this);
         if (retriedRenderer) web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-        web.setBackgroundColor(CHROME_COLOR);
+        web.setBackgroundColor(backgroundColor());
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings options = web.getSettings();
+        // Authored CSS owns both palettes. Never invert photos or charts.
+        if (Build.VERSION.SDK_INT >= 33) options.setAlgorithmicDarkeningAllowed(false);
+        else if (Build.VERSION.SDK_INT >= 29) options.setForceDark(WebSettings.FORCE_DARK_OFF);
         options.setJavaScriptEnabled(true);
         options.setDomStorageEnabled(true);
         options.setAllowFileAccess(false);
@@ -243,18 +341,17 @@ public final class MainActivity extends Activity {
                 () -> trustedPage && !closing && owner==web,
                 (op,raw,reply)->dispatchBackup(owner,op,raw,reply));
         web.addJavascriptInterface(new Bridge(web,backupTransfer), "ShijiNative");
+        web.addJavascriptInterface(new AppearanceBridge(owner), "ShijiAppearance");
         web.loadUrl(JOURNAL_URL);
     }
 
     private void fitSystemBars(FrameLayout root) {
         Window window = getWindow();
-        window.setStatusBarColor(CHROME_COLOR);
-        window.setNavigationBarColor(Color.WHITE);
-        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
-        window.getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             int left, top, right, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -329,6 +426,7 @@ public final class MainActivity extends Activity {
 
         @Override public void onPageFinished(WebView view, String url) {
             if (view != web || closing || !trustedPage) return;
+            syncAppearance();
             notifyEstimateChange();
             showEstimateFromNotification();
         }
@@ -358,6 +456,7 @@ public final class MainActivity extends Activity {
 
     private void showReopen() {
         LinearLayout panel = new LinearLayout(this);
+        reopenPanel = panel;
         panel.setGravity(Gravity.CENTER);
         panel.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(24 * getResources().getDisplayMetrics().density);
@@ -367,10 +466,31 @@ public final class MainActivity extends Activity {
         message.setText("系统网页组件已停止。重新打开食记即可读取已保存的记录。");
         Button retry = new Button(this);
         retry.setText("重新打开食记");
-        retry.setOnClickListener(v -> { root.removeView(panel); openJournal(); });
+        retry.setOnClickListener(v -> { root.removeView(panel); reopenPanel = null; openJournal(); });
         panel.addView(message);
         panel.addView(retry);
         root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private final class AppearanceBridge {
+        private final WebView owner;
+        AppearanceBridge(WebView owner) { this.owner = owner; }
+        private boolean active() { return trustedPage && !closing && owner == web; }
+        @JavascriptInterface public String getMode() { return active() ? appearanceMode() : "system"; }
+        @JavascriptInterface public boolean isSystemDark() { return active() && systemDark(); }
+        @JavascriptInterface public boolean setMode(String mode) {
+            if (!active() || !("system".equals(mode) || "light".equals(mode) || "dark".equals(mode)))
+                return false;
+            if (mode.equals(appearanceMode())) return true;
+            // apply() updates in-memory reads before the synchronous JS call returns.
+            appearance.edit().putString("mode", mode).apply();
+            runOnUiThread(() -> {
+                if (!mode.equals(appearanceMode())) return;
+                updateLaunchTheme(mode);
+                if (active()) syncAppearance();
+            });
+            return true;
+        }
     }
 
     private final class Bridge {
@@ -704,6 +824,7 @@ public final class MainActivity extends Activity {
         if (files != null) files.dispose(isFinishing());
         if (web != null) {
             web.removeJavascriptInterface("ShijiNative");
+            web.removeJavascriptInterface("ShijiAppearance");
             web.stopLoading();
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();

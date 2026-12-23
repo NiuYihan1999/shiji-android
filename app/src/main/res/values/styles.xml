@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="JournalTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <color name="journal_light">#F7F8F4</color>
+    <color name="journal_dark">#121916</color>
+
+    <!-- The system draws the starting window before the preference can be read. -->
+    <style name="JournalTheme" parent="JournalLight"/>
+    <style name="JournalLight" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#245B4E</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F7F8F4</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowBackground">#F7F8F4</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/journal_light</item>
+        <item name="android:navigationBarColor">@color/journal_light</item>
+        <item name="android:windowBackground">@color/journal_light</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="JournalDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#92D6C2</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@color/journal_dark</item>
+        <item name="android:navigationBarColor">@color/journal_dark</item>
+        <item name="android:windowBackground">@color/journal_dark</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>

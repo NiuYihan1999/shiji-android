@@ -3,10 +3,15 @@ package cn.shiji.journal;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.TypedArray;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -56,6 +61,43 @@ final class BackupNative {
             if(setupDialog!=null)setupDialog.dismiss();
             setupDialog=null;setupPending=false;
         });
+    }
+    // A system theme change can arrive with the credential editor or its
+    // connection test still open. Recolor the existing controls in place.
+    void refreshSetupAppearance() {
+        AlertDialog dialog = setupDialog;
+        if (dialog == null || !dialog.isShowing()) return;
+        Window window = dialog.getWindow();
+        if (window == null) return;
+        Context themed = new AlertDialog.Builder(activity).getContext();
+        TypedArray palette = themed.obtainStyledAttributes(new int[]{
+                android.R.attr.windowBackground, android.R.attr.textColorPrimary});
+        try {
+            window.setBackgroundDrawable(palette.getDrawable(0));
+            ColorStateList text = palette.getColorStateList(1);
+            Button buttonStyle = new Button(themed, null, android.R.attr.buttonBarButtonStyle);
+            recolorSetup(window.getDecorView(), text, buttonStyle.getTextColors(), new EditText(themed));
+        } finally {
+            palette.recycle();
+        }
+    }
+
+    private static void recolorSetup(View view, ColorStateList text, ColorStateList button, EditText fieldStyle) {
+        if (view instanceof EditText) {
+            EditText field = (EditText) view;
+            field.setTextColor(fieldStyle.getTextColors());
+            field.setHintTextColor(fieldStyle.getHintTextColors());
+            field.setHighlightColor(fieldStyle.getHighlightColor());
+            field.setBackgroundTintList(fieldStyle.getBackgroundTintList());
+        } else if (view instanceof Button) {
+            ((Button) view).setTextColor(button);
+        } else if (view instanceof TextView && text != null) {
+            ((TextView) view).setTextColor(text);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup children = (ViewGroup) view;
+            for (int i = 0; i < children.getChildCount(); i++)
+                recolorSetup(children.getChildAt(i), text, button, fieldStyle);
+        }
     }
     private static Object lock(String id) {
         Object fresh=new Object(), old=TARGET_LOCKS.putIfAbsent(id,fresh);
@@ -259,11 +301,15 @@ final class BackupNative {
         });
     }
     private void displaySetup(String provider,String oldId,BackupCredentials.Target old,Reply reply) {
-        final LinearLayout fields=new LinearLayout(activity);
+        // Keep every control in the same palette as the dialog, including while
+        // an OS theme change leaves a partially entered credential form open.
+        AlertDialog.Builder builder=new AlertDialog.Builder(activity);
+        Context themed=builder.getContext();
+        final LinearLayout fields=new LinearLayout(themed);
         fields.setOrientation(LinearLayout.VERTICAL);
         int padding=Math.round(24*activity.getResources().getDisplayMetrics().density);
         fields.setPadding(padding,padding/2,padding,padding/2);
-        TextView explanation=new TextView(activity);
+        TextView explanation=new TextView(themed);
         explanation.setText("请使用网盘单独生成的应用密码。备份会写入下方父目录中的 ShijiBackup 专用文件夹。"+
                 "网盘中的备份为 JSON 或压缩 JSON，并非端到端加密，拥有目录读取权限的人可查看。凭据仅保存在本机。");
         fields.addView(explanation);
@@ -278,12 +324,12 @@ final class BackupNative {
                 InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         EditText pass=field(fields,"应用密码","",4096,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         if(old!=null)pass.setHint("同一连接可留空以保留已有密码");
-        TextView result=new TextView(activity);fields.addView(result);
-        ScrollView scroll=new ScrollView(activity);scroll.addView(fields);
+        TextView result=new TextView(themed);fields.addView(result);
+        ScrollView scroll=new ScrollView(themed);scroll.addView(fields);
         scroll.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         final boolean[] completed={false};
         final AtomicBoolean cancelled=new AtomicBoolean();
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(BackupCredentials.label(provider)+"备份设置")
+        AlertDialog dialog=builder.setTitle(BackupCredentials.label(provider)+"备份设置")
                 .setView(scroll).setNegativeButton("取消",null).setPositiveButton("测试并保存",null).create();
         setupDialog=dialog;
         dialog.setOnDismissListener(d->{
@@ -354,9 +400,9 @@ final class BackupNative {
         });
     }
     private EditText field(LinearLayout view,String title,String value,int limit,int type) {
-        TextView caption=new TextView(activity);caption.setText(title);
+        TextView caption=new TextView(view.getContext());caption.setText(title);
         view.addView(caption);
-        EditText field=new EditText(activity);
+        EditText field=new EditText(view.getContext());
         field.setSingleLine(true);field.setInputType(type);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
         field.setText(value);field.setSaveEnabled(false);

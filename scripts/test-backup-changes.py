@@ -35,9 +35,9 @@ with sync_playwright() as playwright:
         assert "当前版本" in overview.locator('#release-update-status').inner_text()
         assert "保存位置" not in overview.inner_text() and "离线打开" not in overview.inner_text()
         assert menus.evaluate_all("rows => rows.map(row => row.dataset.dataSection)") == [
-            "export", "import", "settings", "cleanup"
+            "appearance", "export", "import", "settings", "cleanup"
         ]
-        assert page.locator(".data-layout > *").count() == 5
+        assert page.locator(".data-layout > *").count() == 6
         assert not page.locator(".data-layout > details[open]").count()
         saving = page.locator('details[data-data-section="export"]')
         saving.locator("summary").click()
@@ -54,7 +54,7 @@ with sync_playwright() as playwright:
         page.reload()
         page.wait_for_function("() => window.BackupData?.writable()")
         data_tab.click()
-        assert menus.count() == 4 and not page.locator(".data-layout > details[open]").count()
+        assert menus.count() == 5 and not page.locator(".data-layout > details[open]").count()
         page.evaluate("""async () => {
           const add = name => JournalStore.change(s => Model.addFood(s, {
             name, amount:100, unit:'g', nutrients:{protein_g:3}
