@@ -52,29 +52,53 @@ def enhance(h):
       pickedUnit=basis.unit;
       pick.hidden=false;
       pick.innerHTML='<div class="ef-section-title"><h3>'+esc(o.name)+'</h3><small>基准：'+esc(PortionUnits.decimal(basis.amount))+' '+esc(unitLabel(basis.unit))+'</small></div>'+
-        '<label class="field ef-field"><span>实际食用量</span><span class="ef-number-wrap"><input name="portion" inputmode="decimal" aria-label="实际食用量" value="'+esc(PortionUnits.decimal(o.basis.amount))+'"><small class="ef-unit ef-picked-unit">'+esc(unitLabel(o.basis.unit))+'</small></span></label>'+
+        '<div class="field ef-field"><label for="ef-portion">实际食用量</label><div class="ef-number-wrap ef-portion-row">'+
+        '<input id="ef-portion" name="portion" inputmode="decimal" autocomplete="off" aria-describedby="ef-portion-unit" value="'+esc(PortionUnits.decimal(basis.amount))+'">'+
+        '<button type="button" data-portion-step="1" aria-label="食用量加 1">+</button><button type="button" data-portion-step="-1" aria-label="食用量减 1">−</button>'+
+        '<small id="ef-portion-unit" class="ef-unit ef-picked-unit">'+esc(unitLabel(basis.unit))+'</small></div></div>'+
         '<div class="ef-chips" role="group" aria-label="快捷选择食用量">'+options.map((row,i)=>'<button type="button" data-portion-choice="'+i+'" aria-pressed="false">'+(row.label?esc(row.label)+' · ':'')+esc(PortionUnits.decimal(row.default_amount))+' '+esc(unitLabel(row.unit))+'</button>').join('')+'</div>'+
         '<div class="ef-preview" aria-live="polite"></div><button class="btn secondary ef-add" type="button" data-act="addFood">'+App.icon('plus',18)+' 加入本餐</button>';
       const buttons=pick.querySelectorAll('[data-portion-choice]');
+      const portion=form.elements.portion, preview=pick.querySelector('.ef-preview');
+      const increase=pick.querySelector('[data-portion-step="1"]'), decrease=pick.querySelector('[data-portion-step="-1"]');
+      const addButton=pick.querySelector('[data-act="addFood"]');
       function update() {
+        const raw=portion.value.trim();
+        if(raw.startsWith('-')&&Number(raw)<=0)portion.value='0';
         let quantity;
         try{
-          quantity=amount(form.elements.portion.value,'实际食用量：');
-          const r=PortionUnits.ratio(selected,quantity,pickedUnit);
-          pick.querySelector('.ef-preview').innerHTML=nutrientSummary(PortionUnits.scaleMap(selected.nutrients_per_basis,r),PortionUnits.scaleMap(selected.known_nutrient_subtotals,r));
-        }catch(e){pick.querySelector('.ef-preview').textContent=e.message;}
+          quantity=amount(portion.value,'实际食用量：',true);
+          if(quantity===0)preview.innerHTML=nutrientSummary({energy_kcal:0});
+          else{
+            const r=PortionUnits.ratio(selected,quantity,pickedUnit);
+            preview.innerHTML=nutrientSummary(PortionUnits.scaleMap(selected.nutrients_per_basis,r),PortionUnits.scaleMap(selected.known_nutrient_subtotals,r));
+          }
+          addButton.disabled=quantity===0;
+        }catch(e){preview.textContent=e.message;addButton.disabled=true;}
+        decrease.disabled=!(quantity>0);
+        increase.disabled=quantity===undefined&&raw!=='';
         buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(options[i].unit===pickedUnit&&options[i].default_amount===quantity)));
       }
-      form.elements.portion.addEventListener('input',update);
+      portion.addEventListener('input',update);
+      for(const button of [increase,decrease])button.addEventListener('click',()=>{
+        // Change only the whole part so stepping 1.1 down gives exactly 0.1.
+        const [whole,fraction='']=portion.value.trim().split('.');
+        const next=BigInt(whole||'0')+BigInt(button.dataset.portionStep);
+        const digits=fraction.replace(/0+$/,'');
+        portion.value=next<0?'0':String(next)+(digits?'.'+digits:'');
+        portion.dispatchEvent(new Event('input',{bubbles:true}));
+      });
       buttons.forEach((btn,i)=>btn.addEventListener('click',()=>{
         const row=options[i];
-        pickedUnit=row.unit;form.elements.portion.value=PortionUnits.decimal(row.default_amount);
+        pickedUnit=row.unit;portion.value=PortionUnits.decimal(row.default_amount);
         pick.querySelector('.ef-picked-unit').textContent=unitLabel(pickedUnit);
-        clearError(body);update();
+        portion.dispatchEvent(new Event('input',{bubbles:true}));
       }));
       update();foodList();
     }
 ''')
+    rep("const q=amount(form.elements.portion.value,'实际食用量：');", """const q=amount(form.elements.portion.value,'实际食用量：',true);
+      if(q===0)return;""")
     rep("      cart.push({payload:{foodId:selected.food_id,amount:q},name:selected.name,quantity:round(q)+' '+unitLabel(selected.basis.unit),nutrients:preview(selected,q)});",'''      const r=PortionUnits.ratio(selected,q,pickedUnit);
       cart.push({payload:{foodId:selected.food_id,foodSnapshot:JSON.parse(JSON.stringify(selected)),amount:q,unit:pickedUnit},name:selected.name,quantity:PortionUnits.decimal(q)+' '+unitLabel(pickedUnit),nutrients:PortionUnits.scaleMap(selected.nutrients_per_basis,r),known:PortionUnits.scaleMap(selected.known_nutrient_subtotals,r)});''')
     rep("  const amountText=(a,u)=> (num(a)?fmt(a,2):'')+' '+unit(u);", "  const amountText=(a,u)=> (num(a)?PortionUnits.decimal(a):'')+' '+unit(u);")

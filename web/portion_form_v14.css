@@ -18,3 +18,13 @@
 .portion-default{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:end}
 .portion-default small{padding:0 0 12px}
 .portion-editor-add{width:100%;min-height:44px}
+
+.ef-portion-row input{flex:1 1 0;width:0}
+.ef-portion-row button{
+  flex:0 0 44px;min-height:44px;padding:0;border:0;border-radius:9px;
+  background:var(--soft);color:var(--green);font-size:20px;line-height:1;touch-action:manipulation
+}
+.ef-portion-row button+button{margin-left:3px}
+.ef-portion-row button:active:not(:disabled){background:var(--green);color:var(--on-green,white)}
+.ef-portion-row button:disabled{opacity:.45;cursor:default}
+.ef-portion-row .ef-unit{padding-left:8px;max-width:35%;white-space:normal;overflow-wrap:anywhere}
