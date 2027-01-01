@@ -180,14 +180,19 @@ public final class ChatAuth {
                 String redirect;
                 try (ServerSocket listener = new ServerSocket()) {
                     listener.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0));
-                    synchronized (stateLock) {
-                        ensure(attempt);
-                        attempt.listener = listener;
-                        attempt.stage = "waiting";
-                    }
                     listener.setSoTimeout(1000);
                     int port = listener.getLocalPort();
                     redirect = "http://127.0.0.1:" + port + PATH;
+                    synchronized (stateLock) {
+                        ensure(attempt);
+                        attempt.listener = listener;
+                        attempt.redirect = redirect;
+                        attempt.state = state;
+                        attempt.client = selectedClient;
+                        attempt.deadline = android.os.SystemClock.elapsedRealtime() + 10 * 60_000L;
+                        attempt.returned = null;
+                        attempt.stage = "waiting";
+                    }
                     Uri.Builder url = Uri.parse(AUTHORIZE).buildUpon()
                         .appendQueryParameter("client_id", selectedClient)
                         .appendQueryParameter("ext_agent_host_id", required(selected, "ext_agent_host_id"))
@@ -216,10 +221,13 @@ public final class ChatAuth {
                     }
                     synchronized (stateLock) { ensure(attempt); }
                     openSystemBrowser.accept(url.build());
-                    callback = receive(listener, attempt, port, state);
-                    attempt.stage = "exchanging";
+                    callback = receive(listener, attempt, port);
                 } finally {
-                    synchronized (stateLock) { attempt.listener = null; }
+                    synchronized (stateLock) {
+                        attempt.listener = null;
+                        attempt.returned = null;
+                        attempt.state = null;
+                    }
                 }
 
                 if (callback.containsKey("error")) {
@@ -295,6 +303,7 @@ public final class ChatAuth {
             pending.cancelled = true;
             ServerSocket listener = pending.listener;
             if (listener != null) try { listener.close(); } catch (IOException ignored) {}
+            if (pending.incoming != null) try { pending.incoming.close(); } catch (IOException ignored) {}
         }
     }
 
@@ -468,12 +477,73 @@ public final class ChatAuth {
         return null;
     }
 
+    // Called only after the user explicitly pastes in the foreground. Never
+    // navigate to the supplied URL or send it to the journal's WebView.
+    boolean acceptLocalReturn(String fullUrl) {
+        if (fullUrl == null || fullUrl.length() > 16384) return false;
+        final Attempt a;
+        final String prefix;
+        final ServerSocket listener;
+        final Socket incoming;
+        synchronized (stateLock) {
+            a = pending;
+            if (a == null || a.listener == null || a.cancelled || !"waiting".equals(a.stage)) return false;
+            prefix = a.redirect + "?";
+            listener = a.listener;
+        }
+        if (!fullUrl.startsWith(prefix) || fullUrl.indexOf('#') >= 0) return false;
+        for (int i = prefix.length(); i < fullUrl.length(); i++) {
+            char c = fullUrl.charAt(i);
+            if (c <= ' ' || c > '~') return false;
+        }
+        try {
+            Map<String,String> query = parseQuery(fullUrl.substring(prefix.length()));
+            synchronized (stateLock) {
+                if (a.listener != listener || query.containsKey("error")) return false;
+                if (!claimReturn(a, query)) return false;
+                incoming = a.incoming;
+            }
+        } catch (Exception invalid) { return false; }
+        // Wake accept(). Only the original worker exchanges and validates the
+        // grant, using the same redirect URI, PKCE verifier, nonce and client.
+        try { listener.close(); } catch (IOException ignored) {}
+        if (incoming != null) try { incoming.close(); } catch (IOException ignored) {}
+        return true;
+    }
+
+    // Caller holds stateLock. Browser and manual delivery race for one result.
+    private boolean claimReturn(Attempt a, Map<String,String> query) {
+        if (pending != a || a.cancelled || !"waiting".equals(a.stage) ||
+                android.os.SystemClock.elapsedRealtime() >= a.deadline ||
+                !equal(a.state, query.get("state"))) return false;
+        String code = query.get("code");
+        if (query.containsKey("error")) {
+            if (code != null || query.get("error").isEmpty()) return false;
+        } else {
+            if (code == null || code.isEmpty() || !code.matches("[!-~]+")) return false;
+            String client = query.get("client_id");
+            if (INITIAL.equals(a.client) ? !validClient(client) :
+                    client != null && !a.client.equals(client)) return false;
+        }
+        a.returned = query;
+        a.stage = "exchanging";
+        return true;
+    }
+
     // Only binds a temporary IPv4 loopback listener, never a public interface.
-    private Map<String,String> receive(ServerSocket listener, Attempt a, int port, String state) throws Exception {
-        long deadline = android.os.SystemClock.elapsedRealtime() + 10 * 60_000L;
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            synchronized (stateLock) { ensure(a); }
+    private Map<String,String> receive(ServerSocket listener, Attempt a, int port) throws Exception {
+        for (;;) {
+            synchronized (stateLock) {
+                ensure(a);
+                if (a.returned != null) return a.returned;
+                if (android.os.SystemClock.elapsedRealtime() >= a.deadline) break;
+            }
             try (Socket socket = listener.accept()) {
+                synchronized (stateLock) {
+                    ensure(a);
+                    if (a.returned != null) return a.returned;
+                    a.incoming = socket;
+                }
                 socket.setSoTimeout(3000);
                 BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
                 String line = httpLine(in, 16384);
@@ -484,7 +554,10 @@ public final class ChatAuth {
                     String header = httpLine(in, Math.min(8192, remaining));
                     remaining -= header.length() + 2;
                     if (header.isEmpty()) break;
-                    if (header.regionMatches(true, 0, "Host:", 0, 5)) host = header.substring(5).trim();
+                    if (header.regionMatches(true, 0, "Host:", 0, 5)) {
+                        if (!host.isEmpty()) throw new IOException();
+                        host = header.substring(5).trim();
+                    }
                     if (remaining <= 0) throw new IOException();
                 }
                 if (first.length != 3 || !"GET".equals(first[0]) ||
@@ -498,19 +571,19 @@ public final class ChatAuth {
                 Map<String,String> query;
                 try { query = parseQuery(q < 0 ? "" : target.substring(q + 1)); }
                 catch (Exception e) { reply(socket, 400, false); continue; }
-                if (!equal(state, query.get("state"))) {
-                    reply(socket, 400, false);
-                    throw failure("ChatGPT 登录回调校验失败，请重新登录。");
-                }
+                boolean accepted;
+                synchronized (stateLock) { accepted = claimReturn(a, query); }
+                if (!accepted) { reply(socket, 400, false); continue; }
                 try { reply(socket, 200, !query.containsKey("error")); } catch (IOException ignored) {}
-                return query;
             } catch (SocketTimeoutException ignored) {
                 // Poll cancellation and the monotonic deadline.
             } catch (IOException ignored) {
                 synchronized (stateLock) { ensure(a); }
+            } finally {
+                synchronized (stateLock) { a.incoming = null; }
             }
         }
-        throw failure("未收到浏览器返回的授权。若同意后网页报错，请在「登录遇到问题？」中选择浏览器重试。");
+        throw failure("未收到浏览器返回的授权，本次登录已超时。请重新登录，旧地址已失效。");
     }
 
     private static String httpLine(InputStream in, int max) throws IOException {
@@ -544,9 +617,9 @@ public final class ChatAuth {
 
     private static Map<String,String> parseQuery(String raw) throws Exception {
         Map<String,String> result = new HashMap<>();
-        for (String item : raw.split("&")) {
+        for (String item : raw.split("&", -1)) {
             int split = item.indexOf('=');
-            if (split < 0) continue;
+            if (split <= 0) throw new IOException();
             String k = URLDecoder.decode(item.substring(0, split), "UTF-8");
             String v = URLDecoder.decode(item.substring(split + 1), "UTF-8");
             if (result.put(k, v) != null) throw new IOException();
@@ -771,7 +844,11 @@ public final class ChatAuth {
     }
     private static final class Attempt {
         volatile boolean cancelled;
-        volatile String stage = "waiting";
+        volatile String stage = "preparing";
+        String redirect, state, client;
+        long deadline;
+        Map<String,String> returned;
         ServerSocket listener;
+        Socket incoming;
     }
 }

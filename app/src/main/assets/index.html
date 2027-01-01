@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k3UxKauShyA3PQN0jlh3fr2tI73Jjas3jK4LlxePgA8=' 'sha256-Jhu9lo7Lh8SR8SAQQ5yQ9AcEGtx10keULbWB1xPQaw4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k3UxKauShyA3PQN0jlh3fr2tI73Jjas3jK4LlxePgA8=' 'sha256-OQHp8fSQ0ZsWrkNum8tdW7cSFrXnnKc0wJC+TpkEh/4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f7f8f4">
@@ -1148,7 +1148,7 @@ html[data-theme="dark"] .danger-solid:focus-visible { outline-color: #41160e; }
 <noscript>请使用已启用 JavaScript 的浏览器打开此文件。</noscript>
 <script>
 'use strict';
-const SHIJI_APP_VERSION = "1.7.2";
+const SHIJI_APP_VERSION = "1.7.3";
 const foodPinyinSyllable = (() => {
   'use strict';
   /* Modified extract: Unicode 15.1.0 Unihan kMandarin readings, default pronunciations,
@@ -7051,8 +7051,9 @@ const ShijiAI = (() => {
     const progressBox=element('p','ai-status ai-progress'),stage=element('strong'),detail=element('span');
     stage.setAttribute('role','status');progressBox.append(stage,detail);
     const send=button('开始估算','btn primary'), cancel=button('取消请求','btn secondary');
+    const pasteReturn=button('粘贴返回地址','btn primary');pasteReturn.hidden=true;
     const clearDraft=button('清空本次内容','btn ghost'), reviewAgain=button('继续核对已完成结果','btn secondary');
-    const ops=element('div','ai-operations');ops.append(send,cancel);
+    const ops=element('div','ai-operations');ops.append(send,pasteReturn,cancel);
     const footer=element('div','ai-footer');footer.append(progressBox,notice,ops,reviewAgain,clearDraft);
     const privacy=element('p','ai-privacy','开始估算后，本次文字和所选照片的原始文件将发送到 OpenAI。结果只在核对并确认保存后记入本机。');
     host.append(auth,help,usage,modelBox,meta,dateHint,field('食物描述（选填，可只拍照）',desc),element('h3','ai-title','照片'),photoTools,photos,photoHint,past,follow,privacy,footer);
@@ -7063,9 +7064,13 @@ const ShijiAI = (() => {
     c.loginProgress=()=>{
       let phase;
       try{phase=native()?.loginStage?.();}catch(_){}
+      const recovery=phase==='waiting'&&typeof native()?.pasteLoginReturn==='function';
+      pasteReturn.hidden=!recovery;
+      if(!recovery)c.pasteError='';
       const message=phase==='exchanging'?'已收到授权，正在换取登录凭证。':phase==='verifying'?'正在验证身份。':
-        '等待浏览器返回授权。若同意后网页报错，取消登录后可选择其他浏览器。';
-      if(notice.textContent!==message)status(message);
+        recovery?(c.pasteError||'等待浏览器返回授权。若 127.0.0.1 打不开，请复制浏览器地址栏的完整地址，回到这里粘贴。请勿发给他人。'):
+        '等待浏览器返回授权。';
+      if(notice.textContent!==message)status(message,!!c.pasteError);
     };
     c.progress=s=>{
       const title=stages[s?.stage]||'正在估算';
@@ -7179,16 +7184,15 @@ const ShijiAI = (() => {
       const running=c.pending?.type==='estimate';
       progressBox.hidden=!running;modelBox.hidden=running;
       if(running)c.progress(session?.state==='running'?session:null);
-      const logged=connected(), available=ready();
-      state.textContent=available?(logged?'已连接 ChatGPT':'尚未连接 ChatGPT'):'ChatGPT 连接不可用';
-      authHint.textContent=logged?'使用套餐额度进行营养估算':'将在 OpenAI 官方页面登录并授权连接；估算使用套餐额度。';
-      account.textContent=logged?'退出登录':'使用 ChatGPT 登录';account.disabled=busy||!available;
-      const loggingIn=c.pending?.type==='login';
+      const logged=connected(), available=ready(), loggingIn=c.pending?.type==='login';
+      state.textContent=loggingIn?'正在连接 ChatGPT':available?(logged?'已连接 ChatGPT':'尚未连接 ChatGPT'):'ChatGPT 连接不可用';
+      authHint.textContent=loggingIn?'请在浏览器中授权，完成后返回食记。':logged?'使用套餐额度进行营养估算':'将在 OpenAI 官方页面登录并授权连接；估算使用套餐额度。';
+      account.textContent=logged?'退出登录':'使用 ChatGPT 登录';account.disabled=busy||!available;account.hidden=loggingIn;
       chooseBrowser.hidden=typeof native()?.loginWithBrowser!=='function';
       relink.hidden=logged||typeof native()?.relink!=='function'||!registered();
       help.hidden=logged||!available||(chooseBrowser.hidden&&relink.hidden);
       if(logged)help.open=false;
-      helpText.textContent=loggingIn?'请先点下方“取消登录”，再选择其他登录方式。':'若同意授权后网页报错，可换用其他浏览器登录。'+(relink.hidden?'':'仅当旧授权已移除或失效时，才需要重新关联。');
+      helpText.textContent=loggingIn?'若 127.0.0.1 页面超时，请保留本次登录，在下方粘贴返回地址。若授权页面本身出错，可取消后换浏览器登录。':'若授权页面报错，可换用其他浏览器登录。'+(relink.hidden?'':'仅当旧授权已移除或失效时，才需要重新关联。');
       chooseBrowser.disabled=relink.disabled=busy;
       follow.hidden=!d.question;question.textContent=d.question;
       past.hidden=!d.history.length;
@@ -7202,7 +7206,9 @@ const ShijiAI = (() => {
       model.disabled=busy;refresh.disabled=busy||!logged||typeof native()?.models!=='function'||!!c.modelRequest;
       modelRender();
       clear.disabled=busy||!d.images.length;
-      clearDraft.hidden=running;clearDraft.disabled=busy;reviewAgain.hidden=!!reviewError||session?.state!=='completed';
+      clearDraft.hidden=running||loggingIn;clearDraft.disabled=busy;reviewAgain.hidden=loggingIn||!!reviewError||session?.state!=='completed';
+      send.hidden=loggingIn;
+      if(!loggingIn){pasteReturn.hidden=true;c.pasteError='';}
       send.textContent=running?'估算中…':d.question?'提交补充信息':['failed','interrupted','cancelled','completed'].includes(session?.state)?'重新估算':'开始估算';
       send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&(!d.answer.trim()||d.history.length>=MAX_TURNS));
       cancel.hidden=!c.pending || c.pending.type==='logout';
@@ -7386,6 +7392,19 @@ const ShijiAI = (() => {
       '请选择其他浏览器，在 OpenAI 官方页面登录并授权。本次不会向浏览器提供上次的账号提示。未提交的内容将保留。','选择浏览器');
     relink.onclick=()=>confirmLogin('relink','重新关联食记？',
       '仅当旧授权已被移除或失效时使用。将在 OpenAI 官方页面重新授权，验证成功后才替换本机旧关联。饮食记录和未提交的内容都会保留。','重新关联');
+    pasteReturn.onclick=async()=>{
+      const login=c.pending;
+      if(!mounted(c)||login?.type!=='login'||pasteReturn.hidden)return;
+      const ok=await App.confirmAction({title:'接收本次登录的返回地址？',
+        description:'仅使用你刚刚授权后浏览器里以 http://127.0.0.1 开头的完整地址。食记将读取剪贴板，匹配本次登录后会尝试清除该地址。请勿使用他人提供的链接。',
+        confirmLabel:'粘贴并继续',cancelLabel:'取消'});
+      if(!ok||!mounted(c)||c.pending!==login||pasteReturn.hidden)return;
+      let result;
+      try{result=native().pasteLoginReturn(login.id);}catch(_){}
+      c.pasteError=result==='invalid'?'地址不完整或不属于本次登录。请在浏览器地址栏复制本次返回的完整地址。':
+        result==='accepted'||result==='inactive'?'':'未读到返回地址。请复制完整地址，并允许食记在本次操作中粘贴。';
+      c.loginProgress();
+    };
     cancel.onclick=()=>{
       if(c.pending?.type==='estimate'&&durable()){
         // A completed receipt wins a late cancellation. Always show the committed result.

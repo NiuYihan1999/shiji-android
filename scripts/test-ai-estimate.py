@@ -53,11 +53,17 @@ host = """() => {
 def exercise_login(page):
     page.evaluate("""() => {
       window.calls=[];window.logged=true;window.registered=true;window.phase='waiting';
+      window.pastes=[];window.pasteResult='invalid';
       const job=type=>id=>calls.push({type,id});
       Object.assign(ShijiNative,{
         login:job('login'),loginWithBrowser:job('browser'),relink:job('relink'),
         cancel:job('cancel'),logout:job('logout'),models:job('models'),
-        isConnected:()=>logged,hasRegistration:()=>registered,loginStage:()=>phase
+        isConnected:()=>logged,hasRegistration:()=>registered,loginStage:()=>phase,
+        pasteLoginReturn(id){
+          pastes.push(id);
+          if(pasteResult==='accepted')window.phase='exchanging';
+          return pasteResult;
+        }
       });
       sample.state='draft';sample.revision++;
       ShijiAI.open();
@@ -68,10 +74,12 @@ def exercise_login(page):
     choose = help_box.get_by_text("选择浏览器登录", exact=True)
     relink = help_box.get_by_text("重新关联食记", exact=True)
     cancel = page.get_by_text("取消登录", exact=True)
+    paste = page.get_by_text("粘贴返回地址", exact=True)
     notice = page.locator(".ai-status:not(.ai-progress)")
     accept = page.locator("#delete-accept")
     model = page.locator(".ai-model-row select")
     expect(help_box).to_be_hidden()
+    expect(paste).to_be_hidden()
     account.click()
     assert page.evaluate("calls.map(c=>c.type)") == ["models", "cancel", "logout"]
     assert page.evaluate("calls[0].id===calls[1].id")
@@ -85,14 +93,31 @@ def exercise_login(page):
     expect(page.locator("#delete-title")).to_contain_text("前往浏览器登录")
     accept.click()
     expect(notice).to_contain_text("等待浏览器返回授权")
+    expect(notice).to_contain_text("127.0.0.1")
+    expect(paste).to_be_in_viewport(ratio=1)
+    expect(cancel).to_be_in_viewport(ratio=1)
+    paste.click()
+    expect(page.locator("#delete-description")).to_contain_text("剪贴板")
+    page.locator("#delete-cancel").click()
+    assert page.evaluate("pastes") == []
+    paste.click()
+    accept.click()
+    page.evaluate("ShijiAI.sessionChanged()")
+    expect(notice).to_contain_text("不属于本次登录")
+    expect(paste).to_be_enabled()
     summary.click()
     expect(choose).to_be_disabled()
     expect(relink).to_be_disabled()
-    page.evaluate("window.phase='exchanging'")
+    page.evaluate("window.pasteResult='accepted'")
+    paste.click()
+    accept.click()
     expect(notice).to_contain_text("正在换取登录凭证")
+    assert page.evaluate("pastes.length===2&&pastes.every(id=>id===calls[3].id)")
+    expect(paste).to_be_hidden()
     page.evaluate("window.phase='verifying';ShijiAI.sessionChanged()")
     expect(notice).to_contain_text("正在验证身份")
     cancel.click()
+    expect(paste).to_be_hidden()
     assert page.evaluate("calls[3].type==='login'&&calls[4].type==='cancel'&&calls[3].id===calls[4].id")
     page.evaluate("delete ShijiNative.loginStage")
     choose.click()
@@ -139,7 +164,7 @@ def exercise(browser, theme):
     page.evaluate(host)
     progress = page.locator(".ai-progress")
     status = page.locator(".ai-status.is-error")
-    submit = page.locator(".ai-operations .primary")
+    submit = page.locator(".ai-operations .primary:visible")
     cancel = page.locator(".ai-operations .secondary")
     expect(progress).to_be_in_viewport(ratio=1)
     expect(progress).to_contain_text("25%")

@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -78,6 +80,7 @@ public final class MainActivity extends Activity {
     private Operation active;
     private Operation catalog;
     private volatile boolean closing;
+    private volatile boolean focused;
     private volatile boolean trustedPage;
     private boolean retriedRenderer;
     private boolean openEstimateOnPageReady;
@@ -156,6 +159,11 @@ public final class MainActivity extends Activity {
         notifyClockChange();
         notifyEstimateChange();
         notifyBackupResume();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        focused = hasFocus;
     }
 
     @Override public void onConfigurationChanged(Configuration config) {
@@ -530,6 +538,28 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String loginStage() {
             return trustedPage && !closing ? auth.loginStage() : "idle";
         }
+        @JavascriptInterface public String pasteLoginReturn(String id) {
+            if (owner != web || !validRequest(id) || !focused) return "unavailable";
+            synchronized (operationLock) {
+                if (active == null || active.cancelled || !active.id.equals(id) ||
+                        !"login".equals(active.type) || !"waiting".equals(auth.loginStage())) return "inactive";
+            }
+            // Explicit paste only. Never coerce a URI, expose clipboard content
+            // to JavaScript, or clear unrelated text.
+            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+            String address;
+            try { address = plainClip(clipboard); }
+            catch (RuntimeException denied) { return "unavailable"; }
+            if (address == null) return "unavailable";
+            if (!auth.acceptLocalReturn(address)) return "invalid";
+            try {
+                if (address.equals(plainClip(clipboard))) {
+                    if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip();
+                    else clipboard.setPrimaryClip(ClipData.newPlainText("", ""));
+                }
+            } catch (RuntimeException ignored) { /* No effect on the accepted grant. */ }
+            return "accepted";
+        }
         @JavascriptInterface public void logout(String id) { submit(id, "logout", null); }
         @JavascriptInterface public String estimateState() {
             return estimateCall(() -> estimates.snapshot());
@@ -622,6 +652,13 @@ public final class MainActivity extends Activity {
         return trustedPage && !closing && id != null && id.matches("[a-zA-Z0-9_-]{1,100}");
     }
 
+    private static String plainClip(ClipboardManager clipboard) {
+        ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+        if (clip == null || clip.getItemCount() != 1) return null;
+        CharSequence text = clip.getItemAt(0).getText();
+        return text == null || text.length() > 16384 ? null : text.toString();
+    }
+
     private void loadModels(String id, boolean refresh) {
         if (!validRequest(id)) return;
         Operation job = new Operation(id, "models");
@@ -680,11 +717,17 @@ public final class MainActivity extends Activity {
             if (job.cancelled || closing) return;
             if ("login".equals(job.type)) {
                 boolean chooseBrowser = "browser".equals(request) || "relink".equals(request);
-                auth.login(uri -> runOnUiThread(() -> {
-                    if (closing || job.cancelled) return;
-                    if (!"https".equals(uri.getScheme())
-                        || !"auth.openai.com".equals(uri.getHost()) || !openExternal(uri, chooseBrowser)) auth.cancelLogin();
-                }), chooseBrowser, "relink".equals(request));
+                auth.login(uri -> {
+                    if (closing || job.cancelled) { auth.cancelLogin(); return; }
+                    runOnUiThread(() -> {
+                        if (closing || job.cancelled) return;
+                        LoginService.beforeBrowser(this, () -> {
+                            if (closing || job.cancelled || !"waiting".equals(auth.loginStage())) return;
+                            if (!"https".equals(uri.getScheme()) || !"auth.openai.com".equals(uri.getHost())
+                                    || !openExternal(uri, chooseBrowser)) auth.cancelLogin();
+                        });
+                    });
+                }, chooseBrowser, "relink".equals(request));
                 result = new JSONObject().put("connected", auth.connected());
             } else if ("logout".equals(job.type)) {
                 auth.logout();
