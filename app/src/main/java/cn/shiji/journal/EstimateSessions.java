@@ -73,6 +73,12 @@ final class EstimateSessions {
             photos.activate(state == null ? null : state.getString("id"));
             if (state != null) {
                 JSONObject next = copy(state);
+                // 1.7.6 could save an Android wrapper exception in place of the
+                // actual transport failure. It is impossible to infer its cause.
+                if (("interrupted".equals(next.optString("state")) || "failed".equals(next.optString("state")))
+                        && next.optString("message","").contains("UrlResponseInfo.getHttpStatusCode()")) {
+                    next.put("message","上次估算连接中断，旧版本未能记录具体原因。已保留原内容，没有自动重发。");
+                }
                 if (next.has("photoNotes") && !validNotes(next.optJSONArray("photoNotes"),next.getJSONObject("request")))
                     next.remove("photoNotes");
                 // The Android process and its HTTP socket are gone. The plan route
@@ -742,7 +748,11 @@ final class EstimateSessions {
             JSONObject next = copy(state);
             if (next.optJSONObject("receipt") != null) recoverReceipt(next);
             else {
-                String message = failure.getMessage();
+                // Platform/runtime exception text is not safe UI or session
+                // data. Only pass through the estimator's handled failures.
+                String message = failure instanceof RuntimeException
+                    ? "估算过程意外中断（APP_ERROR），本次内容仍保留。"
+                    : failure.getMessage();
                 if (message == null || message.trim().isEmpty()) message = "估算未完成，本次内容仍保留。";
                 if (message.length() > 600) message = message.substring(0,600);
                 // The server may have used the request; never interpret a broken

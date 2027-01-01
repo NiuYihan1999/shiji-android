@@ -1,5 +1,6 @@
 package cn.shiji.journal;
 
+import android.net.http.CallbackException;
 import android.net.http.HttpEngine;
 import android.net.http.HttpException;
 import android.net.http.NetworkException;
@@ -33,9 +34,10 @@ final class EnginePhotoConnection extends HttpURLConnection
     private final Object gate = new Object();
     private UrlRequest request;
     private boolean closed, done;
-    private volatile UrlResponseInfo response;
+    private volatile Reply response;
     private IOException error;
     private long supplied;
+    private volatile boolean rewindRequested;
     private UploadDataSink pending;
     private ByteBuffer target;
     private final ByteBuffer download = ByteBuffer.allocateDirect(32*1024);
@@ -50,26 +52,51 @@ final class EnginePhotoConnection extends HttpURLConnection
         download.limit(0);
     }
 
+    // Some Android builds wrap a null Cronet response in a *non-null* object
+    // on failure/cancellation (Chromium 343183512). Never dereference those
+    // callbacks' info. Only snapshot real headers and keep no platform wrapper.
+    private static final class Reply {
+        final int status;
+        final String protocol, requestId, retryAfter;
+
+        Reply(UrlResponseInfo info) throws ProtocolException {
+            status = info.getHttpStatusCode();
+            if (status < 100 || status > 599) throw new ProtocolException("Invalid response status");
+            String negotiated = "", id = null, retry = null;
+            try {
+                String value = info.getNegotiatedProtocol();
+                if ("h2".equals(value) || "http/1.1".equals(value)) negotiated = value;
+            } catch (RuntimeException unavailable) { /* optional metadata */ }
+            try {
+                for (Map.Entry<String,String> entry : info.getHeaders().getAsList()) {
+                    if ("x-request-id".equalsIgnoreCase(entry.getKey())) id = entry.getValue();
+                    if ("retry-after".equalsIgnoreCase(entry.getKey())) retry = entry.getValue();
+                }
+            } catch (RuntimeException unavailable) { /* still report the actual HTTP status */ }
+            protocol = negotiated;
+            requestId = id;
+            retryAfter = retry;
+        }
+    }
+
     @Override public boolean usingProxy() { return false; } // Routing is owned by Android.
     @Override public int knownStatus() {
-        UrlResponseInfo info = response;
-        return info == null ? -1 : info.getHttpStatusCode();
+        Reply info = response;
+        return info == null ? -1 : info.status;
     }
     @Override public String protocol() {
-        UrlResponseInfo info = response;
-        if (info == null) return "";
-        String p = info.getNegotiatedProtocol();
-        return "h2".equals(p) || "http/1.1".equals(p) ? p : "";
+        Reply info = response;
+        return info == null ? "" : info.protocol;
     }
     @Override public String getHeaderField(String name) {
-        UrlResponseInfo info = response;
-        if (info != null && name != null && info.getHeaders()!=null)
-            for (Map.Entry<String,String> entry : info.getHeaders().getAsList())
-                if (name.equalsIgnoreCase(entry.getKey())) return entry.getValue();
+        Reply info = response;
+        if (info == null) return null;
+        if ("x-request-id".equalsIgnoreCase(name)) return info.requestId;
+        if ("retry-after".equalsIgnoreCase(name)) return info.retryAfter;
         return null;
     }
 
-    // Start on first write, after the original durable dispatch checkpoint.
+    // Start only after the durable dispatch checkpoint.
     @Override public void connect() throws IOException {
         synchronized (gate) {
             checkOpen();
@@ -87,8 +114,24 @@ final class EnginePhotoConnection extends HttpURLConnection
                 connected = true;
                 request.start();
             } catch (RuntimeException | LinkageError problem) {
-                throw new IOException("系统上传连接启动失败，请切换到兼容方式。",problem);
+                throw new MealEstimator.TransferFailure("系统网络引擎启动失败（ENGINE_START），可切换到兼容方式。");
             }
+        }
+    }
+
+    @Override public void awaitUpload(int timeoutMs) throws IOException {
+        connect();
+        synchronized (gate) {
+            long limit = deadline(timeoutMs);
+            while (pending == null && response == null && !done) {
+                checkOpen();
+                try { await(limit); }
+                catch (SocketTimeoutException expired) {
+                    throw new MealEstimator.TransferFailure("系统未开始读取上传数据（CONNECT_TIMEOUT）。");
+                }
+            }
+            checkOpen();
+            if (response!=null || done) throw new ProtocolException("Early response");
         }
     }
 
@@ -96,6 +139,7 @@ final class EnginePhotoConnection extends HttpURLConnection
         @Override public long getLength() { return size; }
         @Override public void rewind(UploadDataSink sink) {
             // Never authorize an implicit replay of a potentially accepted POST.
+            rewindRequested = true;
             sink.onRewindError(new ProtocolException("Upload cannot be replayed"));
         }
         @Override public void read(UploadDataSink sink, ByteBuffer destination) {
@@ -153,6 +197,10 @@ final class EnginePhotoConnection extends HttpURLConnection
                     off += count;
                     len -= count;
                     supplied += count;
+                    // Keep filling Android's buffer across small JSON fragments
+                    // and 8 KiB producer writes. Never wait for a second buffer
+                    // while holding a full buffer or the last byte.
+                    if (target.hasRemaining() && supplied < size) continue;
                     sink = pending;
                     pending = null;
                     target = null;
@@ -160,7 +208,10 @@ final class EnginePhotoConnection extends HttpURLConnection
                 // For a fixed-length request finalChunk is always false. Android
                 // derives end-of-upload from the declared length.
                 try { sink.onReadSucceeded(false); }
-                catch (RuntimeException stopped) { throw new IOException("Upload stopped",stopped); }
+                catch (RuntimeException stopped) {
+                    synchronized (gate) { checkOpen(); }
+                    throw new MealEstimator.TransferFailure("系统停止接收上传数据（UPLOAD_SINK）。");
+                }
             }
         }
         @Override public void close() throws IOException {
@@ -222,8 +273,12 @@ final class EnginePhotoConnection extends HttpURLConnection
 
     @Override public void onResponseStarted(UrlRequest ignored, UrlResponseInfo info) {
         synchronized (gate) {
-            if (closed) return;
-            response = info;
+            if (closed || done || response != null) return;
+            try { response = new Reply(info); }
+            catch (RuntimeException | ProtocolException invalid) {
+                finish(new MealEstimator.TransferFailure("无法读取服务响应头（BAD_HEADERS）。"));
+                return;
+            }
             gate.notifyAll();
         }
     }
@@ -240,30 +295,47 @@ final class EnginePhotoConnection extends HttpURLConnection
             gate.notifyAll();
         }
     }
-    @Override public void onSucceeded(UrlRequest ignored, UrlResponseInfo info) { finish(info,null); }
+    @Override public void onSucceeded(UrlRequest ignored, UrlResponseInfo info) { finish(null); }
     @Override public void onCanceled(UrlRequest ignored, UrlResponseInfo info) {
-        finish(info,new InterruptedIOException("Request cancelled"));
+        finish(new MealEstimator.TransferFailure("系统取消了连接（ENGINE_CANCELLED）。"));
     }
     @Override public void onFailed(UrlRequest ignored, UrlResponseInfo info, HttpException failure) {
-        IOException reason = failure;
+        String reason;
+        try { reason = networkFailure(failure); }
+        catch (RuntimeException unavailable) { reason = "系统连接中断（ENGINE_ERROR）。"; }
+        finish(new MealEstimator.TransferFailure(reason));
+    }
+    private String networkFailure(HttpException failure) {
         if (failure instanceof NetworkException) {
             switch (((NetworkException)failure).getErrorCode()) {
-                case NetworkException.ERROR_CONNECTION_TIMED_OUT:
-                case NetworkException.ERROR_TIMED_OUT: reason = new SocketTimeoutException(); break;
-                case NetworkException.ERROR_HOSTNAME_NOT_RESOLVED: reason = new UnknownHostException(); break;
-                case NetworkException.ERROR_CONNECTION_RESET: reason = new SocketException("Connection reset"); break;
-                case NetworkException.ERROR_CONNECTION_CLOSED: reason = new EOFException(); break;
-                case NetworkException.ERROR_INTERNET_DISCONNECTED:
-                case NetworkException.ERROR_NETWORK_CHANGED: reason = new SocketException(); break;
+                case NetworkException.ERROR_CONNECTION_TIMED_OUT: return "建立连接超时（CONNECT_TIMEOUT）。";
+                case NetworkException.ERROR_TIMED_OUT: return "网络传输超时（TIMEOUT）。";
+                case NetworkException.ERROR_HOSTNAME_NOT_RESOLVED: return "无法解析服务地址（DNS）。";
+                case NetworkException.ERROR_CONNECTION_RESET: return "连接被重置（RESET）。";
+                case NetworkException.ERROR_CONNECTION_CLOSED: return "连接提前关闭（EOF）。";
+                case NetworkException.ERROR_CONNECTION_REFUSED: return "连接被拒绝（REFUSED）。";
+                case NetworkException.ERROR_ADDRESS_UNREACHABLE: return "无法到达服务地址（UNREACHABLE）。";
+                case NetworkException.ERROR_INTERNET_DISCONNECTED: return "网络已断开（OFFLINE）。";
+                case NetworkException.ERROR_NETWORK_CHANGED: return "传输中网络发生变化（NETWORK_CHANGED）。";
                 default: break;
             }
         }
-        finish(info,reason);
+        if (rewindRequested) return "连接要求重发，食记已阻止自动重发（REWIND）。";
+        if (failure instanceof CallbackException) return "系统传输回调失败（ENGINE_CALLBACK）。";
+        // Android can group protocol and TLS errors under ERROR_OTHER. Only
+        // classify fixed codes. Never expose exception text, URLs or headers.
+        String message = failure == null ? "" : String.valueOf(failure.getMessage());
+        if (message.contains("ERR_SSL_") || message.contains("ERR_CERT_"))
+            return "无法建立可信的加密连接（TLS）。";
+        if (message.contains("ERR_HTTP2_")) return "HTTP/2 传输中断（HTTP2）。";
+        if (message.contains("ERR_TUNNEL_CONNECTION_FAILED") || message.contains("ERR_PROXY_CONNECTION_FAILED"))
+            return "无法连接网络代理（PROXY）。";
+        if (message.contains("ERR_EMPTY_RESPONSE")) return "连接关闭时未收到响应（EMPTY_RESPONSE）。";
+        return "系统网络引擎未提供具体中断原因（ENGINE_ERROR）。";
     }
-    private void finish(UrlResponseInfo info,IOException failure) {
+    private void finish(IOException failure) {
         synchronized (gate) {
             if (closed || done) return;
-            if (response==null) response=info;
             error = failure;
             done = true;
             gate.notifyAll();

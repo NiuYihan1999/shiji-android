@@ -49,8 +49,10 @@ public final class EstimateService extends Service {
     private static final class SystemPhotos {
         private static android.net.http.HttpEngine engine;
         static synchronized java.net.HttpURLConnection open(Context context,java.net.URL url,long size) {
+            // Keep one HTTP/1.1 path for large originals, independent of
+            // negotiated HTTP/2 flow control in the compatibility client.
             if (engine == null) engine = new android.net.http.HttpEngine.Builder(context.getApplicationContext())
-                .setEnableHttp2(true).setEnableQuic(false)
+                .setEnableHttp2(false).setEnableQuic(false)
                 .setEnableHttpCache(android.net.http.HttpEngine.Builder.HTTP_CACHE_DISABLED,0)
                 .build();
             return new EnginePhotoConnection(url,size,engine);

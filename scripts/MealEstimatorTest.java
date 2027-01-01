@@ -233,7 +233,14 @@ public final class MealEstimatorTest {
     }
 
     private static final class OriginalExchange extends Exchange implements MealEstimator.EarlyResponse {
+        Runnable beforeFirstRead;
+        IOException startFailure;
         OriginalExchange(int status) { super("responses",status,status==200 ? OK : "{}"); }
+        public void awaitUpload(int timeoutMs) throws IOException {
+            check(timeoutMs==45000 && body.size()==0,"premature body or wrong startup limit");
+            if (beforeFirstRead!=null) beforeFirstRead.run();
+            if (startFailure!=null) throw startFailure;
+        }
         public int knownStatus() { return responseCode == 413 ? 413 : -1; }
         public String protocol() { return "h2"; }
     }
@@ -253,8 +260,16 @@ public final class MealEstimatorTest {
         MealEstimator.Operation direct = new MealEstimator.Operation();
         direct.photoConnector = engine;
         OriginalExchange sent = new OriginalExchange(200);
-        verifyAnswer(estimator.estimate(input,progress,direct));
+        int[] dispatches = {0};
+        sent.beforeFirstRead = () -> {
+            check("connecting".equals(direct.stage) && dispatches[0]==1,"engine started before checkpoint");
+            android.os.SystemClock.offset += 8500;
+        };
+        verifyAnswer(estimator.estimate(input,new MealEstimator.Progress(){
+            public void sending(String model,String effort) { dispatches[0]++; }
+        },direct));
         JSONObject t = direct.timing();
+        check(t.getLong("prepareMs")>=8500 && t.getLong("uploadMs")<8500,"connection counted as upload");
         check("engine".equals(t.getString("transport")) && "h2".equals(t.getString("protocol")) &&
             t.getInt("httpStatus")==200 && t.getBoolean("uploadDone"),"system photo receipt");
         check(sent.body.size()==direct.totalBytes && photos.fastCalls==0,"original was shortened");
@@ -272,6 +287,19 @@ public final class MealEstimatorTest {
                 check(Arrays.equals(sent.body.toByteArray(),fallback.body.toByteArray()),"original body changed " + key);
         }
         for (boolean rejected : new boolean[]{false,true}) {
+            MealEstimator.Operation startup = new MealEstimator.Operation();
+            startup.photoConnector = engine;
+            OriginalExchange early = new OriginalExchange(rejected ? 413 : 200);
+            early.startFailure = new MealEstimator.TransferFailure("连接被重置（RESET）。");
+            early.beforeHeaders = () -> { throw new AssertionError("waited again on startup failure"); };
+            IOException problem = fails(() -> estimator.estimate(input,progress,startup));
+            JSONObject summary = startup.timing();
+            check(early.body.size()==0 && summary.getLong("sentBytes")==0 && summary.getLong("uploadMs")==0,
+                "startup failure should not count as transferred data");
+            check(summary.getBoolean("headersReceived")==rejected && summary.getInt("httpStatus")== (rejected ? 413 : 0)
+                && !summary.getBoolean("uploadDone"),"unknown failure interpreted as a server response");
+            check(problem.getMessage().contains(rejected ? "HTTP 413" : "RESET") &&
+                (rejected || problem.getMessage().contains("连接估算服务时")),"startup error lost");
             MealEstimator.Operation interrupted = new MealEstimator.Operation();
             interrupted.photoConnector = engine;
             OriginalExchange stopped = new OriginalExchange(rejected ? 413 : 200);

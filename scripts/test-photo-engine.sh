@@ -9,7 +9,16 @@ trap 'rm -rf "$tmp"' EXIT
 
 cat > "$tmp/MealEstimator.java" <<'JAVA'
 package cn.shiji.journal;
-class MealEstimator { interface EarlyResponse { int knownStatus(); String protocol(); } }
+class MealEstimator {
+    interface EarlyResponse {
+        int knownStatus();
+        String protocol();
+        default void awaitUpload(int timeoutMs) throws java.io.IOException {}
+    }
+    static final class TransferFailure extends java.io.IOException {
+        TransferFailure(String message) { super(message); }
+    }
+}
 JAVA
 stub() { { echo 'package android.net.http;'; cat; } > "$tmp/$1.java"; }
 stub HttpEngine <<'JAVA'
@@ -79,7 +88,10 @@ public abstract class UploadDataSink {
 }
 JAVA
 stub UrlResponseInfo <<'JAVA'
-public record UrlResponseInfo(int getHttpStatusCode) {
+public class UrlResponseInfo {
+    private final int status;
+    public UrlResponseInfo(int status) { this.status = status; }
+    public int getHttpStatusCode() { return status; }
     public String getNegotiatedProtocol() { return "h2"; }
     public HeaderBlock getHeaders() { return new HeaderBlock(); }
 }
@@ -95,6 +107,9 @@ stub HttpException <<'JAVA'
 public class HttpException extends java.io.IOException {}
 JAVA
 
+stub CallbackException <<'JAVA'
+public abstract class CallbackException extends HttpException {}
+JAVA
 stub NetworkException <<'JAVA'
 public abstract class NetworkException extends HttpException {
     public static final int ERROR_HOSTNAME_NOT_RESOLVED=1, ERROR_INTERNET_DISCONNECTED=2,

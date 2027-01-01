@@ -192,7 +192,8 @@ const ShijiAI = (() => {
       times.append(cell);
     }
     head.append(times);
-    const extra=[t.usedNotes?'复用识别内容，未重发照片':photoStats(t),transferInfo(t),t.sentBytes?'手机已写入 '+size(t.sentBytes)+(t.totalBytes>t.sentBytes?' / '+size(t.totalBytes):''):''].filter(Boolean);
+    const showCount=t.sentBytes>0||t.sentBytes===0&&originalUpload(t)&&t.totalBytes>0;
+    const extra=[t.usedNotes?'复用识别内容，未重发照片':photoStats(t),transferInfo(t),showCount?'手机已写入 '+size(t.sentBytes)+(t.totalBytes>t.sentBytes?' / '+size(t.totalBytes):''):''].filter(Boolean);
     card.append(head);
     if(Array.isArray(recap?.events)&&recap.events.length){
       const list=element('ol','ai-milestones');
@@ -346,7 +347,7 @@ const ShijiAI = (() => {
     quick.append(quickInfo,element('i','ai-switch'));
     const transport=element('select'),transportRow=field('原图传输',transport),canChooseTransport=hasPhotoTransport();
     transportRow.classList.add('ai-transport');
-    transport.append(new Option('自动（系统网络引擎）','auto'),new Option('兼容方式（原连接）','legacy'));
+    transport.append(new Option('系统引擎（HTTP/1.1）','auto'),new Option('兼容方式（原连接）','legacy'));
     const follow=element('section','ai-followup');
     const question=element('p','ai-question'), answer=element('textarea');answer.rows=3;answer.maxLength=1200;
     answer.placeholder='补充份量、餐别或其他信息…';answer.value=d.answer;
@@ -428,7 +429,8 @@ const ShijiAI = (() => {
       if(sending){
         track.max=s.totalBytes;track.value=s.sentBytes||0;
         info.push('手机写入 '+Math.floor(track.value*100/track.max)+'%  '+size(track.value)+' / '+size(track.max));
-        if(t.uploadMs>=1000&&track.value&&s.progressIdleMs<5000)info.push('平均 '+size(track.value*1000/t.uploadMs)+'/s');
+        if(t.uploadMs>=1500&&track.value>=64*1024&&s.progressIdleMs<5000)
+          info.push('平均写入 '+size(track.value*1000/t.uploadMs)+'/s');
       }else if(waiting){
         if(t.totalBytes)info.push('已写入 '+size(t.totalBytes));
         if(t.uploadMs!=null)info.push('上传 '+duration(t.uploadMs));
@@ -458,6 +460,8 @@ const ShijiAI = (() => {
         hint='连接仍有数据 · '+quiet+' 秒未见新进展';
       }else if(stream){
         hint=silent>0?'上次收到数据在 '+silent+' 秒前':'刚收到服务数据';
+      }else if(s.stage==='connecting'&&t.transport==='engine'){
+        hint='等待系统开始读取上传数据';
       }else if(sending||s.stage==='connecting'){
         hint=photoStats(t);
       }else if(quiet>=10&&s.stage!=='received'){
@@ -625,10 +629,11 @@ const ShijiAI = (() => {
       modelRender();
       clear.disabled=busy||!d.images.length;
       const t=session?.timing;
-      const stalled=!busy&&['failed','interrupted'].includes(session?.state)&&d.images.length>0&&!usingNotes()&&
-        (t?.stalledDuringWrite||t?.uploadStalled)&&originalUpload(t);
-      retryQuick.hidden=!stalled||!!d.fastUpload;
-      retryHint.hidden=!stalled||!d.fastUpload;
+      const canReduce=!busy&&['failed','interrupted'].includes(session?.state)&&d.images.length>0&&!usingNotes()&&
+        t&&originalUpload(t)&&(t.stalledDuringWrite||t.uploadStalled||t.httpStatus===413||
+          session.state==='interrupted'&&t.totalBytes>0&&!t.httpStatus&&!t.headersReceived);
+      retryQuick.hidden=!canReduce||!!d.fastUpload;
+      retryHint.hidden=!canReduce||!d.fastUpload;
       clearDraft.hidden=running||loggingIn;clearDraft.disabled=busy;reviewAgain.hidden=loggingIn||!!reviewError||session?.state!=='completed';
       send.hidden=loggingIn;
       if(!loggingIn){pasteReturn.hidden=true;c.pasteError='';}

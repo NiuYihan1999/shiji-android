@@ -245,12 +245,32 @@ def exercise_photo_transport(page):
     expect(progress).to_contain_text("系统网络引擎")
     expect(progress).to_contain_text("超时后可改用快速上传")
     expect(shortcut).to_be_hidden()
+    expect(transport.locator("option:checked")).to_contain_text("HTTP/1.1")
+    page.evaluate("""Object.assign(sample,{stage:'connecting',sentBytes:0,progressIdleMs:0});
+      Object.assign(sample.timing,{uploadMs:0,sentBytes:0,totalBytes:4194304});ShijiAI.sessionChanged(true)""")
+    expect(progress).to_contain_text("等待系统开始读取上传数据")
+    expect(progress).not_to_contain_text("/s")
+    page.evaluate("""Object.assign(sample,{stage:'uploading',sentBytes:8192});
+      sample.timing.uploadMs=2000;ShijiAI.sessionChanged(true)""")
+    expect(progress).not_to_contain_text("/s")
+    page.evaluate("sample.sentBytes=262144;ShijiAI.sessionChanged(true)")
+    expect(progress).to_contain_text("平均写入 131.1 KB/s")
+    page.evaluate("""Object.assign(sample,{state:'interrupted',message:'连接被重置（RESET）。'});
+      ShijiAI.sessionChanged()""")
+    expect(page.locator(".ai-status.is-error")).to_contain_text("RESET")
+    expect(shortcut).to_be_visible()
+    expect(quick).to_have_attribute("aria-checked", "false")
+    timing.locator("summary").click()
+    expect(timing).to_contain_text("手机已写入 0 B / 4.2 MB")
+    assert page.evaluate("submissions.length===0")
     page.evaluate("""Object.assign(sample,{state:'failed',message:'请求被拒绝'});
       Object.assign(sample.timing,{protocol:'h2',httpStatus:413,headersReceived:true});
-      ShijiAI.sessionChanged()""")
+      ShijiAI.open()""")
     timing.locator("summary").click()
     expect(timing).to_contain_text("系统网络引擎 · HTTP/2 · HTTP 413")
     expect(timing).not_to_contain_text("没有收到首次响应")
+    expect(shortcut).to_be_visible()
+    page.evaluate("sample.timing.httpStatus=403;ShijiAI.open()")
     expect(shortcut).to_be_hidden()
     expect(transport).to_have_value("auto")
     transport.select_option("legacy")
