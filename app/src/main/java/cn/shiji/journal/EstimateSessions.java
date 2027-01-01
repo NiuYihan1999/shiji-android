@@ -40,6 +40,7 @@ final class EstimateSessions {
     private final Context context;
     private final AtomicFile file;
     private JSONObject state;
+    private MealEstimator.Operation liveEstimate;
     private boolean storageBlocked;
     private String importingId;
     private long importingEpoch;
@@ -169,6 +170,7 @@ final class EstimateSessions {
             throw new IOException("无法保存本次估算，请检查手机存储空间。", failure);
         }
         state = next;
+        if (!running()) liveEstimate = null;
         if (signal) changed();
     }
 
@@ -187,6 +189,13 @@ final class EstimateSessions {
         snapshot.remove("receipt");
         snapshot.remove("mediaEpoch");
         snapshot.remove("attemptId");
+        // Polling reads progress without rewriting or syncing the draft per chunk.
+        if (running() && liveEstimate != null) {
+            String stage = liveEstimate.stage;
+            snapshot.put("stage", stage);
+            if ("uploading".equals(stage)) snapshot.put("sentBytes",liveEstimate.sentBytes)
+                .put("totalBytes",liveEstimate.totalBytes);
+        }
         snapshot.put("importing", importingId != null && importingId.equals(snapshot.optString("id")));
         if (storageBlocked && "running".equals(snapshot.optString("state"))) {
             snapshot.put("state", "interrupted").put("message",
@@ -519,13 +528,15 @@ final class EstimateSessions {
                 ? "已停止本机等待。服务可能已经收到请求或产生用量；再次估算前请确认。"
                 : "已取消。本次内容仍保留。");
         }
+        MealEstimator.Operation operation = liveEstimate;
         commit(next,true);
-        engine.cancel();
+        if (operation != null) operation.cancel();
         return visible();
     }
 
     static final class Run {
         final String id, attemptId, request;
+        final MealEstimator.Operation operation = new MealEstimator.Operation();
         Run(String id, String attemptId, String request) { this.id=id; this.attemptId=attemptId; this.request=request; }
     }
     private boolean isRun(Run run) {
@@ -550,10 +561,12 @@ final class EstimateSessions {
         for (int i=0;i<imageArray(saved).length();i++)
             originalIds.put(new JSONObject().put("id",imageArray(saved).getJSONObject(i).getString("id")));
         input.put("images",originalIds);
-        return new Run(id,attemptId,input.toString());
+        Run run = new Run(id,attemptId,input.toString());
+        liveEstimate = run.operation;
+        return run;
     }
 
-    /** The first potentially transmitting socket write is preceded by this durable boundary. */
+    /** Mark the attempt before the first byte of the estimate body can be uploaded. */
     synchronized void dispatch(Run run, String model, String effort) throws Exception {
         requireRun(run);
         JSONObject next = copy(state);
@@ -657,6 +670,7 @@ final class EstimateSessions {
     synchronized void serviceStopped(String id,String attempt,String reason) {
         if (!running() || id == null || attempt == null || !id.equals(state.optString("id"))
             || !attempt.equals(state.optString("attemptId"))) return;
+        MealEstimator.Operation operation = liveEstimate;
         try {
             JSONObject next = copy(state);
             if (next.optJSONObject("receipt") != null) recoverReceipt(next);
@@ -666,6 +680,6 @@ final class EstimateSessions {
             storageBlocked = true;
             changed();
         }
-        engine.cancel();
+        if (operation != null) operation.cancel();
     }
 }

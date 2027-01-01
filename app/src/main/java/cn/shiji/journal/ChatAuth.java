@@ -71,6 +71,16 @@ public final class ChatAuth {
         }
     }
 
+    boolean hasRegistration() {
+        synchronized (stateLock) {
+            return !storageBroken && validClient(record.optString("client_id", ""));
+        }
+    }
+
+    String loginStage() {
+        synchronized (stateLock) { return pending == null ? "idle" : pending.stage; }
+    }
+
     public String accessToken() throws Exception {
         return getAccess(null);
     }
@@ -137,12 +147,14 @@ public final class ChatAuth {
           catch (Exception e) { throw failure("无法更新 ChatGPT 登录，请检查网络后重试。"); }
     }
 
-    public void login(Consumer<Uri> openSystemBrowser) throws Exception {
+    public void login(Consumer<Uri> openSystemBrowser, boolean skipHints, boolean relink) throws Exception {
         final Attempt attempt = new Attempt();
         final JSONObject selected;
         synchronized (stateLock) {
             if (signingOut) throw failure("正在退出 ChatGPT 登录，请稍后再试。");
             if (pending != null) throw failure("已有 ChatGPT 登录正在进行。");
+            if (relink && (connected() || !hasRegistration()))
+                throw failure("当前登录状态已变化，请返回估算面板重试。");
             try {
                 // The user explicitly initiated sign-in. Repair only this app's
                 // irrecoverable OAuth file/key, never the meal journal.
@@ -153,7 +165,9 @@ public final class ChatAuth {
                     commit(next);
                 }
             } catch (Exception e) { throw failure("无法安全保存 ChatGPT 登录信息。"); }
-            selected = record;
+            // Repair only a registration the user identified as lost. Keep the
+            // previous association intact until the new grant is fully validated.
+            selected = relink ? new JSONObject().put("ext_agent_host_id", required(record, "ext_agent_host_id")) : record;
             pending = attempt;
         }
         try {
@@ -169,6 +183,7 @@ public final class ChatAuth {
                     synchronized (stateLock) {
                         ensure(attempt);
                         attempt.listener = listener;
+                        attempt.stage = "waiting";
                     }
                     listener.setSoTimeout(1000);
                     int port = listener.getLocalPort();
@@ -187,9 +202,13 @@ public final class ChatAuth {
                     if (INITIAL.equals(selectedClient)) url.appendQueryParameter("agent_name_hint", "食记");
                     else {
                         String hint = selected.optString("id_token", "");
-                        if (!hint.isEmpty()) url.appendQueryParameter("id_token_hint", hint);
-                        String email = selected.optString("email", "");
-                        if (!email.isEmpty()) url.appendQueryParameter("login_hint", email);
+                        // After logout let the browser show its account selector.
+                        // A recovery attempt also skips all optional account hints.
+                        if (!skipHints && !hint.isEmpty()) {
+                            url.appendQueryParameter("id_token_hint", hint);
+                            String email = selected.optString("email", "");
+                            if (!email.isEmpty()) url.appendQueryParameter("login_hint", email);
+                        }
                         // A previous successful identity login without direct plan permission
                         // requires an explicit reconsent, not routine repeat consent.
                         if (!selected.optString("id_token", "").isEmpty() && !permitted(selected.optString("scope", "")))
@@ -198,19 +217,22 @@ public final class ChatAuth {
                     synchronized (stateLock) { ensure(attempt); }
                     openSystemBrowser.accept(url.build());
                     callback = receive(listener, attempt, port, state);
+                    attempt.stage = "exchanging";
                 } finally {
                     synchronized (stateLock) { attempt.listener = null; }
                 }
 
                 if (callback.containsKey("error")) {
                     if ("access_denied".equals(callback.get("error"))) throw failure("未获得 ChatGPT 授权，请返回应用重新授权。");
-                    if ("invalid_client".equals(callback.get("error"))) {
+                    if ("invalid_client".equals(callback.get("error")) && !relink) {
                         synchronized (networkLock) {
                             synchronized (stateLock) { ensure(attempt); resetRegistration(); }
                         }
                         throw failure("ChatGPT 客户端注册已失效，请再次登录重新注册食记。");
                     }
-                    throw failure("ChatGPT 未能完成授权，请重新登录。");
+                    String error = callback.get("error");
+                    String code = error.matches("[A-Za-z0-9_-]{1,80}") ? "（" + error + "）" : "";
+                    throw failure("授权页返回错误" + code + "。请在「登录遇到问题？」中选择浏览器重试。");
                 }
                 String code = callback.get("code");
                 if (code == null || code.isEmpty()) throw failure("未收到有效的 ChatGPT 授权码。");
@@ -229,7 +251,7 @@ public final class ChatAuth {
                             "code", code, "code_verifier", verifier, "redirect_uri", redirect, "resource", RESOURCE), false);
                     } catch (OAuthError e) {
                         if (retry == 0 && "invalid_grant".equals(e.code)) continue;
-                        if ("invalid_client".equals(e.code)) {
+                        if ("invalid_client".equals(e.code) && !relink) {
                             synchronized (stateLock) { ensure(attempt); resetRegistration(); }
                             throw failure("ChatGPT 客户端注册已失效，请再次登录重新注册食记。");
                         }
@@ -237,7 +259,10 @@ public final class ChatAuth {
                     }
                     JSONObject next = null;
                     try {
+                        attempt.stage = "verifying";
                         next = credentials(response, selected, selectedClient, nonce, false);
+                        if (relink && !permitted(next.optString("scope", "")))
+                            throw failure("未授予套餐用量权限，已保留原来的食记关联。");
                         synchronized (stateLock) {
                             ensure(attempt);
                             commit(next);
@@ -256,6 +281,8 @@ public final class ChatAuth {
         } catch (AuthFailure e) { throw e; }
           catch (Exception e) {
             if (attempt.cancelled) throw failure("已取消 ChatGPT 登录。");
+            if ("exchanging".equals(attempt.stage))
+                throw failure("已收到浏览器授权，但未能连接登录服务换取凭证。请检查网络后重试。");
             throw failure("无法完成 ChatGPT 登录，请检查浏览器及网络连接后重试。");
         } finally {
             synchronized (stateLock) { if (pending == attempt) pending = null; }
@@ -483,7 +510,7 @@ public final class ChatAuth {
                 synchronized (stateLock) { ensure(a); }
             }
         }
-        throw failure("ChatGPT 登录等待超时，请重新登录。");
+        throw failure("未收到浏览器返回的授权。若同意后网页报错，请在「登录遇到问题？」中选择浏览器重试。");
     }
 
     private static String httpLine(InputStream in, int max) throws IOException {
@@ -744,6 +771,7 @@ public final class ChatAuth {
     }
     private static final class Attempt {
         volatile boolean cancelled;
+        volatile String stage = "waiting";
         ServerSocket listener;
     }
 }

@@ -1,0 +1,212 @@
+"""Exercise estimate recovery, progress and retries against an offline Android bridge."""
+from argparse import ArgumentParser
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+asset = Path(__file__).resolve().parents[1] / "app/src/main/assets/index.html"
+origin = "https://appassets.androidplatform.net/assets/index.html"
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--chromium")
+args = parser.parse_args()
+
+host = """() => {
+  const image = {id:'photo',url:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='};
+  window.sample = {
+    id:'offline', state:'running', revision:1, startedAt:Date.now()-65000, stage:'uploading',
+    totalBytes:4194304, sentBytes:1048576,
+    request:{day:App.day,time:'12:30',description:'午餐',images:[image],expectedModel:'offline-model'}
+  };
+  window.catalogCalls = [];
+  window.submissions = [];
+  window.ShijiNative = {
+    isConnected:()=>true, estimateState:()=>JSON.stringify(sample),
+    models(id,force){
+      catalogCalls.push(force);
+      const models=[{slug:'offline-model',vision:true,efforts:[]}];
+      const failure=window.catalogError;
+      queueMicrotask(()=>ShijiAI.receive(id,!failure,failure||{models,autoVision:'offline-model'}));
+    },
+    estimateDraft(id,raw){
+      sample.request=JSON.parse(raw);
+      if(sample.request.resetResult)sample.state='draft';
+      delete sample.request.resetResult;
+      return this.estimateState();
+    },
+    estimate(){return JSON.stringify({error:'测试启动失败'});},
+    estimateRetry(id,raw){
+      submissions.push(JSON.parse(raw));
+      Object.assign(sample,{state:'running',stage:'queued',startedAt:Date.now()});
+      return this.estimateState();
+    },
+    estimateCancel(){
+      if(window.cancelError)return JSON.stringify({error:cancelError});
+      Object.assign(sample,{state:'completed',acceptedUnknown:false,result:{kind:'estimate',
+        payload:{format:'shiji-estimate-v2',meals:[{items:[]}],foods:[]}}});
+      return this.estimateState();
+    }
+  };
+  ShijiAI.open();
+}"""
+
+
+def exercise_login(page):
+    page.evaluate("""() => {
+      window.calls=[];window.logged=true;window.registered=true;window.phase='waiting';
+      const job=type=>id=>calls.push({type,id});
+      Object.assign(ShijiNative,{
+        login:job('login'),loginWithBrowser:job('browser'),relink:job('relink'),
+        cancel:job('cancel'),logout:job('logout'),models:job('models'),
+        isConnected:()=>logged,hasRegistration:()=>registered,loginStage:()=>phase
+      });
+      sample.state='draft';sample.revision++;
+      ShijiAI.open();
+    }""")
+    account = page.locator(".ai-auth button")
+    help_box = page.locator(".ai-login-help")
+    summary = help_box.locator("summary")
+    choose = help_box.get_by_text("选择浏览器登录", exact=True)
+    relink = help_box.get_by_text("重新关联食记", exact=True)
+    cancel = page.get_by_text("取消登录", exact=True)
+    notice = page.locator(".ai-status:not(.ai-progress)")
+    accept = page.locator("#delete-accept")
+    model = page.locator(".ai-model-row select")
+    expect(help_box).to_be_hidden()
+    account.click()
+    assert page.evaluate("calls.map(c=>c.type)") == ["models", "cancel", "logout"]
+    assert page.evaluate("calls[0].id===calls[1].id")
+    page.evaluate("""logged=false;
+      ShijiAI.receive(calls[2].id,false,'远端退出未完成');
+      ShijiAI.receive(calls[0].id,true,{models:[{slug:'old'}],autoVision:'old'})""")
+    expect(account).to_have_text("使用 ChatGPT 登录")
+    expect(model).not_to_contain_text("old")
+    expect(notice).to_have_text("远端退出未完成")
+    account.click()
+    expect(page.locator("#delete-title")).to_contain_text("前往浏览器登录")
+    accept.click()
+    expect(notice).to_contain_text("等待浏览器返回授权")
+    summary.click()
+    expect(choose).to_be_disabled()
+    expect(relink).to_be_disabled()
+    page.evaluate("window.phase='exchanging'")
+    expect(notice).to_contain_text("正在换取登录凭证")
+    page.evaluate("window.phase='verifying';ShijiAI.sessionChanged()")
+    expect(notice).to_contain_text("正在验证身份")
+    cancel.click()
+    assert page.evaluate("calls[3].type==='login'&&calls[4].type==='cancel'&&calls[3].id===calls[4].id")
+    page.evaluate("delete ShijiNative.loginStage")
+    choose.click()
+    expect(page.locator("#delete-description")).to_contain_text("账号提示")
+    accept.click()
+    expect(cancel).to_be_visible()
+    assert page.evaluate("calls[5].type") == "browser"
+    page.evaluate("ShijiAI.receive(calls[3].id,false,'过期登录回调')")
+    expect(notice).to_contain_text("等待浏览器返回授权")
+    page.evaluate("""logged=true;ShijiAI.receive(calls[5].id,true,{connected:true});
+      ShijiAI.receive(calls[6].id,true,{models:[{slug:'new'}],autoVision:'new'})""")
+    expect(help_box).to_be_hidden()
+    expect(model).to_contain_text("new")
+    account.click()
+    page.evaluate("logged=false;registered=false;ShijiAI.receive(calls[7].id,true,{connected:false})")
+    expect(model).not_to_contain_text("new")
+    summary.click()
+    expect(relink).to_be_hidden()
+    page.evaluate("registered=true;ShijiAI.open()")
+    summary.click()
+    relink.click()
+    expect(page.locator("#delete-description")).to_contain_text("验证成功后才替换本机旧关联")
+    page.locator("#delete-cancel").click()
+    assert page.evaluate("calls.length") == 8
+    relink.click()
+    accept.click()
+    expect(cancel).to_be_visible()
+    assert page.evaluate("calls[8].type") == "relink"
+    page.evaluate("logged=true;ShijiAI.receive(calls[8].id,true,{connected:true})")
+    assert page.evaluate("calls[9].type") == "models"
+    expect(page.locator(".ai-panel textarea").first).to_have_value("午餐")
+    expect(page.locator(".ai-thumb")).to_have_count(1)
+
+
+def exercise(browser, theme):
+    page = browser.new_page(viewport={"width": 320, "height": 640}, color_scheme=theme)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", lambda route: route.fulfill(path=asset, content_type="text/html; charset=utf-8")
+               if route.request.url == origin else route.abort())
+    page.goto(origin)
+    page.set_default_timeout(5000)
+    page.wait_for_function("() => !!App.state")
+    page.evaluate(host)
+    progress = page.locator(".ai-progress")
+    status = page.locator(".ai-status.is-error")
+    submit = page.locator(".ai-operations .primary")
+    cancel = page.locator(".ai-operations .secondary")
+    expect(progress).to_be_in_viewport(ratio=1)
+    expect(progress).to_contain_text("25%")
+    expect(progress).to_contain_text("已用 1:")
+    page.evaluate("window.thumb=document.querySelector('.ai-thumb img');sample.sentBytes=3145728")
+    # No broadcast or new revision. The polling path alone must update the counters.
+    expect(progress).to_contain_text("75%")
+    for stage, text in [("preparing", "准备"), ("catalog", "模型列表"), ("connecting", "正在连接"),
+                        ("waiting", "等待服务响应"), ("streaming", "等待模型计算"),
+                        ("generating", "接收估算结果"), ("received", "返回格式")]:
+        page.evaluate("value=>{sample.stage=value;ShijiAI.sessionChanged()}", stage)
+        expect(progress).to_contain_text(text)
+    assert page.evaluate("thumb===document.querySelector('.ai-thumb img')")
+    assert page.evaluate("catalogCalls") == []
+    page.evaluate("""window.catalogError='获取模型目录超时';
+      Object.assign(sample,{state:'interrupted',acceptedUnknown:true,message:'等待响应超时'});
+      ShijiAI.sessionChanged()""")
+    expect(status).to_be_in_viewport(ratio=1)
+    expect(status).to_have_text("等待响应超时")
+    expect(page.locator(".ai-model")).to_contain_text("获取模型目录超时")
+    expect(submit).to_be_disabled()
+    page.evaluate("window.catalogError=null")
+    page.locator(".ai-model-row button").click()
+    assert page.evaluate("catalogCalls") == [False, True]
+    submit.click()
+    expect(page.locator("#delete-description")).to_contain_text("可能再次占用额度")
+    page.locator("#delete-cancel").click()
+    assert page.evaluate("submissions") == []
+    submit.click()
+    page.locator("#delete-accept").click()
+    expect(progress).to_contain_text("等待后台任务启动")
+    assert page.evaluate("submissions.map(s=>[s.description,s.images[0].id])") == [["午餐", "photo"]]
+    page.evaluate("window.cancelError='暂时无法停止'")
+    cancel.click()
+    expect(status).to_have_text("暂时无法停止")
+    expect(cancel).to_be_enabled()
+    # A late cancellation returns the terminal receipt. A malformed meal must not lock the draft.
+    page.evaluate("window.cancelError=null")
+    cancel.click()
+    expect(status).to_contain_text("无法核对")
+    expect(page.locator(".ai-footer").get_by_text("清空本次内容")).to_be_enabled()
+    expect(page.locator(".ai-panel textarea").first).to_have_value("午餐")
+    expect(submit).to_be_enabled()
+    submit.click()
+    expect(page.locator("#delete-description")).to_contain_text("替换现有未保存的结果")
+    page.locator("#delete-accept").click()
+    expect(status).to_have_text("测试启动失败")
+    # A valid reply still opens review. Reopening it must preserve unsaved edits.
+    page.evaluate("""sample.revision++;sample.state='completed';
+      sample.result.payload.meals[0].items.push({name:'米饭',unit:'碗',basis_amount:1,
+        eaten_amount:1,nutrients:{energy_kcal:200}});
+      ShijiAI.sessionChanged()""")
+    expect(page.locator("#sheet-title")).to_have_text("核对 AI 估算")
+    amount = page.locator(".ei-qty input").first
+    amount.fill("1.5")
+    page.get_by_text("返回补充描述", exact=True).click()
+    page.get_by_text("继续核对已完成结果", exact=True).click()
+    expect(amount).to_have_value("1.5")
+    exercise_login(page)
+    assert not errors, errors
+    page.close()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=args.chromium)
+    try:
+        for theme in ("light", "dark"):
+            exercise(browser, theme)
+    finally:
+        browser.close()

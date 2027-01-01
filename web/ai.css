@@ -6,6 +6,9 @@
 .ai-auth-info>strong{font-size:.95rem;color:var(--green)}
 .ai-auth-info>small,.ai-small{color:var(--muted);font-size:.83rem;line-height:1.45;overflow-wrap:anywhere}
 .ai-auth .btn{white-space:nowrap;flex:none;font-size:.85rem;min-height:38px;padding:6px 12px}
+.ai-login-help{margin-top:-8px}
+.ai-login-help summary{padding:9px 0;cursor:pointer;color:var(--green);font-size:.9rem}
+.ai-login-help .btn{width:100%;margin-top:8px}
 .ai-field{display:grid;gap:6px;min-width:0}
 .ai-field>span,.ai-title{font-size:.9rem;font-weight:650;color:var(--ink)}
 .ai-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -20,6 +23,9 @@
 .ai-panel button:disabled{opacity:.5;cursor:not-allowed}
 .ai-status{padding:9px 11px;border-radius:10px;background:#edf5ee;color:#345b48;font-size:.87rem;line-height:1.5;overflow-wrap:anywhere}
 .ai-status.is-error{color:#8a3628;background:#fff1ec;border:1px solid #f3cbbd}
+.ai-footer .ai-status{max-height:24vh;overflow:auto}
+.ai-progress{display:grid;gap:2px;font-variant-numeric:tabular-nums}
+.ai-progress span{font-size:.81rem}
 .ai-followup{padding:12px;background:#fff7e8;border:1px solid #ebd9b7;border-radius:13px;display:grid;gap:8px}
 .ai-question{font-size:.94rem;line-height:1.55;overflow-wrap:anywhere}
 .ai-history{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:8px;font-size:.86rem;color:var(--muted)}

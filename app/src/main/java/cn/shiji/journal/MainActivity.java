@@ -90,9 +90,14 @@ public final class MainActivity extends Activity {
 
     private static final class Operation {
         final String id, type;
+        final MealEstimator.Operation lookup;
         volatile boolean cancelled;
         Future<?> future;
-        Operation(String id, String type) { this.id = id; this.type = type; }
+        Operation(String id, String type) {
+            this.id = id;
+            this.type = type;
+            this.lookup = "models".equals(type) ? new MealEstimator.Operation() : null;
+        }
     }
 
     @Override
@@ -105,7 +110,7 @@ public final class MainActivity extends Activity {
         auth = estimates.auth;
         photos = estimates.photos;
         photoViewer = new PhotoViewer(this, photos);
-        estimator = new MealEstimator(auth, photos);
+        estimator = estimates.engine;
         files = new JournalFiles(this, estimates, state);
         backup = new BackupNative(this);
         openEstimateOnPageReady = getIntent() != null && getIntent().getBooleanExtra("openEstimate",false);
@@ -517,6 +522,14 @@ public final class MainActivity extends Activity {
             } });
         }
         @JavascriptInterface public void login(String id) { submit(id, "login", null); }
+        @JavascriptInterface public void loginWithBrowser(String id) { submit(id, "login", "browser"); }
+        @JavascriptInterface public void relink(String id) { submit(id, "login", "relink"); }
+        @JavascriptInterface public boolean hasRegistration() {
+            return trustedPage && !closing && auth.hasRegistration();
+        }
+        @JavascriptInterface public String loginStage() {
+            return trustedPage && !closing ? auth.loginStage() : "idle";
+        }
         @JavascriptInterface public void logout(String id) { submit(id, "logout", null); }
         @JavascriptInterface public String estimateState() {
             return estimateCall(() -> estimates.snapshot());
@@ -545,7 +558,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String estimateFinalizeClear(String id,String token) {
             return estimateCall(() -> jsonSession(estimates.finalizeClear(id,token)));
         }
-        @JavascriptInterface public void models(String id) { loadModels(id); }
+        @JavascriptInterface public void models(String id, boolean refresh) { loadModels(id, refresh); }
         @JavascriptInterface public void pickPhotos(String id, boolean camera, String sessionId) {
             if (!validRequest(id)) return;
             runOnUiThread(() -> {
@@ -609,7 +622,7 @@ public final class MainActivity extends Activity {
         return trustedPage && !closing && id != null && id.matches("[a-zA-Z0-9_-]{1,100}");
     }
 
-    private void loadModels(String id) {
+    private void loadModels(String id, boolean refresh) {
         if (!validRequest(id)) return;
         Operation job = new Operation(id, "models");
         synchronized (operationLock) {
@@ -618,7 +631,7 @@ public final class MainActivity extends Activity {
             catalog = job;
             job.future = catalogWorker.submit(() -> {
                 try {
-                    JSONObject result = estimator.models();
+                    JSONObject result = estimator.models(job.lookup, refresh);
                     if (!job.cancelled) deliver(id, true, result);
                 } catch (Exception error) {
                     if (!job.cancelled) deliver(id, false, error.getMessage() != null
@@ -634,7 +647,9 @@ public final class MainActivity extends Activity {
     private void cancelCatalog(String id) {
         if (catalog == null || (id != null && !catalog.id.equals(id))) return;
         catalog.cancelled = true;
-        if (catalog.future != null) catalog.future.cancel(true);
+        catalog.lookup.cancel();
+        // The socket is cancelled above. Let any shared token rotation finish.
+        if (catalog.future != null) catalog.future.cancel(false);
         catalog = null;
     }
 
@@ -651,6 +666,8 @@ public final class MainActivity extends Activity {
                 deliver(id, false, "上一个请求正在处理，请稍等。");
                 return;
             }
+            cancelCatalog(null);
+            estimator.forgetModels();
             active = job;
             job.future = worker.submit(() -> runOperation(job, request));
         }
@@ -662,10 +679,12 @@ public final class MainActivity extends Activity {
         try {
             if (job.cancelled || closing) return;
             if ("login".equals(job.type)) {
+                boolean chooseBrowser = "browser".equals(request) || "relink".equals(request);
                 auth.login(uri -> runOnUiThread(() -> {
-                    if (closing || job.cancelled || !"https".equals(uri.getScheme())
-                        || !"auth.openai.com".equals(uri.getHost()) || !openExternal(uri)) auth.cancelLogin();
-                }));
+                    if (closing || job.cancelled) return;
+                    if (!"https".equals(uri.getScheme())
+                        || !"auth.openai.com".equals(uri.getHost()) || !openExternal(uri, chooseBrowser)) auth.cancelLogin();
+                }), chooseBrowser, "relink".equals(request));
                 result = new JSONObject().put("connected", auth.connected());
             } else if ("logout".equals(job.type)) {
                 auth.logout();
@@ -683,6 +702,10 @@ public final class MainActivity extends Activity {
 
     /** Called on the UI thread. The auth callback URL and usage page are supplied by native code. */
     private boolean openExternal(Uri uri) {
+        return openExternal(uri, false);
+    }
+
+    private boolean openExternal(Uri uri, boolean chooseBrowser) {
         // Discover generic web browsers first. Resolving the actual ChatGPT link
         // implicitly would let the ChatGPT app intercept and forward it a second time.
         PackageManager packages = getPackageManager();
@@ -703,7 +726,7 @@ public final class MainActivity extends Activity {
         try {
             String defaultPackage = preferred != null && preferred.activityInfo != null
                     ? preferred.activityInfo.packageName : null;
-            if (defaultPackage != null && browsers.contains(defaultPackage)) {
+            if (!chooseBrowser && defaultPackage != null && browsers.contains(defaultPackage)) {
                 startActivity(link.setPackage(defaultPackage));
                 return true;
             }
@@ -820,7 +843,7 @@ public final class MainActivity extends Activity {
         if (photoViewer != null) photoViewer.close();
         cancelActive(null);
         worker.shutdownNow();
-        catalogWorker.shutdownNow();
+        catalogWorker.shutdown();
         if (files != null) files.dispose(isFinishing());
         if (web != null) {
             web.removeJavascriptInterface("ShijiNative");
