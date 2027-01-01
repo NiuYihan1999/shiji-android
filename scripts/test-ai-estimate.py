@@ -157,6 +157,68 @@ def exercise_login(page):
     expect(page.locator(".ai-thumb")).to_have_count(1)
 
 
+def exercise_follow_up(page):
+    # Even a reply that finishes before the next progress poll must preserve
+    # its overview and safe summary alongside the actual question.
+    page.evaluate(host)
+    page.evaluate("""Object.assign(sample,{stage:'uploading',writePending:true,progressIdleMs:17000});
+      ShijiAI.sessionChanged(true)""")
+    expect(page.locator(".ai-progress")).to_contain_text("写入连接已停顿 17 秒")
+    page.evaluate("""Object.assign(sample,{stage:'generating',progressIdleMs:0,overview:'一瓶牛奶',
+      questionPreview:'喝了多',timing:{elapsedMs:124000,uploadMs:1900,waitMs:121000,
+      prepareMs:600,receiveMs:500,headersReceived:true,uploadDone:true}});
+      ShijiAI.sessionChanged(true)""")
+    expect(page.locator(".ai-live-food")).to_contain_text("一瓶牛奶")
+    expect(page.locator(".ai-live-question")).to_contain_text("喝了多")
+    page.evaluate("""window.quickQuestion=()=>{
+      Object.assign(sample,{state:'clarify',revision:sample.revision+1,
+          result:{kind:'clarify',question:'喝了多少？',overview:'一瓶牛奶'},
+          recap:{summary:'需要确认饮用量',deltaCount:1,events:[{type:'headers',ms:123500},
+              {type:'output',ms:123980},{type:'completed',ms:124000}]},
+          photoNotes:['每 100 mL 含 260 kJ。<b>不可执行</b>']});
+      sample.request.description=''; sample.request.history=[];
+      ShijiAI.sessionChanged();
+    }; quickQuestion()""")
+    expect(page.locator(".ai-overview")).to_be_in_viewport()
+    expect(page.locator(".ai-question")).to_have_text("喝了多少？")
+    page.locator(".ai-saved-summary summary").click()
+    expect(page.locator(".ai-saved-summary p")).to_have_text("需要确认饮用量")
+    resend = page.get_by_role("switch", name="重新发送照片")
+    expect(resend).to_have_attribute("aria-checked", "false")
+    expect(page.locator(".ai-privacy")).to_contain_text("照片识别内容")
+    page.locator(".ai-photo-notes summary").click()
+    expect(page.locator(".ai-photo-notes p")).to_contain_text("260 kJ")
+    expect(page.locator(".ai-photo-notes b")).to_have_count(0)
+    page.locator(".ai-timing summary").click()
+    expect(page.locator(".ai-milestones")).to_contain_text("2:03.5")
+    expect(page.locator(".ai-timing")).to_contain_text("不到 1 秒")
+    page.locator(".ai-followup textarea").fill("250 毫升")
+    page.evaluate("""() => {ShijiNative.estimate=(id,raw)=>{
+      submissions.push(JSON.parse(raw));
+      return JSON.stringify({error:'测试停止'});
+    }}""")
+    submit=page.locator(".ai-operations .primary:visible")
+    submit.click()
+    assert page.evaluate("""submissions.length===1&&submissions[0].usePhotoNotes===true
+      &&submissions[0].history[0].answer==='250 毫升'&&!submissions[0].photoNotes""")
+    resend.click()
+    expect(resend).to_have_attribute("aria-checked", "true")
+    expect(submit).to_contain_text("重发照片")
+    submit.click()
+    assert page.evaluate("submissions.length===2&&submissions[1].usePhotoNotes===false")
+    page.evaluate("delete sample.photoNotes;delete sample.result.overview;delete sample.recap.summary;ShijiAI.open()")
+    expect(resend).to_have_count(0)
+    expect(page.locator(".ai-no-notes")).to_contain_text("再次发送 1 张")
+    expect(page.locator(".ai-no-preview")).to_be_visible()
+    expect(submit).to_contain_text("重发照片")
+    page.evaluate("""Object.assign(sample,{state:'running',stage:'waiting',revision:77});
+      ShijiAI.open();quickQuestion()""")
+    expect(page.locator(".ai-overview")).to_contain_text("一瓶牛奶")
+    page.locator(".ai-panel textarea[rows='4']").fill("重新描述")
+    expect(page.locator(".ai-overview")).to_be_hidden()
+    expect(page.locator(".ai-follow-photos")).to_be_hidden()
+
+
 def exercise(browser, theme):
     page = browser.new_page(viewport={"width": 320, "height": 640}, color_scheme=theme)
     errors = []
@@ -276,6 +338,7 @@ def exercise(browser, theme):
     exercise_login(page)
     page.evaluate("sample.request.images=[];sample.state='draft';delete sample.timing;ShijiAI.open()")
     expect(quick).to_be_hidden()
+    exercise_follow_up(page)
     assert not errors, errors
     page.close()
 

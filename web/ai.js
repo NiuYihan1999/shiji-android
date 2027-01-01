@@ -59,7 +59,8 @@ const ShijiAI = (() => {
       return true;
     }catch(e){c.status?.(e.message||'未能保存本次内容，请重试。',true);return false;}
   }
-  function sessionChanged(){
+  function sessionChanged(previewOnly=false){
+    if(previewOnly&&(!mounted(current)||current.pending?.type!=='estimate'||document.hidden))return;
     if(current?.pending?.type==='login'&&mounted(current)){current.loginProgress();return;}
     if(!App.state||!durable())return;
     if(current?.pending?.type==='estimate'&&mounted(current)){
@@ -105,7 +106,7 @@ const ShijiAI = (() => {
     EstimateText.parseBatch(JSON.stringify(payload));
     if(payload.meals?.length===1&&!payload.meals[0].time&&d.time&&(!payload.meals[0].diet_date||payload.meals[0].diet_date===d.day))payload.meals[0].time=d.time;
     reviewId=s.id;
-    EstimateInput.open({payload,day:d.day,time:d.time,modelSummary:responseLabel(d.metadata),timingCard:timingCard(s.timing),
+    EstimateInput.open({payload,day:d.day,time:d.time,modelSummary:responseLabel(d.metadata),timingCard:reviewReport(s),
       sessionId:s.id,review:s.request?.review,
       onReviewChanged:review=>{const live=readSession();if(live?.id===s.id&&live.state==='completed')session=sessionCall('estimateDraft',s.id,JSON.stringify({...live.request,review}));},
       onBack:()=>{reviewId=null;open(true);},onSaved:()=>{try{const live=readSession();if(live?.id===s.id)sessionCall('estimateAck',s.id);if(session?.id===s.id){session=null;draft=null;}if(reviewId===s.id)reviewId=null;}catch(e){App.toast('已保存；本次估算将在下次打开时清理。');}}});
@@ -143,7 +144,31 @@ const ShijiAI = (() => {
     const percent=Math.round(100*saved/t.originalBytes);
     return '照片 '+size(t.originalBytes)+' → '+size(t.photoBytes)+'（减少 '+(percent===0?'<1':percent===100?'>99':percent)+'%）';
   }
-  function timingCard(t){
+  function overviewCard(s){
+    if(!['clarify','completed'].includes(s?.state))return null;
+    const overview=typeof s.result?.overview==='string'?s.result.overview.trim():'';
+    const summary=typeof s.recap?.summary==='string'?s.recap.summary.trim():'';
+    if(!overview&&!summary){
+      if(s.state!=='clarify'||!s.recap||s.photoNotes?.length)return null;
+      return element('p','ai-small ai-no-preview','本轮只返回了补充问题，没有识别概览或推理摘要。');
+    }
+    const box=element('section','ai-overview');
+    if(overview)box.append(element('strong','','识别概览'),element('p','',overview));
+    if(summary){
+      const log=element('details','ai-saved-summary');
+      log.append(element('summary','','推理摘要'),element('p','',summary));
+      log.open=!overview&&s.state==='clarify';
+      box.append(log);
+    }
+    return box;
+  }
+  function reviewReport(s){
+    const cards=[overviewCard(s),timingCard(s.timing,s.recap)].filter(Boolean);
+    if(!cards.length)return null;
+    const report=element('div','ai-report');
+    report.append(...cards);return report;
+  }
+  function timingCard(t,recap){
     if(!t||!Number.isFinite(t.elapsedMs))return null;
     const card=element('details','ai-timing'),head=element('summary'),times=element('div','ai-phases');
     const phases=[['准备连接',t.prepareMs],['上传',t.sentBytes||t.uploadMs?t.uploadMs:null],
@@ -156,9 +181,23 @@ const ShijiAI = (() => {
       times.append(cell);
     }
     head.append(times);
-    const extra=[photoStats(t),t.sentBytes?'手机已发送 '+size(t.sentBytes):''].filter(Boolean);
+    const extra=[t.usedNotes?'复用识别内容，未重发照片':photoStats(t),t.sentBytes?'手机已写入 '+size(t.sentBytes)+(t.totalBytes>t.sentBytes?' / '+size(t.totalBytes):''):''].filter(Boolean);
     card.append(head);
+    if(Array.isArray(recap?.events)&&recap.events.length){
+      const list=element('ol','ai-milestones');
+      const labels={headers:'收到首次响应',summary:'收到推理摘要',output:'开始接收正文',completed:'收齐本轮结果'};
+      for(const e of recap.events){
+        if(!e||!Object.hasOwn(labels,e.type)||!Number.isFinite(e.ms))continue;
+        const item=element('li'),time=clock(e.ms)+'.'+Math.floor(e.ms%1000/100);
+        item.append(element('time','',time),element('span','',labels[e.type]));list.append(item);
+      }
+      if(list.childElementCount)card.append(element('p','','从本轮开始计时'),list);
+      if(recap.deltaCount===0)card.append(element('p','','本轮正文一次返回，没有收到分段文字。'));
+      else if(t.receiveMs<1000)card.append(element('p','','收到首次响应后，不到 1 秒就收齐了本轮内容。'));
+    }
     if(extra.length)card.append(element('p','',extra.join(' · ')));
+    if(t.stalledDuringWrite)
+      card.append(element('p','','网络连接未能继续接收手机写入的数据。'+(t.photoCount&&!t.fastUpload?'可开启「快速上传」减少数据量，或换网络后重试。':'可换网络后重试。')));
     if(t.uploadDone&&!t.headersReceived&&t.originalBytes>0&&!t.fastUpload)
       card.append(element('p','','发完原图后没有收到首次响应。下次可开启「快速上传」，用同一张照片比较等待时间。'));
     card.append(element('p','','上传按手机写入连接的时间计算。等响应是发完后到收到服务回复的时间，可能包含网络传输和服务处理。接收包含等待模型生成的时间。'));
@@ -298,26 +337,47 @@ const ShijiAI = (() => {
     const question=element('p','ai-question'), answer=element('textarea');answer.rows=3;answer.maxLength=1200;
     answer.placeholder='补充份量、餐别或其他信息…';answer.value=d.answer;
     follow.append(element('h3','ai-title','需要补充的信息'),question,field('你的回答',answer));
+    const followPhotos=element('section','ai-follow-photos'),noteList=element('details','ai-photo-notes');
+    const resend=button('','ai-fast ai-resend'),resendInfo=element('span'),resendHint=element('small','ai-small');
+    const noNotes=element('p','ai-small ai-no-notes');
+    resend.setAttribute('role','switch');resend.setAttribute('aria-label','重新发送照片');
+    resendInfo.append(element('strong','','重新发送照片'),resendHint);
+    resend.append(resendInfo,element('i','ai-switch'));
+    followPhotos.append(resend,noteList,noNotes);
+    const reusable=()=>d.images.length>0&&session?.photoNotes?.length===d.images.length&&
+      ['clarify','interrupted','cancelled','failed','running'].includes(session.state);
+    const usingNotes=()=>reusable()&&d.usePhotoNotes!==false;
+    if(reusable()){
+      noteList.append(element('summary','','查看照片识别内容（'+d.images.length+' 张）'));
+      session.photoNotes.forEach((text,i)=>noteList.append(element('p','',(d.images.length>1?'照片 '+(i+1)+' · ':'')+text)));
+    }
     const past=element('details','ai-history'), history=element('div');past.append(element('summary','','查看已补充信息'),history);
     const notice=element('p','ai-status');notice.setAttribute('aria-live','polite');notice.hidden=true;
     const progressBox=element('section','ai-status ai-progress'),stage=element('strong'),detail=element('span');
     const heading=element('div','ai-progress-heading'),clockLabel=element('span'),health=element('span','ai-health');
     const track=element('progress','ai-send-bar'),preview=element('span','ai-preview');
+    const liveFood=element('span','ai-live-food'),liveQuestion=element('span','ai-live-question');
     track.setAttribute('aria-label','手机发送进度');
     const summary=element('details','ai-reasoning'),excerpt=element('summary'),full=element('p');
     summary.append(excerpt,full);
     stage.setAttribute('role','status');heading.append(stage,clockLabel);
-    progressBox.append(heading,track,detail,health,preview,summary);
+    progressBox.append(heading,track,detail,health,liveFood,liveQuestion,preview,summary);
     const send=button('开始估算','btn primary'), cancel=button('取消请求','btn secondary');
     const pasteReturn=button('粘贴返回地址','btn primary');pasteReturn.hidden=true;
     const clearDraft=button('清空本次内容','btn ghost'), reviewAgain=button('继续核对已完成结果','btn secondary');
     const ops=element('div','ai-operations');ops.append(send,pasteReturn,cancel);
     const footer=element('div','ai-footer');footer.append(progressBox,notice,ops,reviewAgain,clearDraft);
     const privacy=element('p','ai-privacy');
-    const times=timingCard(session?.state==='running'?null:session?.timing);
+    const times=timingCard(session?.state==='running'?null:session?.timing,session?.recap);
+    const overview=overviewCard(session);
+    if(overview)host.append(overview);
+    if(d.question)host.append(follow);
+    host.append(followPhotos);
     host.append(auth,help);
     if(times)host.append(times);
-    host.append(usage,modelBox,meta,dateHint,field('食物描述（选填，可只拍照）',desc),element('h3','ai-title','照片'),photoTools,photos,photoHint,quick,past,follow,privacy,footer);
+    host.append(usage,modelBox,meta,dateHint,field('食物描述（选填，可只拍照）',desc),element('h3','ai-title','照片'),photoTools,photos,photoHint,quick,past);
+    if(!d.question)host.append(follow);
+    host.append(privacy,footer);
     body.append(host);
     function status(message='',error=false) {
       notice.textContent=message;notice.hidden=!message;notice.classList.toggle('is-error',error);notice.setAttribute('role',error?'alert':'status');
@@ -338,19 +398,21 @@ const ShijiAI = (() => {
       const t=s.timing||{},sending=s.stage==='uploading'&&s.totalBytes>0;
       const waiting=s.stage==='waiting',stream=t.headersReceived&&s.stage!=='received';
       let title=stages[s.stage]||'正在估算';
+      if(s.stage==='generating'&&s.questionPreview)title='正在接收补充问题';
       if(s.photoIndex>0&&t.photoCount>0&&(sending||s.stage==='resizing'))
         title=(sending?'正在上传照片':'正在缩小照片')+' '+s.photoIndex+'/'+t.photoCount;
       if(stage.textContent!==title)stage.textContent=title;
       const elapsed=t.elapsedMs??(s.startedAt?Date.now()-s.startedAt:0);
       clockLabel.textContent='已用 '+clock(elapsed);
       const info=[];
+      if(t.usedNotes)info.push('未重发照片');
       track.hidden=!sending;
       if(sending){
         track.max=s.totalBytes;track.value=s.sentBytes||0;
-        info.push(Math.floor(track.value*100/track.max)+'%  '+size(track.value)+' / '+size(track.max));
-        if(t.uploadMs>=1000&&track.value)info.push('平均 '+size(track.value*1000/t.uploadMs)+'/s');
+        info.push('手机写入 '+Math.floor(track.value*100/track.max)+'%  '+size(track.value)+' / '+size(track.max));
+        if(t.uploadMs>=1000&&track.value&&s.progressIdleMs<5000)info.push('平均 '+size(track.value*1000/t.uploadMs)+'/s');
       }else if(waiting){
-        if(t.totalBytes)info.push('已发 '+size(t.totalBytes));
+        if(t.totalBytes)info.push('已写入 '+size(t.totalBytes));
         if(t.uploadMs!=null)info.push('上传 '+duration(t.uploadMs));
         if(t.waitMs!=null)info.push('等待 '+clock(t.waitMs));
       }else if(stream){
@@ -363,10 +425,11 @@ const ShijiAI = (() => {
       let hint='',warn=false;
       if(s.network==='offline'&&s.stage!=='received'&&s.stage!=='resizing'&&(!stream||silent>=2)){
         hint='手机暂无可用网络，仍在等待本次请求。';warn=true;
-      }else if(sending&&quiet>=10){
-        hint='上传已 '+quiet+' 秒没有进展，请检查网络。';warn=true;
+      }else if(sending&&quiet>=5){
+        const limit=Math.floor((s.uploadLimitMs||45000)/1000);
+        hint=(s.writePending?'写入连接已停顿 ':'上传已停顿 ')+quiet+' 秒。连续 '+limit+' 秒无进展将停止。';warn=true;
       }else if(waiting){
-        hint=(silent>=10&&s.network==='available'?'手机网络可用 · ':'')+'未收到首次响应'+(s.waitLimitMs?' · 上限 '+clock(s.waitLimitMs):'');
+        hint='未收到首次响应'+(s.waitLimitMs?' · 上限 '+clock(s.waitLimitMs):'')+(silent>=10?'。尚无法确认服务是否收齐请求。':'');
         warn=silent>=30;
       }else if(stream&&silent>=10){
         hint='已 '+silent+' 秒未收到数据，暂时无法确认进度。';warn=silent>=30;
@@ -381,7 +444,11 @@ const ShijiAI = (() => {
       }
       if(s.network==='unverified'&&silent>=10&&warn)hint+=' · 手机网络尚未通过系统验证';
       health.hidden=!hint;health.textContent=hint;progressBox.classList.toggle('is-quiet',warn);
-      preview.hidden=!s.foodName;
+      liveFood.hidden=!s.overview;
+      liveFood.textContent=s.overview?'识别概览 · '+s.overview:'';
+      liveQuestion.hidden=!s.questionPreview;
+      liveQuestion.textContent=s.questionPreview?'待确认 · '+s.questionPreview:'';
+      preview.hidden=!s.foodName||!!s.questionPreview;
       preview.textContent=s.foodName?'已返回菜名 · '+s.foodName:'';
       const text=typeof s.summary==='string'?s.summary.trim():'';
       summary.hidden=!text;
@@ -397,6 +464,7 @@ const ShijiAI = (() => {
       d.time=time.value;d.description=desc.value;d.answer=answer.value;
     }
     function forgetFollowup() {
+      delete d.usePhotoNotes;
       if(session?.state==='completed'||session?.state==='clarify'){d.review=null;d.resetResult=true;}
       if (d.question || d.history.length) {
         d.history=[];d.question='';d.answer='';answer.value='';
@@ -408,17 +476,19 @@ const ShijiAI = (() => {
       const previous=lastPhotoSignature;
       const unchanged=previous&&previous.images.length===d.images.length&&previous.images.every((photo,i)=>photo===d.images[i]);
       const locked=!!c.pending||c.loading||!!stateError;
-      const count=d.images.length,fast=count>0&&d.fastUpload===true;
-      if(unchanged&&previous.locked===locked&&previous.loading===c.loading&&previous.fast===fast)return;
+      const count=d.images.length,fast=count>0&&d.fastUpload===true,reuse=usingNotes();
+      if(unchanged&&previous.locked===locked&&previous.loading===c.loading&&previous.fast===fast&&previous.reuse===reuse)return;
       const sized=count>0&&d.images.every(p=>p.size>0);
       const original=sized?d.images.reduce((n,p)=>n+p.size,0):0;
       const encoded=sized?d.images.reduce((n,p)=>n+4*Math.ceil(p.size/3),0):0;
       photoHint.textContent=c.loading?'正在添加原始照片…':count+' 张'+(sized?' · 原图 '+size(original)+(!fast?' · 图片编码后约 '+size(encoded):''):' · 点击照片查看原图，可继续添加。');
-      quick.hidden=!count;quick.disabled=locked;
+      if(reuse)photoHint.textContent=count+' 张照片保留在本机，本轮不重发。';
+      quick.hidden=!count||reuse;quick.disabled=locked;
       quick.setAttribute('aria-checked',String(fast));
       quickHint.textContent=fast?'本次优先发较小副本。小字标签建议关闭。':'当前发送原图。开启可减少本次图片流量。';
-      privacy.textContent='开始估算后，本次文字'+(count?(fast?'与处理后的照片':'与所选照片的原图'):'')+'将发送到 OpenAI。核对并确认后才会记入日记。';
-      lastPhotoSignature={images:d.images.slice(),locked,loading:c.loading,fast};
+      privacy.textContent=reuse?'本轮只向 OpenAI 发送文字、照片识别内容和补充问答。核对并确认后才会记入日记。':
+        '开始估算后，本次文字'+(count?(fast?'与处理后的照片':'与所选照片的原图'):'')+'将发送到 OpenAI。核对并确认后才会记入日记。';
+      lastPhotoSignature={images:d.images.slice(),locked,loading:c.loading,fast,reuse};
       if(unchanged){
         for(const remove of photos.querySelectorAll('.ai-remove'))remove.disabled=locked;
         return;
@@ -496,7 +566,8 @@ const ShijiAI = (() => {
       if (!mounted(c)) return;
       const busy=!!c.pending||c.loading||!!stateError;
       const running=c.pending?.type==='estimate';
-      if(times)times.hidden=running;
+      if(times)times.hidden=running||!session?.timing;
+      if(overview)overview.hidden=running||!['clarify','completed'].includes(session?.state);
       progressBox.hidden=!running;modelBox.hidden=running;
       if(running)c.progress(session?.state==='running'?session:null);
       const logged=connected(), available=ready(), loggingIn=c.pending?.type==='login';
@@ -509,7 +580,15 @@ const ShijiAI = (() => {
       if(logged)help.open=false;
       helpText.textContent=loggingIn?'若 127.0.0.1 页面超时，请保留本次登录，在下方粘贴返回地址。若授权页面本身出错，可取消后换浏览器登录。':'若授权页面报错，可换用其他浏览器登录。'+(relink.hidden?'':'仅当旧授权已移除或失效时，才需要重新关联。');
       chooseBrowser.disabled=relink.disabled=busy;
-      follow.hidden=!d.question;question.textContent=d.question;
+      follow.hidden=running||!d.question;question.textContent=d.question;
+      const availableNotes=reusable();
+      followPhotos.hidden=running||!d.images.length||(!d.question&&!availableNotes);
+      resend.hidden=noteList.hidden=!availableNotes;resend.disabled=busy;
+      noNotes.hidden=availableNotes;
+      noNotes.textContent='上次没有足够的照片识别信息。提交补充时会再次发送 '+d.images.length+' 张照片。';
+      resend.setAttribute('aria-checked',String(!usingNotes()));
+      resendHint.textContent=usingNotes()?'本轮复用识别内容，只发文字。需要重新看图时可开启。':
+        '本轮将再次发送 '+d.images.length+' 张照片'+(d.fastUpload?'（快速上传）':'（原图）')+'。';
       past.hidden=!d.history.length;
       history.replaceChildren();
       for (const pair of d.history) { history.append(element('p','','问题：'+pair.question),element('p','','回答：'+pair.answer)); }
@@ -524,7 +603,7 @@ const ShijiAI = (() => {
       clearDraft.hidden=running||loggingIn;clearDraft.disabled=busy;reviewAgain.hidden=loggingIn||!!reviewError||session?.state!=='completed';
       send.hidden=loggingIn;
       if(!loggingIn){pasteReturn.hidden=true;c.pasteError='';}
-      send.textContent=running?'估算中…':d.question?'提交补充信息':['failed','interrupted','cancelled','completed'].includes(session?.state)?'重新估算':'开始估算';
+      send.textContent=running?'估算中…':d.question?(d.images.length&&!usingNotes()?'提交补充并重发照片':'提交补充信息'):['failed','interrupted','cancelled','completed'].includes(session?.state)?'重新估算':'开始估算';
       send.disabled=busy||modelBlocked()||!logged||!available||(!d.description.trim()&&!d.images.length)||(!!d.question&&(!d.answer.trim()||d.history.length>=MAX_TURNS));
       cancel.hidden=!c.pending || c.pending.type==='logout';
       cancel.textContent=loggingIn?'取消登录':'取消请求';
@@ -689,6 +768,13 @@ const ShijiAI = (() => {
     refresh.onclick=()=>requestModels(true);
     drawModels();
     take.onclick=()=>photoImport(true);pick.onclick=()=>photoImport(false);
+    resend.onclick=()=>{
+      if(c.pending||c.loading||!reusable())return;
+      const before=d.usePhotoNotes;
+      d.usePhotoNotes=!usingNotes();
+      if(!persist(c))d.usePhotoNotes=before;
+      render();
+    };
     quick.onclick=()=>{
       if(c.pending||c.loading||!d.images.length)return;
       const previous=d.fastUpload===true;
@@ -783,7 +869,7 @@ const ShijiAI = (() => {
       }catch(_){status('无法确定所选饮食日对应的当地时间，请改选时间。',true);time.focus();return;}
       if(history.length>MAX_TURNS){status('补充信息轮次过多，请整理进原始描述后重新估算。',true);return;}
       const keepContext=!!d.localDate&&!!d.localTime&&d.submittedDay===d.day&&d.submittedTime===d.time;
-      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,submittedDay:d.day,submittedTime:d.time,localDate:keepContext?d.localDate:wall.day,localTime:keepContext?d.localTime:wall.time,mealCalendarDate:keepContext?d.mealCalendarDate:selection.wall?.day||'',cutoff:keepContext?d.cutoff:DietClock.cutoff(App.state),history,model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
+      const payload=JSON.stringify({description:d.description.trim(),images:d.images.map(p=>({id:p.id})),day:d.day,time:d.time,submittedDay:d.day,submittedTime:d.time,localDate:keepContext?d.localDate:wall.day,localTime:keepContext?d.localTime:wall.time,mealCalendarDate:keepContext?d.mealCalendarDate:selection.wall?.day||'',cutoff:keepContext?d.cutoff:DietClock.cutoff(App.state),history,usePhotoNotes:usingNotes(),model:d.model===AUTO?"":d.model,expectedModel:selectedSlug(),effort:chosenEffort()===AUTO?'':chosenEffort()});
       if(session?.state==='completed'){d.resetResult=true;d.review=null;}
       if(durable()&&!persist(c))return;
       begin('estimate',payload,history);
@@ -795,7 +881,7 @@ const ShijiAI = (() => {
     if(stateError)status(stateError,true);
     else if(reviewError)status(reviewError,true);
     else if(session?.importing)status('正在添加原始照片…');
-    else if(session?.state==='clarify')status(d.history.length>=MAX_TURNS?'已达到补充信息轮次上限，请修改原始描述重新估算。':'请回答补充问题后继续。');
+    else if(session?.state==='clarify'&&d.history.length>=MAX_TURNS)status('已达到补充信息轮次上限，请修改原始描述重新估算。');
     else if(['failed','interrupted','cancelled'].includes(session?.state))status(session.message||'本次估算未完成，原始内容已保留；可手动重试。',true);
     if(session&&session.request?.day!==App.day)dateHint.classList.add('ai-day-pinned');
     render();requestModels();

@@ -91,7 +91,11 @@ public final class MainActivity extends Activity {
         @Override public void onReceive(Context context, Intent intent) { notifyClockChange(); }
     };
     private final BroadcastReceiver estimateChanges = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { notifyEstimateChange(); }
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!intent.getBooleanExtra("previewOnly",false)) notifyEstimateChange();
+            else if (!closing && trustedPage && web != null && focused)
+                web.evaluateJavascript("window.ShijiAI && window.ShijiAI.sessionChanged(true)", null);
+        }
     };
 
     private static final class Operation {

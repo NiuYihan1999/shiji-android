@@ -102,6 +102,17 @@ public final class EstimateService extends Service {
         worker.submit(() -> {
             try {
                 String result = sessions.engine.estimate(run.request,new MealEstimator.Progress() {
+                    private long nextUpdate;
+                    @Override public void previewChanged() {
+                        // Only a wake-up signal, never send model text in an intent.
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (now < nextUpdate) return;
+                        nextUpdate = now + 120;
+                        try {
+                            sendBroadcast(new Intent(EstimateSessions.ACTION_CHANGED)
+                                .setPackage(getPackageName()).putExtra("previewOnly",true));
+                        } catch (RuntimeException ignored) { /* periodic refresh remains available */ }
+                    }
                     @Override public void sending(String model, String effort) throws Exception {
                         sessions.dispatch(run,model,effort);
                     }

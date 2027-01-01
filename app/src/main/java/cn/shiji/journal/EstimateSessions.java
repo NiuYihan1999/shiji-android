@@ -73,6 +73,8 @@ final class EstimateSessions {
             photos.activate(state == null ? null : state.getString("id"));
             if (state != null) {
                 JSONObject next = copy(state);
+                if (next.has("photoNotes") && !validNotes(next.optJSONArray("photoNotes"),next.getJSONObject("request")))
+                    next.remove("photoNotes");
                 // The Android process and its HTTP socket are gone. The plan route
                 // forbids server storage/background mode. Never replay a POST.
                 if ("running".equals(next.optString("state"))) {
@@ -131,6 +133,38 @@ final class EstimateSessions {
         JSONArray images = request.optJSONArray("images");
         return images == null ? new JSONArray() : images;
     }
+
+    private static boolean validNotes(JSONArray notes, JSONObject request) {
+        if (notes == null || notes.length() == 0 || notes.length() != imageArray(request).length()) return false;
+        int remaining = 16000;
+        for (int i=0;i<notes.length();i++) {
+            Object item = notes.opt(i);
+            if (!(item instanceof String)) return false;
+            String text = (String)item;
+            remaining -= text.length();
+            if (remaining < 0 || text.codePoints().allMatch(c -> c <= ' ' || Character.isWhitespace(c) || Character.isSpaceChar(c)))
+                return false;
+        }
+        return true;
+    }
+
+    // IDs are immutable original handles. Their order binds each public note
+    // to its image, independently of preview URLs and upload preferences.
+    private static boolean samePhotoInput(JSONObject previous, JSONObject request) throws Exception {
+        for (String key : new String[]{"description","day","time"})
+            if (!same(previous.opt(key),request.opt(key))) return false;
+        JSONArray before = imageArray(previous), after = imageArray(request);
+        if (before.length() != after.length()) return false;
+        for (int i=0;i<before.length();i++)
+            if (!before.getJSONObject(i).getString("id").equals(after.getJSONObject(i).getString("id"))) return false;
+        return true;
+    }
+
+    private static void forgetNotes(JSONObject next) throws Exception {
+        next.remove("photoNotes");
+        next.getJSONObject("request").remove("usePhotoNotes");
+    }
+
     private static Set<String> photoIds(JSONObject request) {
         Set<String> result = new HashSet<>();
         JSONArray images = imageArray(request);
@@ -148,8 +182,11 @@ final class EstimateSessions {
     private void commit(JSONObject next, boolean signal) throws Exception {
         // Store only a compact time/size breakdown alongside a final receipt
         // or stopped request. Never write streaming previews to the journal.
-        if (liveEstimate != null && (!"running".equals(next.optString("state")) || next.has("receipt")))
+        if (liveEstimate != null && (!"running".equals(next.optString("state")) || next.has("receipt"))) {
             next.put("timing",liveEstimate.timing());
+            if (next.has("receipt") || "completed".equals(next.optString("state")) || "clarify".equals(next.optString("state")))
+                next.put("recap",liveEstimate.recap());
+        }
         next.put("revision", state == null ? 1L : state.optLong("revision") + 1L);
         next.put("updatedAt", System.currentTimeMillis());
         byte[] bytes = next.toString().getBytes(StandardCharsets.UTF_8);
@@ -193,6 +230,7 @@ final class EstimateSessions {
         snapshot.remove("receipt");
         snapshot.remove("mediaEpoch");
         snapshot.remove("attemptId");
+        if (storageBlocked) snapshot.remove("photoNotes");
         // Polling reads progress without rewriting or syncing the draft per chunk.
         if (running()) addProgress(snapshot);
         snapshot.put("importing", importingId != null && importingId.equals(snapshot.optString("id")));
@@ -245,6 +283,10 @@ final class EstimateSessions {
     /** A photo URL/name supplied by HTML is never an authority; resolve opaque IDs. */
     private JSONObject normalized(JSONObject request) throws Exception {
         request.remove("resetResult");
+        // Only the native, committed result can supply reusable photo details.
+        request.remove("photoNotes"); request.remove("photo_notes"); request.remove("overview");
+        if (request.has("usePhotoNotes") && !(request.opt("usePhotoNotes") instanceof Boolean))
+            throw new IOException("请明确选择复用照片识别信息或重新发送照片。");
         JSONArray incoming = request.optJSONArray("images");
         if (incoming == null) incoming = new JSONArray();
         if (incoming.length() > 1500) throw new IOException("单次请求最多支持 1500 张图片。");
@@ -308,15 +350,19 @@ final class EstimateSessions {
                 request.remove("review");
             }
             next.put("request",normalized(request));
+            JSONObject previous = state.getJSONObject("request");
+            if (!next.has("photoNotes") || !samePhotoInput(previous,request)
+                    || !same(previous.opt("history"),request.opt("history"))) forgetNotes(next);
         }
         if (!same(next, state)) commit(next, false);
         return visible();
     }
 
     private static void resetToDraft(JSONObject next) throws Exception {
+        forgetNotes(next);
         next.put("state","draft").put("acceptedUnknown",false);
         for (String key : new String[]{"result","receipt","message","stage","attemptId","responseId",
-                "requestId","httpStatus","startedAt","selectedModel","selectedEffort","timing"}) next.remove(key);
+                "requestId","httpStatus","startedAt","selectedModel","selectedEffort","timing","recap"}) next.remove(key);
     }
 
     /** An explicit clear may be undone while the replacement draft remains untouched. */
@@ -339,6 +385,7 @@ final class EstimateSessions {
         next.put("mediaEpoch",state.optLong("mediaEpoch")+1L);
         clean.remove("review");
         next.put("request",clean);
+        forgetNotes(next);
         next.put("clearUndo",new JSONObject().put("token",UUID.randomUUID().toString())
             .put("revision",state.optLong("revision")+1L).put("snapshot",previous));
         commit(next, true);
@@ -429,6 +476,7 @@ final class EstimateSessions {
         // cancelling a picker never invalidates an existing completed/clarify result.
         String status = next.optString("state");
         if ("completed".equals(status) || "clarify".equals(status)) resetToDraft(next);
+        else forgetNotes(next);
         JSONObject request = next.getJSONObject("request");
         request.put("history",new JSONArray()).put("question","").put("answer","");
         request.remove("metadata"); request.remove("review");
@@ -501,7 +549,8 @@ final class EstimateSessions {
                 throw new IOException("补充记录已变化，请重新打开本次估算。");
             JSONObject answer = supplied.optJSONObject(count);
             String question = state.getJSONObject("result").getString("question");
-            if (answer == null || !question.trim().equals(answer.optString("question","").trim())
+            if (answer == null || !(answer.opt("question") instanceof String) || !(answer.opt("answer") instanceof String)
+                    || !question.trim().equals(answer.optString("question","").trim())
                     || answer.optString("answer","").trim().isEmpty())
                 throw new IOException("请先回答当前补充问题。");
         }
@@ -509,6 +558,17 @@ final class EstimateSessions {
         request = normalized(request);
         request.remove("review");
         JSONObject previous = state.getJSONObject("request");
+        JSONArray notes = state.optJSONArray("photoNotes");
+        // A clarification extends the exact history checked above. A manual
+        // retry may only reuse the already submitted follow-up, unchanged.
+        JSONArray history = previous.optJSONArray("history");
+        boolean followUp = "clarify".equals(status) || (retryable && retry && history != null
+                && history.length() > 0 && same(history,request.opt("history")));
+        boolean reusable = followUp && validNotes(notes,previous) && samePhotoInput(previous,request);
+        if (request.optBoolean("usePhotoNotes") && !reusable)
+            throw new IOException("照片识别信息已失效。请重新打开本次估算，或明确选择重新发送照片。");
+        if (notes != null && !request.has("usePhotoNotes"))
+            throw new IOException("请明确选择复用照片识别信息或重新发送照片。");
         // Do not shift relative-date interpretation on an otherwise identical
         // retry/clarification merely because the current clock has changed.
         if ((retry || "clarify".equals(status))
@@ -521,6 +581,7 @@ final class EstimateSessions {
         // Prevent a stale picker or stale page from changing this in-flight input.
         JSONObject next = copy(state);
         resetToDraft(next);
+        if (reusable) next.put("photoNotes",notes);
         String attempt = UUID.randomUUID().toString();
         next.put("state","running").put("stage","queued").put("request",request)
             .put("attemptId",attempt).put("attempt",state.optLong("attempt")+1L)
@@ -577,8 +638,14 @@ final class EstimateSessions {
                 "mealCalendarDate","cutoff","history","model","expectedModel","effort","fastUpload"})
             if (saved.has(key)) input.put(key,saved.opt(key));
         JSONArray originalIds = new JSONArray();
-        for (int i=0;i<imageArray(saved).length();i++)
-            originalIds.put(new JSONObject().put("id",imageArray(saved).getJSONObject(i).getString("id")));
+        if (saved.optBoolean("usePhotoNotes")) {
+            JSONArray notes = state.optJSONArray("photoNotes");
+            if (!validNotes(notes,saved)) throw new IOException("照片识别信息已失效，未发送照片。");
+            input.put("photo_notes",notes);
+        } else {
+            for (int i=0;i<imageArray(saved).length();i++)
+                originalIds.put(new JSONObject().put("id",imageArray(saved).getJSONObject(i).getString("id")));
+        }
         input.put("images",originalIds);
         Run run = new Run(id,attemptId,input.toString());
         liveEstimate = run.operation;
@@ -641,8 +708,17 @@ final class EstimateSessions {
     private static void setResult(JSONObject next, JSONObject result) throws Exception {
         String kind = result.getString("kind");
         String status = "clarify".equals(kind) ? "clarify" : "completed";
-        next.put("state",status).put("result",result).put("acceptedUnknown",false).put("stage","terminal");
+        JSONArray notes = result.optJSONArray("photo_notes");
+        result.remove("photo_notes");
         JSONObject request = next.getJSONObject("request");
+        // A text-only follow-up can keep prior notes, never replace them.
+        if (!"clarify".equals(kind)) forgetNotes(next);
+        else if (!request.optBoolean("usePhotoNotes")) {
+            forgetNotes(next);
+            // Only dispatch() sets selectedModel, and every new attempt resets it.
+            if (next.has("selectedModel") && validNotes(notes,request)) next.put("photoNotes",notes);
+        }
+        next.put("state",status).put("result",result).put("acceptedUnknown",false).put("stage","terminal");
         request.put("question","clarify".equals(kind) ? result.getString("question") : "");
         request.put("answer","");
         next.remove("receipt"); next.remove("message");

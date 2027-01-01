@@ -47,8 +47,10 @@ final class OriginalPhotos {
 public final class MealEstimatorTest {
     private static final String REQUEST = "{\"description\":\"一杯牛奶\"}";
     private static final String ANSWER = "{\"kind\":\"clarify\",\"question\":\"多少毫升？\"}";
-    private static final String DELTA = "data: {\"type\":\"response.output_text.delta\",\"delta\":"
-        + JSONObject.quote(ANSWER) + "}\r\n\r\n";
+    private static String delta(String text) {
+        return "data: {\"type\":\"response.output_text.delta\",\"delta\":" + JSONObject.quote(text) + "}\r\n\r\n";
+    }
+    private static final String DELTA = delta(ANSWER);
     private static final String COMPLETE = "data: {\"type\":\"response.completed\","
         + "\"response\":{\"status\":\"completed\",\"model\":\"served\"}}";
     private static final String OK = DELTA + COMPLETE + "\n\n";
@@ -324,6 +326,128 @@ public final class MealEstimatorTest {
         verifyAnswer(estimator.estimate(REQUEST));
     }
 
+    private static void overviewEnvelope() throws Exception {
+        String estimate = "{\"kind\":\"estimate\",\"payload\":{\"format\":\"shiji-estimate-v2\","
+            + "\"meals\":[],\"foods\":[{\"name\":\"牛奶\"}]}}";
+        for (String legacy : List.of(ANSWER, estimate)) {
+            JSONObject old = MealEstimator.resultFromReceipt(legacy, new JSONObject());
+            check(!old.has("overview"), "invented overview for legacy receipt");
+            String current = "{\"overview\":\"一杯牛奶\"," + legacy.substring(1);
+            JSONObject result = MealEstimator.resultFromReceipt(current, new JSONObject());
+            check("一杯牛奶".equals(result.getString("overview")), "lost overview in receipt");
+            if (result.has("payload")) {
+                check(old.getJSONObject("payload").toString().equals(result.getJSONObject("payload").toString()),
+                    "overview changed the food payload");
+            }
+            for (String invalid : List.of(current.replace("\"一杯牛奶\"", "42"),
+                    current.replace("\"overview\"", "\"extra\""), "{\"extra\":true," + current.substring(1))) {
+                fails(() -> MealEstimator.resultFromReceipt(invalid, new JSONObject()));
+            }
+        }
+        fails(() -> MealEstimator.resultFromReceipt(
+            estimate.replace("\"meals\":", "\"overview\":\"牛奶\",\"meals\":"), new JSONObject()));
+    }
+
+    private static Map<String,Long> milestones(JSONObject recap) throws Exception {
+        String serialized = recap.toString();
+        check(!serialized.contains("PRIVATE") && !serialized.contains("response."), "unsafe recap");
+        JSONArray events = recap.getJSONArray("events");
+        Map<String,Long> times = new LinkedHashMap<>();
+        long previous = 0;
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.getJSONObject(i);
+            String type = event.getString("type");
+            long ms = event.getLong("ms");
+            check(event.length() == 2 && ms >= previous, "invalid progress event " + event);
+            previous = ms;
+            if (List.of("headers", "summary", "output", "completed").contains(type))
+                check(times.put(type, ms) == null, "duplicate milestone " + type);
+        }
+        check(times.containsKey("headers") && times.containsKey("completed"), "missing request milestones");
+        return times;
+    }
+
+    // No progress polls between waiting for HTTP headers and receiving the question.
+    private void instantResponse() throws Exception {
+        get("alpha");
+        MealEstimator.Operation op = new MealEstimator.Operation();
+        post(OK).beforeHeaders = () -> android.os.SystemClock.offset += 5400;
+        verifyAnswer(estimator.estimate(REQUEST, new MealEstimator.Progress() {}, op));
+        JSONObject recap = op.recap();
+        Map<String,Long> times = milestones(recap);
+        check(List.copyOf(times.keySet()).equals(List.of("headers", "output", "completed"))
+            && recap.optString("summary", "").isEmpty(), "invented reasoning or missed burst output");
+        check(times.get("headers") >= 5400 && times.get("completed") <= op.timing().getLong("elapsedMs"),
+            "milestones not relative to request start");
+
+        String terminal = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\","
+            + "\"model\":\"served\",\"output\":[{\"type\":\"reasoning\",\"encrypted_content\":\"PRIVATE_CIPHER\","
+            + "\"content\":[{\"type\":\"reasoning_text\",\"text\":\"PRIVATE_RAW\"}],"
+            + "\"summary\":[{\"type\":\"summary_text\",\"text\":\"需要确认容量\"}]},"
+            + "{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\","
+            + "\"text\":" + JSONObject.quote(ANSWER) + "}]}]}}\n\n";
+        post(terminal);
+        MealEstimator.Operation onlyFinal = new MealEstimator.Operation();
+        String result = estimator.estimate(REQUEST, new MealEstimator.Progress() {}, onlyFinal);
+        verifyAnswer(result);
+        check(!result.contains("PRIVATE") && !result.contains("需要确认容量"), "reasoning in final answer");
+        JSONObject finalRecap = onlyFinal.recap();
+        check(milestones(finalRecap).containsKey("summary")
+            && "需要确认容量".equals(finalRecap.getString("summary")), "missed completed-only summary");
+    }
+
+    private void followUpWithoutPhotos() throws Exception {
+        get("alpha");
+        String note = "牛奶一瓶，标签每100毫升260千焦";
+        String clarify = "{\"overview\":\"一瓶牛奶\",\"kind\":\"clarify\",\"question\":\"喝了多少？\","
+            +"\"photo_notes\":["+JSONObject.quote(note)+"]}";
+        JSONObject reply = MealEstimator.resultFromReceipt(clarify,new JSONObject());
+        JSONObject next = new JSONObject().put("description","").put("images",new JSONArray())
+            .put("photo_notes",reply.getJSONArray("photo_notes")).put("fastUpload",true)
+            .put("history",new JSONArray().put(new JSONObject().put("question",reply.getString("question")).put("answer","250 毫升")));
+        Exchange follow = post(OK);
+        MealEstimator.Operation op = new MealEstimator.Operation();
+        verifyAnswer(estimator.estimate(next.toString(),new MealEstimator.Progress(){},op));
+        JSONArray content = follow.uploaded().getJSONArray("input").getJSONObject(0).getJSONArray("content");
+        check(content.length()==1 && "input_text".equals(content.getJSONObject(0).getString("type")),"photo resent");
+        JSONObject facts = new JSONObject(content.getJSONObject(0).getString("text"));
+        check(note.equals(facts.getJSONArray("photo_notes").getString(0))
+            && "250 毫升".equals(facts.getJSONArray("clarifications").getJSONObject(0).getString("answer")),
+            "lost reusable label or user answer");
+        check(op.timing().getBoolean("usedNotes") && op.timing().getInt("photoCount")==0 && photos.fastCalls==0
+            && follow.getReadTimeout()==180000,"follow-up mistakenly used photo transport");
+        next.put("images",new JSONArray().put(new JSONObject().put("id","not-allowed")));
+        fails(()->estimator.estimate(next.toString()));
+    }
+
+    private static void slowUpload() throws Exception {
+        MealEstimator.Operation op = new MealEstimator.Operation();
+        op.enter("uploading");
+        op.lastWrite = android.os.SystemClock.elapsedRealtime();
+        byte[] photo = new byte[65536];
+        OutputStream slow = new OutputStream() {
+            @Override public void write(int b) { throw new AssertionError(); }
+            @Override public void write(byte[] data,int off,int length) {
+                check(length<=8192,"write slice too large");
+                android.os.SystemClock.offset+=8500;
+                check(!op.timedOut(android.os.SystemClock.elapsedRealtime()),"slow writes mistaken for stalled link");
+            }
+        };
+        op.write(slow,photo,photo.length);
+        check(op.sentBytes==photo.length,"wrong partial-write accounting");
+        OutputStream blocked = new OutputStream() {
+            @Override public void write(int b) { throw new AssertionError(); }
+            @Override public void write(byte[] data,int off,int length) throws IOException {
+                long now=android.os.SystemClock.elapsedRealtime();
+                check(!op.timedOut(now+44000) && op.timedOut(now+45001),"wrong idle limit");
+                op.check();
+            }
+        };
+        IOException stalled = fails(()->op.write(blocked,photo,photo.length));
+        check(stalled.getMessage().contains("UPLOAD_TIMEOUT") && op.timing().getBoolean("stalledDuringWrite")
+            && !op.timing().getBoolean("uploadDone") && op.sentBytes==photo.length,"misclassified blocked write");
+    }
+
     private void summaryRequest(String flag, Boolean supported, String effort, boolean expected) throws Exception {
         JSONObject model = new JSONObject().put("visibility", "list").put("slug", "alpha")
             .put("default_reasoning_level", effort).put(flag, supported);
@@ -396,20 +520,51 @@ public final class MealEstimatorTest {
         }
     }
 
+    private FutureTask<String> startStream(Stream stream, MealEstimator.Progress receipt) {
+        post("").input = stream;
+        FutureTask<String> worker = new FutureTask<>(() -> estimator.estimate(REQUEST, receipt, stream.op));
+        Thread thread = new Thread(worker);
+        thread.setDaemon(true);
+        thread.start();
+        return worker;
+    }
+
+    private void splitQuestion() throws Exception {
+        get("alpha");
+        Stream stream = new Stream();
+        FutureTask<String> worker = startStream(stream, new MealEstimator.Progress() {});
+        try (PipedOutputStream sender = stream.sender) {
+            stream.pauseAfter("", "streaming");
+            android.os.SystemClock.offset += 2300;
+            JSONObject first = stream.pauseAfter(delta("{\"overview\":\"一杯\\"), "generating");
+            check("一杯".equals(first.getString("overview")), "displayed an unfinished escape");
+            android.os.SystemClock.offset += 1600;
+            JSONObject second = stream.pauseAfter(delta("\"牛奶\\\"\",\"kind\":\"clarify\",\"ques"), "generating");
+            check("一杯\"牛奶\"".equals(second.getString("overview")), "lost split quote");
+            JSONObject third = stream.pauseAfter(delta("tion\":\"这杯牛\\u59"), "generating");
+            check("这杯牛".equals(third.getString("questionPreview")), "displayed a partial Unicode escape");
+            JSONObject fourth = stream.pauseAfter(delta("76有多少"), "generating");
+            check("这杯牛奶有多少".equals(fourth.getString("questionPreview")), "stale unfinished question");
+            sender.write((delta("毫升？\"}") + COMPLETE + "\n\n").getBytes(UTF_8));
+        }
+        JSONObject result = new JSONObject(worker.get(3, SECONDS));
+        check("一杯\"牛奶\"".equals(result.getString("overview"))
+            && "这杯牛奶有多少毫升？".equals(result.getString("question")), "damaged split answer");
+        Map<String,Long> times = milestones(stream.op.recap());
+        check(times.get("output") - times.get("headers") >= 2300
+            && times.get("completed") - times.get("output") >= 1600, "lost first output timestamp");
+    }
+
     private void liveProgress() throws Exception {
         get("alpha");
         Stream stream = new Stream();
-        post("").input = stream;
         MealEstimator.Progress receipt = new MealEstimator.Progress() {
             @Override public void received(String output, JSONObject metadata) {
                 check(ANSWER.equals(output) && !metadata.has("summary") && !metadata.toString().contains("SUMMARY")
                     && !metadata.toString().contains("PRIVATE"), "reasoning in receipt");
             }
         };
-        FutureTask<String> worker = new FutureTask<>(() -> estimator.estimate(REQUEST, receipt, stream.op));
-        Thread thread = new Thread(worker);
-        thread.setDaemon(true);
-        thread.start();
+        FutureTask<String> worker = startStream(stream, receipt);
         try (PipedOutputStream sender = stream.sender) {
             stream.pauseAfter("", "streaming");
             stream.pauseAfter("data: {\"type\":\"response.in_progress\",\"response\":{}}\n\n", "processing");
@@ -440,6 +595,9 @@ public final class MealEstimatorTest {
         verifyAnswer(result);
         check(!result.contains("SUMMARY") && !result.contains("PRIVATE"), "reasoning leaked into result");
         check("received".equals(stream.op.progress().getString("stage")), "missing completion");
+        JSONObject recap = stream.op.recap();
+        check(List.copyOf(milestones(recap).keySet()).equals(List.of("headers", "summary", "output", "completed"))
+            && recap.getString("summary").endsWith("SUMMARY"), "missed streamed summary");
         MealEstimator.Operation stalled = new MealEstimator.Operation();
         stalled.enter("streaming");
         long now = android.os.SystemClock.elapsedRealtime();
@@ -491,6 +649,11 @@ public final class MealEstimatorTest {
         new MealEstimatorTest().catalog();
         new MealEstimatorTest().retries();
         new MealEstimatorTest().streaming();
+        overviewEnvelope();
+        new MealEstimatorTest().instantResponse();
+        new MealEstimatorTest().followUpWithoutPhotos();
+        slowUpload();
+        new MealEstimatorTest().splitQuestion();
         new MealEstimatorTest().summarySupport();
         new MealEstimatorTest().liveProgress();
         check(pending.isEmpty(), "expected requests never made");

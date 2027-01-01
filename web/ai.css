@@ -37,6 +37,21 @@
 .ai-progress .ai-health{font-size:.79rem}
 .ai-progress.is-quiet .ai-health{background:var(--warning-bg,#fff4de);color:var(--warning,#84500a);padding:5px 8px;border-radius:8px}
 .ai-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:600}
+.ai-live-food,.ai-live-question{white-space:pre-line;overflow-wrap:anywhere;font-weight:600;line-height:1.52}
+.ai-live-food{border-top:1px solid var(--line);padding-top:5px}
+.ai-overview,.ai-report,.ai-follow-photos{display:grid;gap:9px;min-width:0}
+.ai-overview{background:var(--active,#e8f4ec);border-radius:14px;padding:12px 13px;line-height:1.5;font-size:.9rem;color:var(--ink);gap:5px}
+.ai-overview strong{color:var(--green)}
+.ai-overview p,.ai-photo-notes p{white-space:pre-line;overflow-wrap:anywhere;margin:0;max-height:20vh;overflow:auto}
+.ai-saved-summary,.ai-photo-notes{font-size:.84rem;line-height:1.55}
+.ai-saved-summary summary,.ai-photo-notes summary{cursor:pointer;color:var(--green);padding:3px 0}
+.ai-photo-notes{color:var(--muted);padding:0 5px;max-height:28vh;overflow:auto}
+.ai-photo-notes p+p{margin-top:7px}
+.ai-follow-photos{gap:5px}
+.ai-no-notes,.ai-no-preview{padding:3px 4px}
+.ai-milestones{list-style:none;display:grid;gap:5px;margin:7px 0 10px;padding:0}
+.ai-milestones li{display:flex;gap:12px;align-items:center;font-size:.83rem}
+.ai-milestones time{min-width:4.7em;color:var(--green);font-weight:600}
 .ai-send-bar{width:100%;height:6px;accent-color:var(--green);margin:3px 0}
 .ai-reasoning{font-size:.82rem;min-width:0;border-top:1px solid var(--line);padding-top:5px}
 .ai-reasoning summary{cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
