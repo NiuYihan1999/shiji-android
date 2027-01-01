@@ -146,6 +146,10 @@ final class EstimateSessions {
 
     /** Persist a full replacement before publishing any visible acknowledgement or accepting a POST. */
     private void commit(JSONObject next, boolean signal) throws Exception {
+        // Store only a compact time/size breakdown alongside a final receipt
+        // or stopped request. Never write streaming previews to the journal.
+        if (liveEstimate != null && (!"running".equals(next.optString("state")) || next.has("receipt")))
+            next.put("timing",liveEstimate.timing());
         next.put("revision", state == null ? 1L : state.optLong("revision") + 1L);
         next.put("updatedAt", System.currentTimeMillis());
         byte[] bytes = next.toString().getBytes(StandardCharsets.UTF_8);
@@ -190,18 +194,33 @@ final class EstimateSessions {
         snapshot.remove("mediaEpoch");
         snapshot.remove("attemptId");
         // Polling reads progress without rewriting or syncing the draft per chunk.
-        if (running() && liveEstimate != null) {
-            String stage = liveEstimate.stage;
-            snapshot.put("stage", stage);
-            if ("uploading".equals(stage)) snapshot.put("sentBytes",liveEstimate.sentBytes)
-                .put("totalBytes",liveEstimate.totalBytes);
-        }
+        if (running()) addProgress(snapshot);
         snapshot.put("importing", importingId != null && importingId.equals(snapshot.optString("id")));
         if (storageBlocked && "running".equals(snapshot.optString("state"))) {
             snapshot.put("state", "interrupted").put("message",
                 "无法安全保存当前估算状态，请检查存储空间后重新打开食记。不会自动重发。");
         }
         return snapshot;
+    }
+
+    private void addProgress(JSONObject target) throws Exception {
+        if (liveEstimate == null) return;
+        JSONObject p = liveEstimate.progress();
+        for (Iterator<String> it = p.keys(); it.hasNext();) {
+            String key = it.next();
+            target.put(key,p.get(key));
+        }
+    }
+
+    // The visible progress panel does not need another copy of every photo
+    // descriptor, the prompt, review or undo history on each tick.
+    synchronized JSONObject progress(String id) throws Exception {
+        if (!running() || !state.optString("id").equals(id)) return null;
+        JSONObject p = new JSONObject();
+        for (String key : new String[]{"id","state","stage","startedAt","selectedModel","selectedEffort"})
+            if (state.has(key)) p.put(key,state.get(key));
+        addProgress(p);
+        return p;
     }
 
     synchronized String snapshot() throws Exception {
@@ -297,7 +316,7 @@ final class EstimateSessions {
     private static void resetToDraft(JSONObject next) throws Exception {
         next.put("state","draft").put("acceptedUnknown",false);
         for (String key : new String[]{"result","receipt","message","stage","attemptId","responseId",
-                "requestId","httpStatus","startedAt","selectedModel","selectedEffort"}) next.remove(key);
+                "requestId","httpStatus","startedAt","selectedModel","selectedEffort","timing"}) next.remove(key);
     }
 
     /** An explicit clear may be undone while the replacement draft remains untouched. */
@@ -555,7 +574,7 @@ final class EstimateSessions {
         JSONObject saved = state.getJSONObject("request");
         JSONObject input = new JSONObject();
         for (String key : new String[]{"description","day","time","localDate","localTime",
-                "mealCalendarDate","cutoff","history","model","expectedModel","effort"})
+                "mealCalendarDate","cutoff","history","model","expectedModel","effort","fastUpload"})
             if (saved.has(key)) input.put(key,saved.opt(key));
         JSONArray originalIds = new JSONArray();
         for (int i=0;i<imageArray(saved).length();i++)

@@ -21,6 +21,17 @@ final class ChatAuth {
 
 final class OriginalPhotos {
     final Map<String,byte[]> images = new LinkedHashMap<>();
+    final List<File> copies = new ArrayList<>();
+    int fastCalls;
+    File fastCopy(String id) throws IOException {
+        fastCalls++;
+        if ("broken".equals(id)) throw new IOException("fixture");
+        if ("small".equals(id)) return null;
+        File copy = File.createTempFile("test-shiji-photo-", ".jpg");
+        copies.add(copy);
+        try (FileOutputStream file = new FileOutputStream(copy)) { file.write(new byte[]{1,2,3}); }
+        return copy;
+    }
     JSONObject describe(String id) throws Exception {
         return new JSONObject().put("id", id).put("size", images.get(id).length).put("mime", "image/png");
     }
@@ -65,6 +76,8 @@ public final class MealEstimatorTest {
         final CountDownLatch closed = new CountDownLatch(1);
         InputStream input;
         boolean offline, breakUpload;
+        IOException headerFailure;
+        Runnable beforeHeaders;
         Exchange(String path, int status, String response) {
             super(null);
             this.path = "/v1/" + path;
@@ -78,7 +91,12 @@ public final class MealEstimatorTest {
         }
         @Override public void disconnect() { closed.countDown(); }
         @Override public boolean usingProxy() { return false; }
-        @Override public int getResponseCode() throws IOException { connect(); return responseCode; }
+        @Override public int getResponseCode() throws IOException {
+            connect();
+            if (beforeHeaders != null) beforeHeaders.run();
+            if (headerFailure != null) throw headerFailure;
+            return responseCode;
+        }
         @Override public String getHeaderField(String name) { return null; }
         @Override public InputStream getInputStream() { return input; }
         @Override public InputStream getErrorStream() { return input; }
@@ -201,6 +219,7 @@ public final class MealEstimatorTest {
         verifyAnswer(estimator.estimate(new JSONObject(REQUEST).put("images", images).toString(),
             new MealEstimator.Progress() {}, op));
         check(op.sentBytes == request.body.size() && op.totalBytes == op.sentBytes, "incorrect upload progress");
+        check(photos.fastCalls == 0, "default request touched fast path");
         JSONArray content = request.uploaded().getJSONArray("input").getJSONObject(0).getJSONArray("content");
         check(content.length() == images.length() + 1, "image count");
         int i = 1;
@@ -209,6 +228,79 @@ public final class MealEstimatorTest {
             String expected = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes);
             check(expected.equals(url), "changed original, length " + bytes.length);
         }
+    }
+
+    private void fastUpload() throws Exception {
+        String input = "{\"fastUpload\":true,\"images\":[{\"id\":\"large\"},{\"id\":\"small\"}]}";
+        photos.images.put("large",new byte[10_000]);
+        photos.images.put("small",new byte[4]);
+        photos.images.put("broken",new byte[4]);
+        get("vision");
+        Exchange request = post(OK);
+        MealEstimator.Operation op = new MealEstimator.Operation();
+        verifyAnswer(estimator.estimate(input,new MealEstimator.Progress(){},op));
+        JSONArray content = request.uploaded().getJSONArray("input").getJSONObject(0).getJSONArray("content");
+        check("data:image/jpeg;base64,AQID".equals(content.getJSONObject(1).getString("image_url")), "wrong fast copy");
+        check("data:image/png;base64,AAAAAA==".equals(content.getJSONObject(2).getString("image_url")), "changed small photo");
+        JSONObject t = op.timing();
+        check(t.getLong("originalBytes")==10004 && t.getLong("photoBytes")==7 && t.getBoolean("fastUpload")
+            && t.getLong("totalBytes")==request.body.size() && t.getBoolean("uploadDone"),"bad upload statistics");
+        post(OK).breakUpload = true;
+        fails(()->estimator.estimate(input));
+        fails(()->estimator.estimate(input.replace("small","broken")));
+        check(photos.copies.size()==3 && photos.copies.stream().noneMatch(File::exists),"temporary copy leaked");
+    }
+
+    private void slowPhotoHeaders() throws Exception {
+        photos.images.put("camera", new byte[4_500_001]);
+        String input = "{\"images\":[{\"id\":\"camera\"}]}";
+        get("vision");
+        MealEstimator.Operation photo = new MealEstimator.Operation();
+        Exchange delayed = post(OK);
+        delayed.beforeHeaders = () -> {
+            check(delayed.body.size()==photo.totalBytes && "waiting".equals(photo.stage),
+                "waiting before body finished");
+            android.os.SystemClock.offset += 200_000;
+            check(!photo.timedOut(android.os.SystemClock.elapsedRealtime()),"3-minute photo cutoff still active");
+        };
+        verifyAnswer(estimator.estimate(input,new MealEstimator.Progress(){},photo));
+        check(delayed.getReadTimeout()==360000 && photo.timing().getLong("waitMs")>=200000,"wrong photo limit");
+        Exchange text = post(OK);
+        verifyAnswer(estimator.estimate(REQUEST));
+        check(text.getReadTimeout()==180000,"changed text timeout");
+        MealEstimator.Operation quiet = new MealEstimator.Operation();
+        Exchange interrupted = post(OK);
+        interrupted.beforeHeaders = () -> {
+            long now=android.os.SystemClock.elapsedRealtime();
+            check(quiet.timedOut(now+360001),"missing first-response deadline");
+        };
+        IOException timeout = fails(()->estimator.estimate(input,new MealEstimator.Progress(){},quiet));
+        check(timeout.getMessage().contains("TIMEOUT"),"watchdog omitted timeout diagnosis");
+        check(quiet.timing().getBoolean("uploadDone")&&!quiet.timing().getBoolean("headersReceived"),
+            "first-response failure classified incorrectly");
+        for (String fault : List.of("EOF","RESET","TIMEOUT")) {
+            Exchange failed = post(OK);
+            failed.headerFailure = new IOException("PRIVATE",
+                new IOException(fault.equals("EOF") ? "unexpected end of stream" : fault));
+            IOException e = fails(()->estimator.estimate(input));
+            check(e.getMessage().contains("等待首次响应") && e.getMessage().contains(fault)
+                && !e.getMessage().contains("PRIVATE"),"missing or unsafe header diagnostic");
+        }
+        post(OK).headerFailure = new SocketException("Unexpected end of file from server");
+        check(fails(()->estimator.estimate(input)).getMessage().contains("EOF"),"socket EOF misclassified");
+        Exchange broken = post(OK);
+        broken.input = new InputStream() {
+            @Override public int read() throws IOException {
+                throw new IOException("PRIVATE", new IOException("unexpected end of stream"));
+            }
+        };
+        IOException closed = fails(()->estimator.estimate(input));
+        check(closed.getMessage().contains("EOF") && !closed.getMessage().contains("PRIVATE")
+            && !closed.getMessage().contains("首次响应"),"unsafe or incorrect stream failure");
+        MealEstimator.Operation rejected = new MealEstimator.Operation();
+        new Exchange("responses",413,"{}");
+        fails(()->estimator.estimate(input,new MealEstimator.Progress(){},rejected));
+        check(rejected.timing().getBoolean("headersReceived"),"HTTP rejection is a response");
     }
 
     private void streaming() throws Exception {
@@ -230,6 +322,128 @@ public final class MealEstimatorTest {
         fails(() -> estimator.estimate(REQUEST, unfinished, new MealEstimator.Operation()));
         post(DELTA + COMPLETE);
         verifyAnswer(estimator.estimate(REQUEST));
+    }
+
+    private void summaryRequest(String flag, Boolean supported, String effort, boolean expected) throws Exception {
+        JSONObject model = new JSONObject().put("visibility", "list").put("slug", "alpha")
+            .put("default_reasoning_level", effort).put(flag, supported);
+        new Exchange("models", 200, "{\"models\":[" + model + "]}");
+        estimator.models();
+        Exchange request = post(OK);
+        verifyAnswer(estimator.estimate(REQUEST));
+        JSONObject reasoning = request.uploaded().getJSONObject("reasoning");
+        check(effort.equals(reasoning.getString("effort")), "changed reasoning effort");
+        check(expected ? "auto".equals(reasoning.optString("summary")) : !reasoning.has("summary"),
+            "wrong summary request for " + flag + "=" + supported + ", effort=" + effort);
+    }
+
+    private void summarySupport() throws Exception {
+        for (String flag : List.of("supports_reasoning_summary_parameter", "supports_reasoning_summaries")) {
+            summaryRequest(flag, true, "medium", true);
+            summaryRequest(flag, false, "medium", false);
+            summaryRequest(flag, true, "none", false);
+        }
+        summaryRequest("supports_reasoning_summaries", null, "medium", false);
+        summaryRequest("supports_reasoning_summary_parameter", true, "medium", true);
+        new Exchange("responses",400,"{\"error\":{\"param\":\"reasoning.summary\"}}");
+        fails(()->estimator.estimate(REQUEST));
+        Exchange retry = post(OK);
+        verifyAnswer(estimator.estimate(REQUEST));
+        check(!retry.uploaded().getJSONObject("reasoning").has("summary"),"repeated rejected summary");
+    }
+
+    private static void stageTimes() throws Exception {
+        MealEstimator.Operation op = new MealEstimator.Operation();
+        android.os.SystemClock.offset += 1500;
+        op.enter("uploading");
+        android.os.SystemClock.offset += 18_000;
+        op.enter("waiting");
+        android.os.SystemClock.offset += 7400;
+        op.enter("streaming");
+        android.os.SystemClock.offset += 2900;
+        StringBuilder out = new StringBuilder("{\"name\":\"米");
+        op.output(out,out.toString());
+        check(!op.progress().has("foodName"),"previewed incomplete name");
+        op.output(out.append("饭\"}"),"饭\"}");
+        check("米饭".equals(op.progress().optString("foodName")),"missed split name");
+        op.enter("received");
+        JSONObject t = op.timing();
+        android.os.SystemClock.offset += 9000;
+        check(t.getLong("prepareMs")>=1500 && t.getLong("uploadMs")>=18000 && t.getLong("waitMs")>=7400
+            && t.getLong("receiveMs")>=2900 && t.getLong("elapsedMs")==op.timing().getLong("elapsedMs")
+            && t.getLong("elapsedMs")==t.getLong("prepareMs")+t.getLong("uploadMs")+t.getLong("waitMs")+t.getLong("receiveMs"),
+            "stage times overlap or include local review");
+    }
+
+    // Each read signals that the parser has consumed the previous chunk and needs more bytes.
+    private static final class Stream extends PipedInputStream {
+        final PipedOutputStream sender = new PipedOutputStream(this);
+        final Semaphore reading = new Semaphore(0);
+        final MealEstimator.Operation op = new MealEstimator.Operation();
+        Stream() throws IOException { super(8192); }
+        @Override public synchronized int read(byte[] b, int off, int len) throws IOException {
+            reading.release();
+            return super.read(b, off, len);
+        }
+        JSONObject pauseAfter(String chunk, String stage) throws Exception {
+            sender.write(chunk.getBytes(UTF_8));
+            sender.flush();
+            check(reading.tryAcquire(3, SECONDS), "stream stopped before " + stage);
+            JSONObject snapshot = op.progress();
+            check(stage.equals(snapshot.getString("stage")), "expected " + stage + ", got " + snapshot);
+            check(!snapshot.toString().contains("PRIVATE"), "private reasoning in progress");
+            return snapshot;
+        }
+    }
+
+    private void liveProgress() throws Exception {
+        get("alpha");
+        Stream stream = new Stream();
+        post("").input = stream;
+        MealEstimator.Progress receipt = new MealEstimator.Progress() {
+            @Override public void received(String output, JSONObject metadata) {
+                check(ANSWER.equals(output) && !metadata.has("summary") && !metadata.toString().contains("SUMMARY")
+                    && !metadata.toString().contains("PRIVATE"), "reasoning in receipt");
+            }
+        };
+        FutureTask<String> worker = new FutureTask<>(() -> estimator.estimate(REQUEST, receipt, stream.op));
+        Thread thread = new Thread(worker);
+        thread.setDaemon(true);
+        thread.start();
+        try (PipedOutputStream sender = stream.sender) {
+            stream.pauseAfter("", "streaming");
+            stream.pauseAfter("data: {\"type\":\"response.in_progress\",\"response\":{}}\n\n", "processing");
+            android.os.SystemClock.offset += 12_000;
+            check(stream.op.progress().getLong("idleMs") >= 12_000, "missed quiet connection");
+            JSONObject beat = stream.pauseAfter(": keepalive\n\n", "processing");
+            check(beat.getLong("idleMs") < 10_000 && beat.getLong("progressIdleMs") >= 12_000,
+                "heartbeat must reset only the connection timer");
+            JSONObject item = stream.pauseAfter("data: {\"type\":\"response.output_item.added\","
+                + "\"item\":{\"type\":\"reasoning\",\"encrypted_content\":\"PRIVATE_CIPHER\"}}\n\n", "reasoning");
+            check(item.getLong("progressIdleMs") < 10_000, "reasoning did not refresh progress");
+            JSONObject raw = stream.pauseAfter("data: {\"type\":\"response.reasoning_text.delta\","
+                + "\"delta\":\"PRIVATE_RAW\"}\n\n", "reasoning");
+            check(raw.optString("summary", "").isEmpty(), "raw text used as summary");
+            JSONObject part = stream.pauseAfter("data: {\"type\":\"response.reasoning_summary_part.done\","
+                + "\"summary_index\":0,\"part\":{\"type\":\"summary_text\",\"text\":\"SUMMARY_ONE\"}}\n\n", "reasoning");
+            check("SUMMARY_ONE".equals(part.getString("summary")), "missing standalone summary part");
+            String summary = "摘要".repeat(320) + "SUMMARY";
+            JSONObject shown = stream.pauseAfter("data: {\"type\":\"response.reasoning_summary_text.delta\","
+                + "\"summary_index\":1,\"delta\":" + JSONObject.quote(summary) + "}\n\n", "reasoning");
+            check(summary.substring(summary.length() - 600).equals(shown.getString("summary")), "summary tail");
+            check(shown.getInt("outputChars") == 0, "summary counted as output");
+            JSONObject answer = stream.pauseAfter(DELTA, "generating");
+            check(answer.getInt("outputChars") == ANSWER.length(), "incorrect output character count");
+            sender.write((COMPLETE + "\n\n").getBytes(UTF_8));
+        }
+        String result = worker.get(3, SECONDS);
+        verifyAnswer(result);
+        check(!result.contains("SUMMARY") && !result.contains("PRIVATE"), "reasoning leaked into result");
+        check("received".equals(stream.op.progress().getString("stage")), "missing completion");
+        MealEstimator.Operation stalled = new MealEstimator.Operation();
+        stalled.enter("streaming");
+        long now = android.os.SystemClock.elapsedRealtime();
+        check(!stalled.timedOut(now+175000) && stalled.timedOut(now+180001),"wrong stream timeout");
     }
 
     private void cancellation() throws Exception {
@@ -269,11 +483,16 @@ public final class MealEstimatorTest {
             default -> null;
         });
         new MealEstimatorTest().originals();
+        new MealEstimatorTest().fastUpload();
+        new MealEstimatorTest().slowPhotoHeaders();
+        stageTimes();
         new MealEstimatorTest().cancellation();
         new MealEstimatorTest().unauthorized();
         new MealEstimatorTest().catalog();
         new MealEstimatorTest().retries();
         new MealEstimatorTest().streaming();
+        new MealEstimatorTest().summarySupport();
+        new MealEstimatorTest().liveProgress();
         check(pending.isEmpty(), "expected requests never made");
         System.out.println("MealEstimator offline regressions passed");
     }

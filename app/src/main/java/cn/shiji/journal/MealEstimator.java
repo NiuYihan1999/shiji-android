@@ -11,6 +11,8 @@ import java.lang.ref.WeakReference;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLPeerUnverifiedException;
@@ -29,10 +31,12 @@ public final class MealEstimator {
     private static final long CATALOG_MS = 5 * 60_000L;
     private static final long UPLOAD_IDLE_MS = 45_000;
     private static final int RESPONSE_IDLE_MS = 180_000;
+    private static final int PHOTO_HEADERS_MS = 360_000;
     private final ChatAuth auth;
     private final OriginalPhotos photos;
     private Operation current;
     private volatile Catalog cachedCatalog;
+    private final Set<String> noSummary = Collections.synchronizedSet(new HashSet<>());
 
     // The Android build reads this exact shared rules text for the paste prompt.
     private static final String ESTIMATE_RULES =
@@ -56,17 +60,180 @@ public final class MealEstimator {
 
     /** One operation per lookup or estimate. Only display progress lives in memory. */
     static final class Operation {
-        final long deadline = SystemClock.elapsedRealtime() + TOTAL_MS;
+        private final long started = SystemClock.elapsedRealtime();
+        final long deadline = started + TOTAL_MS;
         volatile boolean cancelled;
         volatile HttpURLConnection connection;
         volatile String stage = "preparing";
         volatile long sentBytes, totalBytes;
         volatile long lastWrite;
         volatile boolean uploadStalled;
+        private volatile boolean responseStalled, streamStalled;
+        private volatile long lastRead;
+        private long progressAt = started;
+        private long phaseAt = started, uploadedMs, waitedMs, headersAt = -1, finishedAt = -1;
+        private long originalBytes, photoBytes;
+        private boolean fastUpload;
+        private int photoCount;
+        volatile int photoIndex;
+        private int outputChars;
+        private String summary = "", foodName = "";
+        private int summaryItem = -1, summaryIndex = -1;
+
+        synchronized void enter(String next) {
+            if (stage.equals(next)) return;
+            long now = SystemClock.elapsedRealtime();
+            if ("uploading".equals(stage)) uploadedMs += now-phaseAt;
+            if ("waiting".equals(stage)) waitedMs += now-phaseAt;
+            phaseAt = progressAt = now;
+            if ("streaming".equals(next)) headersAt = lastRead = now;
+            if ("received".equals(next)) finishedAt = now;
+            stage = next;
+        }
+
+        synchronized void photoPrepared(long original, long prepared) {
+            originalBytes += original;
+            photoBytes += prepared;
+            progressAt = SystemClock.elapsedRealtime();
+        }
+
+        synchronized int firstResponseLimit() { return photoCount > 0 ? PHOTO_HEADERS_MS : RESPONSE_IDLE_MS; }
+
+        // The system read timeout is per socket read and cannot reliably be
+        // changed after connect. Keep the stream's own silence limit separate.
+        synchronized boolean timedOut(long now) {
+            if ("uploading".equals(stage) && now-lastWrite >= UPLOAD_IDLE_MS) uploadStalled = true;
+            if ("waiting".equals(stage) && now-phaseAt >= firstResponseLimit()) responseStalled = true;
+            if (headersAt >= 0 && finishedAt < 0 && now-lastRead >= RESPONSE_IDLE_MS) streamStalled = true;
+            return uploadStalled || responseStalled || streamStalled || now >= deadline;
+        }
+
+        // Only aggregate sizes and monotonic durations go into the local session.
+        // Finishing a socket write does not prove when the server got the image.
+        synchronized JSONObject timing() throws JSONException {
+            long now = finishedAt >= 0 ? finishedAt : SystemClock.elapsedRealtime();
+            long send = uploadedMs + ("uploading".equals(stage) ? now-phaseAt : 0);
+            long wait = waitedMs + ("waiting".equals(stage) ? now-phaseAt : 0);
+            long receive = headersAt < 0 ? 0 : now-headersAt;
+            boolean responded = headersAt >= 0 || "rejected".equals(stage);
+            return new JSONObject().put("elapsedMs",now-started)
+                .put("prepareMs",Math.max(0,now-started-send-wait-receive))
+                .put("uploadMs",send).put("waitMs",wait).put("receiveMs",receive)
+                .put("headersReceived",responded).put("uploadDone",responded || "waiting".equals(stage))
+                .put("originalBytes",originalBytes).put("photoBytes",photoBytes)
+                .put("photoCount",photoCount).put("fastUpload",fastUpload)
+                .put("sentBytes",sentBytes).put("totalBytes",totalBytes);
+        }
+
+        // Actual reads include SSE comments/keepalives. Only application-level
+        // changes below advance progressAt. A poll must never move either clock.
+        InputStream observe(InputStream source) {
+            return new FilterInputStream(source) {
+                @Override public int read() throws IOException {
+                    int value;
+                    try { value = in.read(); }
+                    catch (IOException failure) { throw transportError(Operation.this, failure); }
+                    if (value >= 0) lastRead = SystemClock.elapsedRealtime();
+                    return value;
+                }
+                @Override public int read(byte[] b, int off, int len) throws IOException {
+                    int n;
+                    try { n = in.read(b, off, len); }
+                    catch (IOException failure) { throw transportError(Operation.this, failure); }
+                    if (n > 0) lastRead = SystemClock.elapsedRealtime();
+                    return n;
+                }
+            };
+        }
+
+        synchronized JSONObject progress() throws JSONException {
+            long now = SystemClock.elapsedRealtime();
+            boolean uploading = "uploading".equals(stage);
+            long change = uploading ? Math.max(lastWrite, progressAt) : progressAt;
+            JSONObject p = new JSONObject().put("stage",stage).put("timing",timing())
+                .put("photoIndex",photoIndex)
+                .put("idleMs", Math.max(0, now - (lastRead > 0 ? lastRead : change)))
+                .put("progressIdleMs", Math.max(0, now-change)).put("outputChars",outputChars);
+            if (uploading) p.put("sentBytes",sentBytes).put("totalBytes",totalBytes);
+            if ("waiting".equals(stage)) p.put("waitLimitMs",firstResponseLimit());
+            if (!summary.isEmpty()) p.put("summary",summary);
+            if (!foodName.isEmpty()) p.put("foodName",foodName);
+            return p;
+        }
+
+        // Keep only the latest public summary part. A done event replaces the
+        // accumulated deltas for that part and never enters the result parser.
+        private void summary(JSONObject event, Object value, boolean delta) {
+            if (!(value instanceof String) || ((String)value).isEmpty()) return;
+            int item = event.optInt("output_index",0), index = event.optInt("summary_index",0);
+            String text = (String)value;
+            if (delta && summaryItem == item && summaryIndex == index) text = summary + text;
+            summaryItem = item;
+            summaryIndex = index;
+            int start = Math.max(0, text.length()-600);
+            if (Character.isLowSurrogate(text.charAt(start))) start++;
+            summary = text.substring(start);
+            if (outputChars == 0) enter("reasoning");
+            progressAt = SystemClock.elapsedRealtime();
+        }
+
+        // Allowlist the summary events explicitly. Other reasoning content and
+        // encrypted items never enter a progress snapshot.
+        synchronized void event(String type, JSONObject event) {
+            switch (type) {
+                case "response.created": if ("streaming".equals(stage)) enter("accepted"); break;
+                case "response.queued": enter("serverQueued"); break;
+                case "response.in_progress":
+                    if (outputChars == 0 && !"reasoning".equals(stage)) enter("processing");
+                    break;
+                case "response.output_item.added":
+                case "response.output_item.done":
+                    JSONObject item = event.optJSONObject("item");
+                    if (item == null || !"reasoning".equals(item.optString("type"))) break;
+                    if (outputChars == 0) enter("reasoning");
+                    JSONArray parts = item.optJSONArray("summary");
+                    JSONObject last = parts == null ? null : parts.optJSONObject(parts.length()-1);
+                    if (last != null && "summary_text".equals(last.optString("type")))
+                        summary(event,last.opt("text"),false);
+                    if (outputChars == 0 && "response.output_item.done".equals(type)) enter("processing");
+                    break;
+                case "response.reasoning_summary_text.delta": summary(event,event.opt("delta"),true); break;
+                case "response.reasoning_summary_text.done": summary(event,event.opt("text"),false); break;
+                case "response.reasoning_summary_part.added":
+                case "response.reasoning_summary_part.done":
+                    JSONObject part = event.optJSONObject("part");
+                    if (part != null && "summary_text".equals(part.optString("type")))
+                        summary(event,part.opt("text"),false);
+                    break;
+                case "response.output_text.done": enter("finishing"); break;
+                default: break;
+            }
+        }
+
+        // Preview a completed name string only. Never interpret partial JSON as
+        // a meal, calorie count or instruction. Scan a bounded overlap for splits.
+        private static final Pattern NAME = Pattern.compile(
+            "[{,]\\s*\"name\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.){1,160}\")");
+        synchronized void output(StringBuilder buffer, String delta) {
+            if (delta.isEmpty()) return;
+            enter("generating");
+            outputChars += delta.codePointCount(0,delta.length());
+            progressAt = SystemClock.elapsedRealtime();
+            if (delta.indexOf('"') < 0) return;
+            int before = buffer.length()-delta.length();
+            Matcher match = NAME.matcher(buffer).region(Math.max(0,before-256), buffer.length());
+            while (match.find()) {
+                if (match.end() <= before) continue;
+                try { foodName = new JSONArray("[" + match.group(1) + "]").getString(0).trim(); }
+                catch (JSONException ignored) { /* Only the complete receipt is authoritative. */ }
+            }
+        }
 
         void check() throws IOException {
             if (cancelled || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("已取消营养估算。");
-            if (uploadStalled) throw new SocketTimeoutException("上传已连续 45 秒没有进展，请检查网络后重试。");
+            if (uploadStalled) throw new SocketTimeoutException("上传已连续 45 秒没有进展（TIMEOUT），请检查网络后重试。");
+            if (responseStalled) throw new SocketTimeoutException("手机已发送，等待首次响应超过 "+firstResponseLimit()/1000+" 秒（TIMEOUT）。");
+            if (streamStalled) throw new SocketTimeoutException("服务已响应，但连续 180 秒未收到新数据（TIMEOUT）。");
             if (SystemClock.elapsedRealtime() >= deadline) throw new SocketTimeoutException("本次估算已超过 15 分钟，请稍后重试。");
         }
         void write(OutputStream out, byte[] bytes, int length) throws IOException {
@@ -115,17 +282,15 @@ public final class MealEstimator {
         Timer watchdog = new Timer("shiji-estimate-timeout", true);
         watchdog.schedule(new TimerTask() {
             @Override public void run() {
-                long now = SystemClock.elapsedRealtime();
-                if ("uploading".equals(op.stage) && now - op.lastWrite >= UPLOAD_IDLE_MS)
-                    op.uploadStalled = true;
-                if (op.uploadStalled || now >= op.deadline) {
+                if (op.timedOut(SystemClock.elapsedRealtime())) {
                     op.close();
                     cancel();
                 }
             }
         }, 1_000, 1_000);
+        List<File> temporary = new ArrayList<>();
         try {
-            PreparedInput input = makeInput(op, requestJson);
+            PreparedInput input = makeInput(op, requestJson, temporary);
             op.check();
             String token = auth.accessToken();
             op.check();
@@ -141,7 +306,7 @@ public final class MealEstimator {
                     // A pre-stream 401 may be an expired token. Retry once only.
                     if (renewed || e.status != 401 || e.started) throw e;
                     op.check();
-                    op.stage = "preparing";
+                    op.enter("preparing");
                     forgetModels();
                     token = auth.renewAfter401(token);
                     renewed = true;
@@ -153,6 +318,7 @@ public final class MealEstimator {
             throw e;
         } finally {
             watchdog.cancel();
+            for (File copy : temporary) copy.delete();
             op.close();
             synchronized (this) { if (current == op) current = null; }
         }
@@ -161,8 +327,10 @@ public final class MealEstimator {
     private static final class Photo {
         final String id, name, mime;
         final long size;
+        final File uploadCopy;
         Photo(JSONObject data, String id) throws Exception {
             this.id = id;
+            uploadCopy = null;
             name = data.optString("name", "图片");
             mime = data.optString("mime", "").toLowerCase(Locale.ROOT);
             Object rawSize = data.opt("size");
@@ -171,6 +339,11 @@ public final class MealEstimator {
             if (size <= 0) throw new IOException("图片为空：" + name);
             if (!Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif").contains(mime))
                 throw new IOException("不支持该图片格式：" + name + "。请选择 JPEG、PNG、WebP 或非动态 GIF 原图。");
+        }
+        Photo(Photo original, File jpeg) throws IOException {
+            id = original.id; name = original.name; mime = "image/jpeg";
+            uploadCopy = jpeg; size = jpeg.length();
+            if (size <= 0 || size >= original.size) throw new IOException("无法准备快速上传副本，请改用原图。");
         }
         byte[] prefix() {
             return utf8(",{\"type\":\"input_image\",\"image_url\":\"data:" + mime + ";base64,");
@@ -184,7 +357,7 @@ public final class MealEstimator {
             this.model = model; this.effort = effort; this.expectedModel = expectedModel; this.textItem = textItem; this.images = images;
         }
     }
-    private PreparedInput makeInput(Operation op, String raw) throws Exception {
+    private PreparedInput makeInput(Operation op, String raw, List<File> temporary) throws Exception {
         if (raw == null || raw.length() > MAX_DESCRIPTOR) throw new IOException("描述或图片清单过大。");
         JSONObject request = new JSONObject(raw);
         String description = request.optString("description", "").trim();
@@ -211,10 +384,17 @@ public final class MealEstimator {
         }
         context.put("clarifications", turns);
         String item = new JSONObject().put("type", "input_text").put("text", context.toString()).toString();
-        List<Photo> originals = new ArrayList<>();
+        List<Photo> prepared = new ArrayList<>();
+        boolean fast = images.length() > 0 && Boolean.TRUE.equals(request.opt("fastUpload"));
+        synchronized (op) {
+            op.fastUpload = fast;
+            op.photoCount = images.length();
+            if (fast) op.enter("resizing");
+        }
         long encoded = 0;
         for (int i=0; i<images.length(); i++) {
             op.check();
+            op.photoIndex = i+1;
             String id = images.getJSONObject(i).optString("id", "");
             JSONObject data;
             try { data = photos.describe(id); }
@@ -222,12 +402,23 @@ public final class MealEstimator {
             if (data == null || !data.has("size") || id.isEmpty() || !id.equals(data.optString("id", "")))
                 throw new IOException("第 " + (i+1) + " 张原图已失效，请重新选择。");
             Photo photo = new Photo(data, id);
-            if (photo.size > MAX_REQUEST || (encoded += photo.encodedSize()) > MAX_REQUEST)
-                throw new IOException("原图编码后的请求超过 512 MB，请分批提交；不会自动压缩图片。");
             if ("image/gif".equals(photo.mime)) checkGif(op, photo);
-            originals.add(photo);
+            long original = photo.size;
+            if (fast) {
+                File copy = photos.fastCopy(id);
+                if (copy != null) {
+                    temporary.add(copy);
+                    photo = new Photo(photo, copy);
+                }
+            }
+            op.photoPrepared(original,photo.size);
+            if (photo.size > MAX_REQUEST || (encoded += photo.encodedSize()) > MAX_REQUEST)
+                throw new IOException(fast ? "图片编码后超过 512 MB，请分批提交。" : "原图编码后超过 512 MB，请开启快速上传或分批提交。");
+            prepared.add(photo);
         }
-        return new PreparedInput(request.optString("model", "").trim(), request.optString("effort", "").trim(), request.optString("expectedModel", "").trim(), item, originals);
+        op.photoIndex = 0;
+        op.enter("preparing");
+        return new PreparedInput(request.optString("model", "").trim(), request.optString("effort", "").trim(), request.optString("expectedModel", "").trim(), item, prepared);
     }
     // GIF image descriptors identify additional animation frames. Inspect blocks without decoding pixels.
     private void checkGif(Operation op, Photo photo) throws Exception {
@@ -305,28 +496,51 @@ public final class MealEstimator {
             case "catalog": where = "获取模型列表时"; break;
             case "connecting": where = "连接估算服务时"; break;
             case "uploading": where = "上传食物信息时"; break;
-            case "waiting": where = "上传完成，等待服务响应时"; break;
-            case "streaming": where = "等待模型计算时"; break;
+            case "waiting": where = "手机已发送，等待首次响应时"; break;
+            case "streaming":
+            case "serverQueued":
+            case "accepted":
+            case "processing": where = "等待模型计算时"; break;
+            case "reasoning": where = "模型推理时"; break;
             default: where = "接收估算结果时";
         }
-        String why;
-        if (failure instanceof UnknownHostException) why = "无法解析服务地址，请检查网络。";
-        else if (failure instanceof SSLHandshakeException || failure instanceof SSLPeerUnverifiedException)
-            why = "无法建立可信的加密连接，请检查网络和手机时间。";
-        else if (failure instanceof SocketTimeoutException) why = "连接超时。";
-        else if (failure instanceof ConnectException || failure instanceof NoRouteToHostException)
-            why = "无法连到服务器，请检查网络。";
-        else if (failure instanceof EOFException || failure instanceof SocketException || failure instanceof SSLException)
-            why = "连接中断，未收到完整结果。";
-        else why = "网络传输失败，请检查连接。";
+        // Android transports sometimes wrap timeouts, resets and unexpected
+        // EOF in IOException. Never display raw causes, URLs or headers.
+        String why = "网络传输失败（I/O）。";
+        int depth = 0;
+        for (Throwable cause = failure; cause != null && depth++ < 8; cause = cause.getCause()) {
+            String text = String.valueOf(cause.getMessage()).toLowerCase(Locale.ROOT);
+            if (cause instanceof SocketTimeoutException || text.contains("timed out") || text.contains("timeout")) {
+                why = "连接超时（TIMEOUT）。"; break;
+            }
+            if (cause instanceof UnknownHostException) { why = "无法解析服务地址（DNS）。"; break; }
+            if (cause instanceof SSLHandshakeException || cause instanceof SSLPeerUnverifiedException) {
+                why = "无法建立可信的加密连接，请检查网络和手机时间。"; break;
+            }
+            if (text.contains("reset") || text.contains("broken pipe")) {
+                why = "连接被重置（RESET）。"; break;
+            }
+            if (cause instanceof EOFException || text.contains("unexpected end of stream")
+                    || text.contains("unexpected end of file") || text.contains("unexpected eof")) {
+                why = "连接提前关闭（EOF）。"; break;
+            }
+            if (cause instanceof SSLException) why = "加密连接中断（TLS）。";
+            else if (cause instanceof ConnectException || cause instanceof NoRouteToHostException)
+                why = "无法连到服务器，请检查网络。";
+            else if (cause instanceof ProtocolException || cause instanceof HttpRetryException)
+                why = "服务响应不符合预期（HTTP）。";
+            else if (cause instanceof SocketException) why = "连接中断（SOCKET）。";
+            if (cause.getCause() == cause) break;
+        }
         return new IOException(where + why, failure);
     }
 
     private HttpURLConnection openUpload(Operation op, String token, long length) throws Exception {
-        op.stage = "connecting";
+        op.enter("connecting");
         op.totalBytes = length;
         op.sentBytes = 0;
         HttpURLConnection c = connect(op, token, "responses");
+        c.setReadTimeout(op.firstResponseLimit());
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
@@ -337,12 +551,16 @@ public final class MealEstimator {
     }
 
     private Inference infer(Operation op, String token, Selection selection, PreparedInput input, Progress progress) throws Exception {
-        byte[] start = utf8("{\"model\":" + JSONObject.quote(selection.model) + (selection.effort == null ? "" : ",\"reasoning\":{\"effort\":" + JSONObject.quote(selection.effort) + "}") + ",\"instructions\":" + JSONObject.quote(INSTRUCTIONS)
+        boolean summarize = selection.summary && !noSummary.contains(selection.model);
+        JSONObject reasoning = new JSONObject();
+        if (selection.effort != null) reasoning.put("effort",selection.effort);
+        if (summarize) reasoning.put("summary","auto");
+        byte[] start = utf8("{\"model\":" + JSONObject.quote(selection.model) + (reasoning.length() == 0 ? "" : ",\"reasoning\":" + reasoning) + ",\"instructions\":" + JSONObject.quote(INSTRUCTIONS)
             + ",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[" + input.textItem);
         byte[] imageEnd = utf8("\"}"), end = utf8("]}]}");
         long length = start.length + end.length;
         for (Photo photo : input.images) length += photo.prefix().length + photo.encodedSize() + imageEnd.length;
-        if (length > MAX_REQUEST) throw new IOException("本次请求（含原图编码）超过 512 MB，请分批提交；不会自动压缩图片。");
+        if (length > MAX_REQUEST) throw new IOException("本次请求（含图片编码）超过 512 MB，请分批提交。");
         HttpURLConnection c = openUpload(op, token, length);
         try {
             OutputStream socket;
@@ -361,14 +579,16 @@ public final class MealEstimator {
                 op.check();
                 progress.sending(selection.model, selection.effort);
                 op.lastWrite = SystemClock.elapsedRealtime();
-                op.stage = "uploading";
+                op.enter("uploading");
                 op.write(out, start, start.length);
                 for (Photo photo : input.images) {
+                    op.photoIndex++;
                     byte[] prefix = photo.prefix();
                     op.write(out, prefix, prefix.length);
-                    writeOriginal(op, out, photo);
+                    writePhoto(op, out, photo);
                     op.write(out, imageEnd, imageEnd.length);
                 }
+                op.photoIndex = 0;
                 op.write(out, end, end.length);
             } catch (IOException failure) {
                 // A broken write must not trigger a second blocking wait for headers.
@@ -376,20 +596,34 @@ public final class MealEstimator {
                 throw transportError(op, failure);
             }
             op.check();
-            op.stage = "waiting";
+            op.enter("waiting");
             int http;
             try { http = c.getResponseCode(); }
             catch (IOException failure) { throw transportError(op, failure); }
+            op.check();
+            if (http < 100) throw transportError(op,new ProtocolException("Missing HTTP status"));
+            op.enter(http == 200 ? "streaming" : "rejected");
             String requestId = c.getHeaderField("x-request-id");
             progress.headers(http, requestId);
-            if (http != 200) throw failure(op, c, http);
-            op.stage = "streaming";
-            try (InputStream is = c.getInputStream();
+            if (http != 200) {
+                RouteFailure error = failure(op,c,http);
+                // Some workspaces restrict this optional parameter even when
+                // advertised. Do not replay the photos or the inference.
+                if (summarize && error.summaryRejected) {
+                    noSummary.add(selection.model);
+                    throw new TerminalFailure("当前模型未接受推理摘要。本次未自动重发，点「重新估算」可不带摘要再试。");
+                }
+                throw error;
+            }
+            InputStream response;
+            try { response = c.getInputStream(); }
+            catch (IOException failure) { throw transportError(op, failure); }
+            try (InputStream is = op.observe(response);
                  Reader in = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
                 Inference inference = readStream(op, in, requestId, progress);
                 // Persist the complete raw receipt before closing the HTTP stream
                 // or validating/reformatting the envelope.
-                op.stage = "received";
+                op.enter("received");
                 progress.received(inference.text, responseMetadata(selection,inference));
                 return inference;
             } catch (JSONException malformed) {
@@ -403,12 +637,12 @@ public final class MealEstimator {
     }
 
     private static final class PhotoFailure extends IOException {
-        PhotoFailure(String name, IOException cause) { super("原图无法完整读取：" + name + "，请重新选择。", cause); }
+        PhotoFailure(String name, IOException cause) { super("照片无法完整读取：" + name + "，请重新选择。", cause); }
     }
 
-    private void writeOriginal(Operation op, OutputStream out, Photo photo) throws Exception {
+    private void writePhoto(Operation op, OutputStream out, Photo photo) throws Exception {
         InputStream file;
-        try { file = photos.open(photo.id); }
+        try { file = photo.uploadCopy == null ? photos.open(photo.id) : new FileInputStream(photo.uploadCopy); }
         catch (IOException e) { throw new PhotoFailure(photo.name, e); }
         if (file == null) throw new PhotoFailure(photo.name, null);
         // Each full input block is divisible by three. Only the final block can
@@ -464,7 +698,7 @@ public final class MealEstimator {
     }
     private JSONArray catalog(Operation op, String token, boolean refresh) throws Exception {
         op.check();
-        op.stage = "catalog";
+        op.enter("catalog");
         Catalog previous = cachedCatalog;
         if (!refresh && previous != null && token != null && token.equals(previous.token.get()) && SystemClock.elapsedRealtime() < previous.until)
             return previous.entries;
@@ -553,7 +787,11 @@ public final class MealEstimator {
             JSONArray efforts = supportedEfforts(item);
             String defaultEffort = item.optString("default_reasoning_level", "");
             if (!contains(efforts, defaultEffort)) defaultEffort = contains(efforts,"medium") ? "medium" : efforts.optString(0, "");
+            boolean summaries = item.has("supports_reasoning_summary_parameter")
+                ? item.optBoolean("supports_reasoning_summary_parameter")
+                : item.optBoolean("supports_reasoning_summaries");
             result.put(new JSONObject().put("slug", slug).put("name", name).put("vision", vision)
+                .put("summaries",summaries)
                 .put("efforts", efforts).put("defaultEffort", nullable(defaultEffort)));
         }
         return result;
@@ -602,7 +840,11 @@ public final class MealEstimator {
 
     private static final class Selection {
         final String model, effort;
-        Selection(String model, String effort) { this.model = model; this.effort = effort; }
+        final boolean summary;
+        Selection(String model, String effort, boolean summary) {
+            this.model = model; this.effort = effort;
+            this.summary = summary && !"none".equals(effort);
+        }
     }
     private static Selection select(JSONArray entries, boolean images, String model, String effort) throws Exception {
         String chosen = chooseModel(entries, images, model);
@@ -613,10 +855,11 @@ public final class MealEstimator {
             JSONArray supported = item.getJSONArray("efforts");
             if (!effort.isEmpty()) {
                 if (!validEffort(effort) || !contains(supported, effort)) throw new IOException("所选模型不支持此前选择的推理档位，请刷新并重新选择。");
-                return new Selection(chosen, effort);
+                return new Selection(chosen, effort, item.optBoolean("summaries"));
             }
             String defaultEffort = item.optString("defaultEffort", "");
-            return new Selection(chosen, contains(supported, defaultEffort) ? defaultEffort : null);
+            return new Selection(chosen, contains(supported, defaultEffort) ? defaultEffort : null,
+                item.optBoolean("summaries"));
         }
         throw new IOException("模型目录已更新，请重新选择。");
     }
@@ -651,7 +894,7 @@ public final class MealEstimator {
     private static final class RouteFailure extends IOException {
         final int status;
         final boolean started;
-        boolean retryLookup;
+        boolean retryLookup, summaryRejected;
         RouteFailure(int status, boolean started, String message) { super(message); this.status = status; this.started = started; }
     }
 
@@ -675,6 +918,10 @@ public final class MealEstimator {
             if (error == null) error = body.optJSONObject("detail");
         } catch (Exception ignored) {}
         RouteFailure failure = serviceError(status, false, error, c.getHeaderField("x-request-id"));
+        if ((status == 400 || status == 403 || status == 422) && error != null) {
+            failure.summaryRejected = "reasoning.summary".equals(error.optString("param"))
+                || error.optString("message","").contains("reasoning.summary");
+        }
         failure.retryLookup = (status == 408 || status == 502 || status == 503 || status == 504)
             && c.getHeaderField("Retry-After") == null;
         return failure;
@@ -697,7 +944,7 @@ public final class MealEstimator {
             default:
                 if (status == 401) message = "ChatGPT 登录或授权无效，请检查登录状态。";
                 else if (status == 403) message = "ChatGPT 计划服务拒绝访问，可能是账号、地区或工作区限制。";
-                else if (status == 413) message = "服务器拒绝过大的图片请求。请减少本次图片数量或改选较小的原图；不会自动压缩。";
+                else if (status == 413) message = "服务器拒绝了过大的图片请求，请尝试快速上传或减少本次图片数量。";
                 else if (status == 429) message = "ChatGPT 用量或请求速率受限，请查看 https://chatgpt.com/settings/usage 后重试。";
                 else if (status == 408 || status == 504) message = "服务端等待超时，请稍后再试。";
                 else if (status >= 500) message = "ChatGPT 服务暂时不可用，请稍后再试。";
@@ -760,6 +1007,7 @@ public final class MealEstimator {
             if ("[DONE]".equals(data)) break;
             JSONObject item = new JSONObject(data);
             String type = item.optString("type");
+            op.event(type,item);
             if ("response.created".equals(type) || "response.in_progress".equals(type) || "response.completed".equals(type)) {
                 JSONObject metadata = item.optJSONObject("response");
                 if (metadata != null) {
@@ -776,10 +1024,11 @@ public final class MealEstimator {
             }
             switch (type) {
                 case "response.output_text.delta":
-                    op.stage = "generating";
                     String delta = item.getString("delta");
                     if (output.length()+delta.length() > MAX_OUTPUT) throw new IOException("估算结果过大。");
-                    output.append(delta); break;
+                    output.append(delta);
+                    op.output(output,delta);
+                    break;
                 case "response.refusal.delta":
                 case "response.refusal.done":
                     throw new TerminalFailure("ChatGPT 无法提供这次估算，请修改描述再试。");

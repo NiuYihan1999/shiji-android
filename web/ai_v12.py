@@ -8,7 +8,9 @@ def enhance(h):
 
     replace("      host.append(back, status, preview, footer, labels);",
             """      const modelSummary = el('p','ai-small ai-resolved',options.modelSummary || '服务未提供本次使用的模型信息。');
-      host.append(back, modelSummary, status, preview, footer, labels);""")
+      host.append(back, modelSummary);
+      if(options.timingCard) host.append(options.timingCard);
+      host.append(status, preview, footer, labels);""")
     replace("const date = textInput('date', meal.day || defaultDay);",
             """const date = matchEnabled ? el('output','ai-review-day') : textInput('date', meal.day || defaultDay);
     date.value = meal.day || defaultDay;""")

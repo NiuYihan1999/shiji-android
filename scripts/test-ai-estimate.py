@@ -11,7 +11,7 @@ parser.add_argument("--chromium")
 args = parser.parse_args()
 
 host = """() => {
-  const image = {id:'photo',url:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='};
+  const image = {id:'photo',size:6000000,url:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='};
   window.sample = {
     id:'offline', state:'running', revision:1, startedAt:Date.now()-65000, stage:'uploading',
     totalBytes:4194304, sentBytes:1048576,
@@ -21,6 +21,11 @@ host = """() => {
   window.submissions = [];
   window.ShijiNative = {
     isConnected:()=>true, estimateState:()=>JSON.stringify(sample),
+    estimateProgress(id){
+      if(sample.state!=='running'||sample.id!==id)return 'null';
+      const {request,...live}=sample;
+      return JSON.stringify(live);
+    },
     models(id,force){
       catalogCalls.push(force);
       const models=[{slug:'offline-model',vision:true,efforts:[]}];
@@ -172,11 +177,44 @@ def exercise(browser, theme):
     page.evaluate("window.thumb=document.querySelector('.ai-thumb img');sample.sentBytes=3145728")
     # No broadcast or new revision. The polling path alone must update the counters.
     expect(progress).to_contain_text("75%")
+    quick = page.get_by_role("switch", name="快速上传")
+    expect(quick).to_be_disabled()
+    expect(quick).to_have_attribute("aria-checked", "false")
+    expect(page.locator(".ai-panel")).to_contain_text("图片编码后约 8.0 MB")
     for stage, text in [("preparing", "准备"), ("catalog", "模型列表"), ("connecting", "正在连接"),
                         ("waiting", "等待服务响应"), ("streaming", "等待模型计算"),
                         ("generating", "接收估算结果"), ("received", "返回格式")]:
         page.evaluate("value=>{sample.stage=value;ShijiAI.sessionChanged()}", stage)
         expect(progress).to_contain_text(text)
+    page.evaluate("""Object.assign(sample,{stage:'waiting',waitLimitMs:360000,network:'available',
+      idleMs:186000,progressIdleMs:186000,timing:{elapsedMs:190000,prepareMs:1000,uploadMs:3000,
+      waitMs:186000,uploadDone:true,originalBytes:6000000,photoBytes:6000000,totalBytes:8010000,sentBytes:8010000}});
+      ShijiAI.sessionChanged()""")
+    expect(progress).to_contain_text("等待 3:06")
+    expect(progress).to_contain_text("上限 6:00")
+    expect(progress).to_contain_text("未收到首次响应")
+    expect(page.locator(".ai-progress.is-quiet")).to_be_visible()
+    page.evaluate("sample.network='offline';ShijiAI.sessionChanged()")
+    expect(progress).to_contain_text("暂无可用网络")
+    page.evaluate("""Object.assign(sample,{stage:'reasoning',idleMs:700,progressIdleMs:15000,network:'available',
+       summary:'检查食物分量 <b>不会作为网页解析</b>'});
+       sample.timing.headersReceived=true;ShijiAI.sessionChanged()""")
+    expect(progress).to_contain_text("连接仍有数据")
+    expect(progress).to_contain_text("15 秒未见新进展")
+    expect(progress.locator(".ai-reasoning b")).to_have_count(0)
+    progress.locator("summary").click()
+    expect(progress.locator(".ai-reasoning p")).to_be_visible()
+    page.evaluate("sample.idleMs=40000;ShijiAI.sessionChanged()")
+    expect(progress).to_contain_text("40 秒未收到数据")
+    page.evaluate("""Object.assign(sample,{idleMs:0,progressIdleMs:0,stage:'generating',outputChars:67,foodName:'米饭'});
+      ShijiAI.sessionChanged()""")
+    expect(progress).to_contain_text("已返回 67 字符")
+    expect(progress).to_contain_text("米饭")
+    expect(page.locator(".ai-progress.is-quiet")).to_have_count(0)
+    expect(cancel).to_be_in_viewport(ratio=1)
+    assert page.evaluate("submissions.length===0")
+    page.evaluate("""delete sample.summary;delete sample.foodName;delete sample.outputChars;
+      sample.timing.headersReceived=false;""")
     assert page.evaluate("thumb===document.querySelector('.ai-thumb img')")
     assert page.evaluate("catalogCalls") == []
     page.evaluate("""window.catalogError='获取模型目录超时';
@@ -184,11 +222,18 @@ def exercise(browser, theme):
       ShijiAI.sessionChanged()""")
     expect(status).to_be_in_viewport(ratio=1)
     expect(status).to_have_text("等待响应超时")
+    expect(page.locator(".ai-phases .longest")).to_contain_text("等响应")
+    page.locator(".ai-timing summary").click()
+    expect(page.locator(".ai-timing")).to_contain_text("用同一张照片比较等待时间")
+    page.locator(".ai-timing summary").click()
     expect(page.locator(".ai-model")).to_contain_text("获取模型目录超时")
     expect(submit).to_be_disabled()
     page.evaluate("window.catalogError=null")
     page.locator(".ai-model-row button").click()
     assert page.evaluate("catalogCalls") == [False, True]
+    quick.click()
+    expect(quick).to_have_attribute("aria-checked", "true")
+    assert page.evaluate("sample.request.fastUpload")
     submit.click()
     expect(page.locator("#delete-description")).to_contain_text("可能再次占用额度")
     page.locator("#delete-cancel").click()
@@ -196,6 +241,8 @@ def exercise(browser, theme):
     submit.click()
     page.locator("#delete-accept").click()
     expect(progress).to_contain_text("等待后台任务启动")
+    assert page.evaluate("submissions[0].fastUpload")
+    expect(quick).to_be_disabled()
     assert page.evaluate("submissions.map(s=>[s.description,s.images[0].id])") == [["午餐", "photo"]]
     page.evaluate("window.cancelError='暂时无法停止'")
     cancel.click()
@@ -214,16 +261,21 @@ def exercise(browser, theme):
     expect(status).to_have_text("测试启动失败")
     # A valid reply still opens review. Reopening it must preserve unsaved edits.
     page.evaluate("""sample.revision++;sample.state='completed';
+      Object.assign(sample.timing,{fastUpload:true,photoBytes:600000,headersReceived:true,receiveMs:1300});
       sample.result.payload.meals[0].items.push({name:'米饭',unit:'碗',basis_amount:1,
         eaten_amount:1,nutrients:{energy_kcal:200}});
       ShijiAI.sessionChanged()""")
     expect(page.locator("#sheet-title")).to_have_text("核对 AI 估算")
+    page.locator(".ai-timing summary").click()
+    expect(page.locator(".ai-timing")).to_contain_text("减少 90%")
     amount = page.locator(".ei-qty input").first
     amount.fill("1.5")
     page.get_by_text("返回补充描述", exact=True).click()
     page.get_by_text("继续核对已完成结果", exact=True).click()
     expect(amount).to_have_value("1.5")
     exercise_login(page)
+    page.evaluate("sample.request.images=[];sample.state='draft';delete sample.timing;ShijiAI.open()")
+    expect(quick).to_be_hidden()
     assert not errors, errors
     page.close()
 

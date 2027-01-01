@@ -6,8 +6,12 @@ import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -43,9 +47,11 @@ import java.util.concurrent.Semaphore;
 public final class OriginalPhotos {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String SESSION_ROOT = "estimate-originals-v1";
+    private static final int FAST_SIDE = 1600;
     private static final Semaphore PREVIEW_SLOTS = new Semaphore(1);
     private final Context context;
     private final File root;
+    private final File fastCache;
     private File dir;
     private String session;
     private final Map<String, Entry> photos = new HashMap<>();
@@ -64,6 +70,7 @@ public final class OriginalPhotos {
     public OriginalPhotos(Context context) {
         this.context = context.getApplicationContext();
         root = new File(this.context.getNoBackupFilesDir(), SESSION_ROOT);
+        fastCache = new File(this.context.getCacheDir(), "estimate-fast-uploads-v1");
     }
 
     static boolean safeId(String id) {
@@ -228,6 +235,9 @@ public final class OriginalPhotos {
     /** Only on cold load: there are no live importers or undo callbacks. Reap orphan
      * partial files/directories created by this feature, never unrelated app data. */
     synchronized void startupCleanup(Set<String> retain) {
+        // Request-scoped files can survive process death, never a live request on cold load.
+        File[] abandoned = fastCache.listFiles();
+        if (abandoned != null) for (File copy : abandoned) copy.delete();
         prune(retain);
         File[] folders = root.listFiles();
         if (folders != null) for (File folder : folders)
@@ -310,6 +320,75 @@ public final class OriginalPhotos {
         return new FileInputStream(e.file);
     }
 
+    /** The caller owns the temporary JPEG until this request (including retries) ends.
+     * Null means the original is already small or the JPEG would not save bytes. */
+    File fastCopy(String id) throws IOException {
+        Entry entry;
+        synchronized (this) { entry = photos.get(id); }
+        if (entry == null || entry.file.length() != entry.size)
+            throw new IOException("原图已失效，请重新选择。");
+        try {
+            PREVIEW_SLOTS.acquire();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("已取消快速上传。");
+        }
+        Bitmap decoded = null, rendered = null;
+        File copy = null;
+        boolean keep = false;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(entry.file.getPath(), bounds);
+            int longest = Math.max(bounds.outWidth, bounds.outHeight);
+            if (bounds.outWidth < 1 || bounds.outHeight < 1) throw new IOException("无法读取图片尺寸");
+            if (longest <= FAST_SIDE && entry.size <= 256 * 1024L) return null;
+            if (Build.VERSION.SDK_INT >= 28) {
+                // ImageDecoder applies EXIF orientation before returning the bitmap.
+                decoded = ModernPreview.decode(entry.file, FAST_SIDE);
+            } else {
+                // Power-of-two subsampling before the exact resize, including panoramas.
+                bounds.inJustDecodeBounds = false;
+                bounds.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                bounds.inSampleSize = 1;
+                while (longest / bounds.inSampleSize >= 2 * FAST_SIDE ||
+                        (long) bounds.outWidth * bounds.outHeight / bounds.inSampleSize / bounds.inSampleSize > 5_000_000L)
+                    bounds.inSampleSize *= 2;
+                decoded = BitmapFactory.decodeFile(entry.file.getPath(), bounds);
+                if (decoded != null) decoded = orientLegacy(decoded, entry.file);
+            }
+            if (decoded == null) throw new IOException("无法解码图片");
+            int w = decoded.getWidth(), h = decoded.getHeight();
+            double scale = Math.min(1d, (double) FAST_SIDE / Math.max(w, h));
+            if (scale < 1d || decoded.hasAlpha()) {
+                int width = Math.max(1, (int) Math.round(w * scale));
+                int height = Math.max(1, (int) Math.round(h * scale));
+                rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(rendered);
+                canvas.drawColor(Color.WHITE);
+                canvas.drawBitmap(decoded, null, new Rect(0, 0, width, height), new Paint(Paint.FILTER_BITMAP_FLAG));
+            }
+            if (!fastCache.isDirectory() && !fastCache.mkdirs()) throw new IOException("无法创建上传缓存");
+            copy = File.createTempFile("upload-", ".jpg", fastCache);
+            try (FileOutputStream out = new FileOutputStream(copy)) {
+                Bitmap output = rendered == null ? decoded : rendered;
+                if (!output.compress(Bitmap.CompressFormat.JPEG, 85, out)) throw new IOException("无法编码图片");
+            }
+            long bytes = copy.length();
+            if (bytes == 0) throw new IOException("上传副本为空");
+            if (bytes >= entry.size) return null;
+            keep = true;
+            return copy;
+        } catch (IOException | RuntimeException | OutOfMemoryError failure) {
+            throw new IOException("无法为“" + entry.name + "”生成快速上传副本，请关闭快速上传后重试或更换照片。", failure);
+        } finally {
+            if (!keep && copy != null) copy.delete();
+            if (rendered != null) rendered.recycle();
+            if (decoded != null) decoded.recycle();
+            PREVIEW_SLOTS.release();
+        }
+    }
+
     /** Recognized local URLs never fall through to network or external files. */
     public WebResourceResponse serve(Uri url) {
         if (url == null || !"https".equals(url.getScheme()) || !"appassets.androidplatform.net".equals(url.getAuthority()))
@@ -329,7 +408,7 @@ public final class OriginalPhotos {
                 bounds.inJustDecodeBounds = true;
                 BitmapFactory.decodeFile(e.file.getPath(), bounds);
                 // Keep full resolution for ordinary supported originals. A very large decode
-                // is bounded for display safety; inference still receives the exact original.
+                // is bounded for display safety, independently of upload settings.
                 if (mime.equals(bounds.outMimeType) && bounds.outWidth > 0 && bounds.outHeight > 0
                         && (long) bounds.outWidth * bounds.outHeight <= 24_000_000L
                         && Math.max(bounds.outWidth, bounds.outHeight) <= 8192)

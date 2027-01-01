@@ -17,6 +17,7 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -81,6 +82,8 @@ public final class MainActivity extends Activity {
     private Operation catalog;
     private volatile boolean closing;
     private volatile boolean focused;
+    private volatile long networkCheckDue;
+    private String estimateNetwork = "unknown";
     private volatile boolean trustedPage;
     private boolean retriedRenderer;
     private boolean openEstimateOnPageReady;
@@ -155,6 +158,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        networkCheckDue = 0;
         syncAppearance();
         notifyClockChange();
         notifyEstimateChange();
@@ -256,7 +260,9 @@ public final class MainActivity extends Activity {
         backupConnectivity=getSystemService(ConnectivityManager.class);
         if(backupConnectivity==null || backupNetworkCallback!=null)return;
         ConnectivityManager.NetworkCallback callback=new ConnectivityManager.NetworkCallback(){
+            @Override public void onLost(Network network) { networkCheckDue = 0; }
             @Override public void onAvailable(Network network) {
+                networkCheckDue = 0;
                 // Registration belongs only to the visible Activity. Ignore
                 // callbacks already queued when its onStop has run.
                 runOnUiThread(()->{if(backupNetworkCallback==this)notifyBackupResume();});
@@ -564,6 +570,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String estimateState() {
             return estimateCall(() -> estimates.snapshot());
         }
+        @JavascriptInterface public String estimateProgress(String id) {
+            if (owner != web || !validRequest(id)) return "null";
+            return estimateCall(() -> {
+                JSONObject p = estimates.progress(id);
+                if (p == null) return "null";
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now >= networkCheckDue) {
+                    networkCheckDue = now + 10_000L;
+                    estimateNetwork = currentNetwork();
+                }
+                return p.put("network",estimateNetwork).toString();
+            });
+        }
         @JavascriptInterface public String estimateDraft(String id, String request) {
             return estimateCall(() -> jsonSession(estimates.draft(id,request)));
         }
@@ -620,6 +639,20 @@ public final class MainActivity extends Activity {
                 if (trustedPage && !closing) openExternal(Uri.parse("https://chatgpt.com/settings/usage"));
             });
         }
+    }
+
+    // Read Android's existing network state. A usable default route alone
+    // cannot establish the health of a particular in-flight model request.
+    private String currentNetwork() {
+        try {
+            ConnectivityManager manager = getSystemService(ConnectivityManager.class);
+            Network network = manager.getActiveNetwork();
+            if (network == null) return "offline";
+            NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+            if (caps == null) return "unknown";
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "offline";
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "available" : "unverified";
+        } catch (RuntimeException ignored) { return "unknown"; }
     }
 
     private interface EstimateCall { String run() throws Exception; }
