@@ -635,7 +635,7 @@ final class EstimateSessions {
         JSONObject saved = state.getJSONObject("request");
         JSONObject input = new JSONObject();
         for (String key : new String[]{"description","day","time","localDate","localTime",
-                "mealCalendarDate","cutoff","history","model","expectedModel","effort","fastUpload"})
+                "mealCalendarDate","cutoff","history","model","expectedModel","effort","fastUpload","legacyUpload"})
             if (saved.has(key)) input.put(key,saved.opt(key));
         JSONArray originalIds = new JSONArray();
         if (saved.optBoolean("usePhotoNotes")) {

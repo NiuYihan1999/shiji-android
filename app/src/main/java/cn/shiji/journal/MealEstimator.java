@@ -63,12 +63,25 @@ public final class MealEstimator {
         "下面共用规则中的示例为 payload，不是外层返回类型；输出估算时务必加 kind/ payload 外层，且 payload 中 meals 和 foods 均须存在（无内容可为空）。不要在输出中加入额外字段或其他 JSON 对象。\n" +
         ESTIMATE_RULES;
 
+    interface PhotoConnector {
+        HttpURLConnection open(URL endpoint,long contentLength);
+    }
+    // Non-blocking only: never wait for more headers after a write failure.
+    interface EarlyResponse {
+        int knownStatus();
+        String protocol();
+    }
+
     /** One operation per lookup or estimate. Partial output stays in memory. */
     static final class Operation {
         private final long started = SystemClock.elapsedRealtime();
         final long deadline = started + TOTAL_MS;
         volatile boolean cancelled;
         volatile HttpURLConnection connection;
+        PhotoConnector photoConnector;
+        private boolean legacyUpload;
+        private volatile String transport = "", protocol = "";
+        private volatile int httpStatus;
         volatile String stage = "preparing";
         volatile long sentBytes, totalBytes;
         volatile long lastWrite;
@@ -151,7 +164,10 @@ public final class MealEstimator {
             return new JSONObject().put("elapsedMs",now-started)
                 .put("prepareMs",Math.max(0,now-started-send-wait-receive))
                 .put("uploadMs",send).put("waitMs",wait).put("receiveMs",receive)
-                .put("headersReceived",responded).put("uploadDone",responded || "waiting".equals(stage))
+                .put("headersReceived",responded).put("uploadDone","waiting".equals(stage) ||
+                    (responded && sentBytes == totalBytes))
+                .put("transport",transport).put("protocol",protocol).put("httpStatus",httpStatus)
+                .put("uploadStalled",uploadStalled)
                 .put("originalBytes",originalBytes).put("photoBytes",photoBytes)
                 .put("photoCount",photoCount).put("fastUpload",fastUpload).put("usedNotes",usedNotes)
                 .put("sentBytes",sentBytes).put("totalBytes",totalBytes)
@@ -495,6 +511,7 @@ public final class MealEstimator {
         boolean fast = images.length() > 0 && Boolean.TRUE.equals(request.opt("fastUpload"));
         synchronized (op) {
             op.fastUpload = fast;
+            op.legacyUpload = Boolean.TRUE.equals(request.opt("legacyUpload"));
             op.usedNotes = notes != null;
             op.photoCount = images.length();
             if (fast) op.enter("resizing");
@@ -572,7 +589,14 @@ public final class MealEstimator {
     private HttpURLConnection connect(Operation op, String token, String path) throws Exception {
         op.check();
         if (token == null || token.trim().isEmpty()) throw new IOException("请先登录并授权 ChatGPT 计划用量。");
-        HttpURLConnection c = (HttpURLConnection)new URL(BASE + path).openConnection();
+        URL url = new URL(BASE + path);
+        HttpURLConnection c = null;
+        if ("responses".equals(path) && op.photoCount > 0) {
+            if (!op.fastUpload && !op.legacyUpload && op.photoConnector != null)
+                c = op.photoConnector.open(url,op.totalBytes);
+            op.transport = c == null ? "legacy" : "engine";
+        }
+        if (c == null) c = (HttpURLConnection)url.openConnection();
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(12_000);
@@ -647,13 +671,15 @@ public final class MealEstimator {
         op.enter("connecting");
         op.totalBytes = length;
         op.sentBytes = 0;
+        op.httpStatus = 0;
+        op.protocol = "";
         HttpURLConnection c = connect(op, token, "responses");
         c.setReadTimeout(op.firstResponseLimit());
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
         c.setRequestProperty("Accept", "text/event-stream");
-        c.setRequestProperty("Accept-Encoding", "identity");
+        if (!(c instanceof EarlyResponse)) c.setRequestProperty("Accept-Encoding", "identity");
         c.setFixedLengthStreamingMode(length);
         return c;
     }
@@ -683,6 +709,7 @@ public final class MealEstimator {
                 try { socket = c.getOutputStream(); }
                 catch (IOException second) { throw transportError(op, second); }
             }
+            int http = -1;
             try (OutputStream out = socket) {
                 op.check();
                 progress.sending(selection.model, selection.effort);
@@ -699,17 +726,23 @@ public final class MealEstimator {
                 op.photoIndex = 0;
                 op.write(out, end, end.length);
             } catch (IOException failure) {
-                // A broken write must not trigger a second blocking wait for headers.
                 if (!"uploading".equals(op.stage) || failure instanceof PhotoFailure) throw failure;
-                throw transportError(op, failure);
+                // A gateway can return a final HTTP error while it stops reading
+                // the body. Preserve that status instead of masking it as a stall.
+                if (c instanceof EarlyResponse) http = ((EarlyResponse)c).knownStatus();
+                if (http < 300) throw transportError(op, failure);
             }
             op.check();
-            op.enter("waiting");
-            int http;
-            try { http = c.getResponseCode(); }
-            catch (IOException failure) { throw transportError(op, failure); }
+            if (http < 0) {
+                op.enter("waiting");
+                try { http = c.getResponseCode(); }
+                catch (IOException failure) { throw transportError(op, failure); }
+            }
             op.check();
             if (http < 100) throw transportError(op,new ProtocolException("Missing HTTP status"));
+            op.httpStatus = http;
+            if (c instanceof EarlyResponse) op.protocol = ((EarlyResponse)c).protocol();
+            op.photoIndex = 0;
             op.enter(http == 200 ? "streaming" : "rejected");
             String requestId = c.getHeaderField("x-request-id");
             progress.headers(http, requestId);

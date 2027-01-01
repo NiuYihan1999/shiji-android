@@ -37,6 +37,35 @@ public final class EstimateService extends Service {
     private boolean foreground;
     private int jobsInFlight;
     private boolean destroyed;
+    private static volatile boolean engineUnavailable;
+
+    static boolean hasPhotoTransport() {
+        return Build.VERSION.SDK_INT >= 34 && !engineUnavailable;
+    }
+
+    // Isolate platform-only types from the classes loaded on older phones.
+    // The process-wide engine uses Android's normal route, proxy and trust store.
+    @android.annotation.TargetApi(34)
+    private static final class SystemPhotos {
+        private static android.net.http.HttpEngine engine;
+        static synchronized java.net.HttpURLConnection open(Context context,java.net.URL url,long size) {
+            if (engine == null) engine = new android.net.http.HttpEngine.Builder(context.getApplicationContext())
+                .setEnableHttp2(true).setEnableQuic(false)
+                .setEnableHttpCache(android.net.http.HttpEngine.Builder.HTTP_CACHE_DISABLED,0)
+                .build();
+            return new EnginePhotoConnection(url,size,engine);
+        }
+    }
+
+    private java.net.HttpURLConnection openPhotoUpload(java.net.URL url,long size) {
+        if (!hasPhotoTransport()) return null;
+        try { return SystemPhotos.open(this,url,size); }
+        catch (RuntimeException | LinkageError unavailable) {
+            // No request exists yet. Never fall back after any upload has started.
+            engineUnavailable = true;
+            return null;
+        }
+    }
 
     static void launch(Context context, String id, String attemptId) {
         Intent launch = new Intent(context,EstimateService.class).setAction(ACT_START)
@@ -101,6 +130,7 @@ public final class EstimateService extends Service {
         jobsInFlight++;
         worker.submit(() -> {
             try {
+                run.operation.photoConnector = this::openPhotoUpload;
                 String result = sessions.engine.estimate(run.request,new MealEstimator.Progress() {
                     private long nextUpdate;
                     @Override public void previewChanged() {

@@ -161,6 +161,7 @@ def exercise_follow_up(page):
     # Even a reply that finishes before the next progress poll must preserve
     # its overview and safe summary alongside the actual question.
     page.evaluate(host)
+    page.evaluate("ShijiNative.hasPhotoTransport=()=>true")
     page.evaluate("""Object.assign(sample,{stage:'uploading',writePending:true,progressIdleMs:17000});
       ShijiAI.sessionChanged(true)""")
     expect(page.locator(".ai-progress")).to_contain_text("写入连接已停顿 17 秒")
@@ -184,6 +185,8 @@ def exercise_follow_up(page):
     page.locator(".ai-saved-summary summary").click()
     expect(page.locator(".ai-saved-summary p")).to_have_text("需要确认饮用量")
     resend = page.get_by_role("switch", name="重新发送照片")
+    transport = page.locator(".ai-transport select")
+    expect(transport).to_be_hidden()
     expect(resend).to_have_attribute("aria-checked", "false")
     expect(page.locator(".ai-privacy")).to_contain_text("照片识别内容")
     page.locator(".ai-photo-notes summary").click()
@@ -199,13 +202,18 @@ def exercise_follow_up(page):
     }}""")
     submit=page.locator(".ai-operations .primary:visible")
     submit.click()
-    assert page.evaluate("""submissions.length===1&&submissions[0].usePhotoNotes===true
+    assert page.evaluate("""submissions.length===1&&submissions[0].usePhotoNotes===true&&submissions[0].legacyUpload===false
       &&submissions[0].history[0].answer==='250 毫升'&&!submissions[0].photoNotes""")
     resend.click()
+    expect(transport).to_have_value("auto")
+    transport.select_option("legacy")
     expect(resend).to_have_attribute("aria-checked", "true")
     expect(submit).to_contain_text("重发照片")
     submit.click()
-    assert page.evaluate("submissions.length===2&&submissions[1].usePhotoNotes===false")
+    assert page.evaluate("submissions.length===2&&submissions[1].usePhotoNotes===false&&submissions[1].legacyUpload===true")
+    resend.click()
+    expect(transport).to_be_hidden()
+    assert page.evaluate("sample.request.legacyUpload===false")
     page.evaluate("delete sample.photoNotes;delete sample.result.overview;delete sample.recap.summary;ShijiAI.open()")
     expect(resend).to_have_count(0)
     expect(page.locator(".ai-no-notes")).to_contain_text("再次发送 1 张")
@@ -217,6 +225,96 @@ def exercise_follow_up(page):
     page.locator(".ai-panel textarea[rows='4']").fill("重新描述")
     expect(page.locator(".ai-overview")).to_be_hidden()
     expect(page.locator(".ai-follow-photos")).to_be_hidden()
+
+
+def exercise_photo_transport(page):
+    page.evaluate(host)
+    transport = page.locator(".ai-transport select")
+    quick = page.get_by_role("switch", name="快速上传")
+    shortcut = page.get_by_role("button", name="改用快速上传")
+    progress = page.locator(".ai-progress")
+    timing = page.locator(".ai-timing")
+    retry = page.get_by_role("button", name="重新估算", exact=True)
+    expect(transport).to_be_hidden()  # Older bridge.
+    page.evaluate("""ShijiNative.hasPhotoTransport=()=>false;ShijiAI.open()""")
+    expect(transport).to_be_hidden()
+    page.evaluate("""ShijiNative.hasPhotoTransport=()=>true;
+      Object.assign(sample,{progressIdleMs:17000,timing:{elapsedMs:20000,photoCount:1,transport:'engine'}});
+      ShijiAI.open()""")
+    expect(transport).to_be_disabled()
+    expect(progress).to_contain_text("系统网络引擎")
+    expect(progress).to_contain_text("超时后可改用快速上传")
+    expect(shortcut).to_be_hidden()
+    page.evaluate("""Object.assign(sample,{state:'failed',message:'请求被拒绝'});
+      Object.assign(sample.timing,{protocol:'h2',httpStatus:413,headersReceived:true});
+      ShijiAI.sessionChanged()""")
+    timing.locator("summary").click()
+    expect(timing).to_contain_text("系统网络引擎 · HTTP/2 · HTTP 413")
+    expect(timing).not_to_contain_text("没有收到首次响应")
+    expect(shortcut).to_be_hidden()
+    expect(transport).to_have_value("auto")
+    transport.select_option("legacy")
+    assert page.evaluate("sample.request.legacyUpload===true")
+    page.evaluate("ShijiAI.open()")
+    expect(transport).to_have_value("legacy")
+    transport.select_option("auto")
+    assert page.evaluate("sample.request.legacyUpload===false")
+    transport.select_option("legacy")
+    retry.click()
+    assert page.evaluate("submissions.length===1&&submissions[0].legacyUpload===true")
+    page.evaluate("""Object.assign(sample,{stage:'uploading',timing:{elapsedMs:48000,photoCount:1,
+      transport:'legacy',protocol:'http/1.1',originalBytes:6000000}});ShijiAI.sessionChanged()""")
+    expect(progress).to_contain_text("原连接 · HTTP/1.1")
+    page.evaluate("""Object.assign(sample,{state:'interrupted',acceptedUnknown:true,message:'上传超时'});
+      sample.timing.uploadStalled=true;ShijiAI.sessionChanged()""")
+    expect(shortcut).to_be_in_viewport(ratio=1)
+    expect(retry).to_be_in_viewport(ratio=1)
+    timing.locator("summary").click()
+    expect(timing).to_contain_text("原连接 · HTTP/1.1")
+    expect(timing).to_contain_text("写入完成不代表服务已收齐")
+    page.evaluate("""delete sample.timing.uploadStalled;sample.timing.stalledDuringWrite=true;
+      delete sample.timing.transport;delete sample.timing.protocol;ShijiAI.open()""")
+    expect(timing).not_to_contain_text("系统网络引擎")
+    expect(timing).not_to_contain_text("原连接")
+    assert page.locator(".ai-panel").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.evaluate("""window.saveDraft=ShijiNative.estimateDraft;window.cancelCalls=0;
+      ShijiNative.estimateCancel=ShijiNative.cancel=()=>{cancelCalls++};
+      ShijiNative.estimateDraft=()=>JSON.stringify({error:'测试保存失败'})""")
+    shortcut.click()
+    expect(page.locator(".ai-status.is-error")).to_have_text("测试保存失败")
+    expect(quick).to_have_attribute("aria-checked", "false")
+    expect(transport).to_have_value("legacy")
+    page.evaluate("ShijiNative.estimateDraft=saveDraft;ShijiAI.open()")
+    shortcut.click()
+    expect(shortcut).to_be_hidden()
+    expect(quick).to_have_attribute("aria-checked", "true")
+    expect(transport).to_be_hidden()
+    expect(page.locator(".ai-retry-hint")).to_contain_text("请点「重新估算」")
+    expect(page.locator("#delete-accept")).to_be_hidden()
+    assert page.evaluate("""sample.request.fastUpload===true&&sample.request.legacyUpload===false
+      &&sample.state==='interrupted'&&submissions.length===1&&cancelCalls===0""")
+    page.evaluate("ShijiAI.open()")
+    expect(quick).to_have_attribute("aria-checked", "true")
+    retry.click()
+    expect(page.locator("#delete-description")).to_contain_text("可能再次占用额度")
+    assert page.evaluate("submissions.length===1")
+    page.locator("#delete-accept").click()
+    expect(progress).to_contain_text("等待后台任务启动")
+    assert page.evaluate("submissions.length===2&&submissions[1].fastUpload&&!submissions[1].legacyUpload")
+    page.evaluate("""sample.state='failed';sample.timing.fastUpload=true;sample.timing.transport='legacy';
+      ShijiAI.sessionChanged()""")
+    quick.click()
+    expect(transport).to_have_value("auto")
+    expect(shortcut).to_be_hidden()
+    expect(timing).not_to_contain_text("原连接")
+    page.evaluate("""sample.timing.fastUpload=false;sample.timing.usedNotes=true;
+      sample.photoNotes=['饮料'];sample.request.usePhotoNotes=true;ShijiAI.open()""")
+    expect(shortcut).to_be_hidden()
+    expect(transport).to_be_hidden()
+    expect(timing).not_to_contain_text("快速上传")
+    page.evaluate("sample.request.images=[];delete sample.photoNotes;ShijiAI.open()")
+    expect(transport).to_be_hidden()
+    expect(shortcut).to_be_hidden()
 
 
 def exercise(browser, theme):
@@ -339,6 +437,7 @@ def exercise(browser, theme):
     page.evaluate("sample.request.images=[];sample.state='draft';delete sample.timing;ShijiAI.open()")
     expect(quick).to_be_hidden()
     exercise_follow_up(page)
+    exercise_photo_transport(page)
     assert not errors, errors
     page.close()
 

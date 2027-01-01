@@ -72,7 +72,7 @@ public final class MealEstimatorTest {
     }
 
     // Every attempt consumes one planned exchange. An unplanned replay fails immediately.
-    private static final class Exchange extends HttpURLConnection {
+    private static class Exchange extends HttpURLConnection {
         final String path;
         final ByteArrayOutputStream body = new ByteArrayOutputStream();
         final CountDownLatch closed = new CountDownLatch(1);
@@ -229,6 +229,66 @@ public final class MealEstimatorTest {
             String url = content.getJSONObject(i++).getString("image_url");
             String expected = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes);
             check(expected.equals(url), "changed original, length " + bytes.length);
+        }
+    }
+
+    private static final class OriginalExchange extends Exchange implements MealEstimator.EarlyResponse {
+        OriginalExchange(int status) { super("responses",status,status==200 ? OK : "{}"); }
+        public int knownStatus() { return responseCode == 413 ? 413 : -1; }
+        public String protocol() { return "h2"; }
+    }
+
+    private void photoTransport() throws Exception {
+        String input = "{\"images\":[{\"id\":\"camera\"}]}";
+        byte[] bytes = new byte[6_300_001];
+        new Random(176).nextBytes(bytes);
+        photos.images.put("camera",bytes);
+        get("vision");
+        MealEstimator.PhotoConnector engine = (endpoint,length) -> {
+            check("https://api.openai.com/v1/responses".equals(endpoint.toString()),"unexpected destination");
+            check(length > 8_000_000 && pending.peek() instanceof OriginalExchange,"wrong photo request");
+            return pending.remove();
+        };
+        MealEstimator.Progress progress = new MealEstimator.Progress(){};
+        MealEstimator.Operation direct = new MealEstimator.Operation();
+        direct.photoConnector = engine;
+        OriginalExchange sent = new OriginalExchange(200);
+        verifyAnswer(estimator.estimate(input,progress,direct));
+        JSONObject t = direct.timing();
+        check("engine".equals(t.getString("transport")) && "h2".equals(t.getString("protocol")) &&
+            t.getInt("httpStatus")==200 && t.getBoolean("uploadDone"),"system photo receipt");
+        check(sent.body.size()==direct.totalBytes && photos.fastCalls==0,"original was shortened");
+        // Unsupported platform, explicit compatibility mode, quick and text.
+        for (String key : List.of("unavailable","legacyUpload","fastUpload","text")) {
+            MealEstimator.Operation legacy = new MealEstimator.Operation();
+            int[] opened = {0};
+            legacy.photoConnector = (endpoint,length) -> { opened[0]++; return null; };
+            Exchange fallback = post(OK);
+            String data = "text".equals(key) ? REQUEST : new JSONObject(input).put(key,true).toString();
+            verifyAnswer(estimator.estimate(data,progress,legacy));
+            check(opened[0]==("unavailable".equals(key)?1:0),"wrong transport selection " + key);
+            check(("text".equals(key)?"":"legacy").equals(legacy.timing().getString("transport")),"wrong mode " + key);
+            if ("legacyUpload".equals(key) || "unavailable".equals(key))
+                check(Arrays.equals(sent.body.toByteArray(),fallback.body.toByteArray()),"original body changed " + key);
+        }
+        for (boolean rejected : new boolean[]{false,true}) {
+            MealEstimator.Operation interrupted = new MealEstimator.Operation();
+            interrupted.photoConnector = engine;
+            OriginalExchange stopped = new OriginalExchange(rejected ? 413 : 200);
+            stopped.breakUpload = true;
+            stopped.beforeHeaders = () -> { throw new AssertionError("second blocking wait after broken upload"); };
+            int[] checkpoints = {0,0};
+            IOException failure = fails(() -> estimator.estimate(input,new MealEstimator.Progress(){
+                public void sending(String model,String effort) { checkpoints[0]++; }
+                public void headers(int status,String id) { check(status==413,"wrong early status"); checkpoints[1]++; }
+            },interrupted));
+            check(checkpoints[0]==1 && checkpoints[1]==(rejected?1:0),"unexpected repeat or missing rejection");
+            t = interrupted.timing();
+            check(!t.getBoolean("uploadDone") && t.getBoolean("headersReceived")==rejected &&
+                t.getInt("httpStatus")== (rejected?413:0) && t.getLong("waitMs")==0,"partial upload reported complete");
+            check(MealEstimator.terminalFailure(failure)==rejected,"wrong error classification");
+            if (rejected) check(failure.getMessage().contains("过大") && failure.getMessage().contains("HTTP 413")
+                && "h2".equals(t.getString("protocol")),"early status hidden");
         }
     }
 
@@ -641,6 +701,7 @@ public final class MealEstimatorTest {
             default -> null;
         });
         new MealEstimatorTest().originals();
+        new MealEstimatorTest().photoTransport();
         new MealEstimatorTest().fastUpload();
         new MealEstimatorTest().slowPhotoHeaders();
         stageTimes();

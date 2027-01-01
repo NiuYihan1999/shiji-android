@@ -571,6 +571,9 @@ public final class MainActivity extends Activity {
             return "accepted";
         }
         @JavascriptInterface public void logout(String id) { submit(id, "logout", null); }
+        @JavascriptInterface public boolean hasPhotoTransport() {
+            return owner == web && EstimateService.hasPhotoTransport();
+        }
         @JavascriptInterface public String estimateState() {
             return estimateCall(() -> estimates.snapshot());
         }
